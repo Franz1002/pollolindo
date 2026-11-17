@@ -60,8 +60,7 @@ CREATE TABLE IF NOT EXISTS `categoria` (
   PRIMARY KEY (`id_categoria`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
 
--- Ojo: hoy, borrar una categoría arrastra sus productos (ON DELETE CASCADE).
--- Se corrige en el módulo Carta, donde las categorías se desactivan en vez de borrarse.
+-- Una categoría que todavía tiene productos no se puede borrar: la llave foránea lo impide.
 CREATE TABLE IF NOT EXISTS `menu` (
   `id_menu` INT NOT NULL AUTO_INCREMENT,
   `nombre_menu` VARCHAR(30) NOT NULL,
@@ -72,7 +71,22 @@ CREATE TABLE IF NOT EXISTS `menu` (
   `estado` INT NOT NULL DEFAULT 1 COMMENT '1 = activo, 2 = inactivo',
   PRIMARY KEY (`id_menu`),
   KEY `idx_menu_categoria` (`categoria_id`),
-  CONSTRAINT `fk_menu_categoria` FOREIGN KEY (`categoria_id`) REFERENCES `categoria` (`id_categoria`) ON DELETE CASCADE ON UPDATE CASCADE
+  CONSTRAINT `fk_menu_categoria` FOREIGN KEY (`categoria_id`) REFERENCES `categoria` (`id_categoria`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- Historial de precios: cada cambio guarda el precio anterior, el nuevo, quién lo hizo y cuándo
+CREATE TABLE IF NOT EXISTS `historial_precio` (
+  `id_historial` INT NOT NULL AUTO_INCREMENT,
+  `menu_id` INT NOT NULL COMMENT 'Producto al que se le cambió el precio',
+  `precio_anterior` DECIMAL(10,2) NOT NULL,
+  `precio_nuevo` DECIMAL(10,2) NOT NULL,
+  `usuario_id` INT NOT NULL COMMENT 'Quién hizo el cambio',
+  `fecha` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id_historial`),
+  KEY `idx_historial_menu` (`menu_id`, `fecha`),
+  KEY `idx_historial_usuario` (`usuario_id`),
+  CONSTRAINT `fk_historial_menu` FOREIGN KEY (`menu_id`) REFERENCES `menu` (`id_menu`),
+  CONSTRAINT `fk_historial_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuario` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
 
 -- Tabla de la versión 1. Hoy solo la leen los tickets antiguos; las ventas nuevas no la usan.
