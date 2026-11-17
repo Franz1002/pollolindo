@@ -7,7 +7,8 @@ class Conexion
 	public static function obtener()
 	{
 		if (self::$pdo === null) {
-			$dsn = "mysql:host=" . DB_HOST . ";dbname=" . DB_NAME . ";" . DB_CHARSET;
+			// Servidor, puerto y base salen de Config/config.local.php
+			$dsn = "mysql:host=" . DB_HOST . ";port=" . DB_PORT . ";dbname=" . DB_NAME . ";" . DB_CHARSET;
 			try {
 				self::$pdo = new PDO($dsn, DB_USER, DB_PASSWORD, [
 					PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,

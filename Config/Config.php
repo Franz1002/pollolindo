@@ -1,18 +1,49 @@
-<?php 
-	
+<?php
 
-	const BASE_URL = "http://localhost/pollo";
+	// ---------------------------------------------------------------
+	// Datos propios de cada instalación: base de datos, dirección e impresora.
+	// No van en el código: se leen de Config/config.local.php, que git no sube.
+	// Así el mismo sistema sirve en la PC de desarrollo y en la del local,
+	// y la clave de la base nunca queda en el repositorio.
+	// Para instalar: copiar config.ejemplo.php como config.local.php y completarlo.
+	// ---------------------------------------------------------------
+	$rutaConfigLocal = __DIR__ . '/config.local.php';
+	if (!is_file($rutaConfigLocal)) {
+		http_response_code(500);
+		header('Content-Type: text/plain; charset=utf-8');
+		exit('Falta el archivo Config/config.local.php. Copia Config/config.ejemplo.php con ese nombre y completa los datos de esta instalación.');
+	}
+	$configLocal = require $rutaConfigLocal;
+
+	// Datos obligatorios: sin ellos el sistema no puede arrancar
+	foreach (['base_url', 'db_host', 'db_nombre', 'db_usuario', 'impresora'] as $datoObligatorio) {
+		if (!is_array($configLocal) || !isset($configLocal[$datoObligatorio]) || $configLocal[$datoObligatorio] === '') {
+			http_response_code(500);
+			header('Content-Type: text/plain; charset=utf-8');
+			exit('En Config/config.local.php falta el dato "' . $datoObligatorio . '". Revisa Config/config.ejemplo.php.');
+		}
+	}
+
+	// Dirección con la que se abre el sistema, sin barra al final
+	define('BASE_URL', rtrim($configLocal['base_url'], '/'));
 
 	//Zona horaria
-	date_default_timezone_set('America/La_Paz');		
+	date_default_timezone_set('America/La_Paz');
 
 	//Datos de conexión a Base de Datos
-
-	const DB_HOST = "localhost";
-	const DB_NAME = "pollo";
-	const DB_USER = "root";
-	const DB_PASSWORD = "";
+	define('DB_HOST', $configLocal['db_host']);
+	define('DB_PORT', (int) ($configLocal['db_puerto'] ?? 3306));
+	define('DB_NAME', $configLocal['db_nombre']);
+	define('DB_USER', $configLocal['db_usuario']);
+	define('DB_PASSWORD', (string) ($configLocal['db_clave'] ?? ''));
 	const DB_CHARSET = "charset=utf8";
+
+	// Impresora de tickets y servicio de IA de caja
+	define('NOMBRE_IMPRESORA', $configLocal['impresora']);
+	define('URL_SERVICIO_IA', rtrim($configLocal['url_servicio_ia'] ?? 'http://127.0.0.1:5001', '/'));
+
+	// Los datos ya quedaron en constantes: no se dejan sueltos como variables
+	unset($rutaConfigLocal, $configLocal, $datoObligatorio);
 
 	//Deliminadores decimal y millar Ej. 24,1989.00
 	const SPD = ".";
@@ -21,13 +52,7 @@
 	//Simbolo de moneda
 	const SMONEY = "Bs";
 
-	
 	//Seguridad de la sesión
 	const MINUTOS_INACTIVIDAD = 60; // la sesión se cierra sola tras este tiempo sin uso
 	const MAX_INTENTOS_LOGIN = 5;   // intentos fallidos permitidos...
 	const MINUTOS_BLOQUEO = 2;     // ...dentro de estos minutos
-
-	
-
-
- ?>

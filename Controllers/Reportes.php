@@ -51,7 +51,7 @@ class Reportes extends Controllers
         // Formatear la fecha como "Viernes 14 de Marzo de 2025 23:45:00"
         $fecha_formateada = ucfirst($dia[$fecha['wday']]) . ' ' . $fecha['mday'] . ' de ' . $mes[$fecha['mon']] . ' de ' . $fecha['year'] . ' ' . date('H:i:s');
         // Inserta la imagen en la esquina superior izquierda (x = 10, y = 10) con tamaño automático
-        $pdf->Image('C:/xampp/htdocs/pollo/Assets/images/opacidadPollo.png', 10, 10, 195.9, 259.4);
+        $pdf->Image(__DIR__ . '/../Assets/images/opacidadPollo.png', 10, 10, 195.9, 259.4);
 
 
 
@@ -123,7 +123,7 @@ class Reportes extends Controllers
         $mes = ['', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
         $fecha = getdate();
         $fecha_formateada = ucfirst($dia[$fecha['wday']]) . ' ' . $fecha['mday'] . ' de ' . $mes[$fecha['mon']] . ' de ' . $fecha['year'] . ' ' . date('H:i:s');
-        $pdf->Image('C:/xampp/htdocs/pollo/Assets/images/opacidadPollo.png', 10, 10, 195.9, 259.4);
+        $pdf->Image(__DIR__ . '/../Assets/images/opacidadPollo.png', 10, 10, 195.9, 259.4);
 
         $pdf->SetFont('Arial', 'B', 14);
         $pdf->Cell(0, 10, 'Reporte de Arqueo Actual', 0, 1, 'C');
@@ -225,7 +225,7 @@ class Reportes extends Controllers
         $mes = ['', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
         $fecha = getdate();
         $fecha_formateada = ucfirst($dia[$fecha['wday']]) . ' ' . $fecha['mday'] . ' de ' . $mes[$fecha['mon']] . ' de ' . $fecha['year'] . ' ' . date('H:i:s');
-        $pdf->Image('C:/xampp/htdocs/pollo/Assets/images/opacidadPollo.png', 10, 10, 195.9, 259.4);
+        $pdf->Image(__DIR__ . '/../Assets/images/opacidadPollo.png', 10, 10, 195.9, 259.4);
 
         $pdf->SetFont('Arial', 'B', 14);
         $pdf->Cell(0, 10, 'Reporte de Arqueo del ' . $_POST['fechaInicio'] . ' al ' . $_POST['fechaFin'], 0, 1, 'C');

@@ -5,3 +5,6 @@ ia_caja/*.pkl
 
 # Registros
 *.log
+
+# Configuración propia de cada instalación (base de datos, impresora)
+Config/config.local.php

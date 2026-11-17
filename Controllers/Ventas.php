@@ -200,7 +200,7 @@ class Ventas extends Controllers
 			$ticket_details = $this->model->getTicketById($ticket_id);
 
 			if ($ticket_details) {
-				$printer = new WindowsPrintConnector("GA-C80250 Series");
+				$printer = new WindowsPrintConnector(NOMBRE_IMPRESORA);
 				$escpos = new Printer($printer);
 
 				// Encabezado
@@ -295,7 +295,7 @@ class Ventas extends Controllers
 			$ticket_details = $this->model->getTicketById($ticket_id);
 
 			if ($ticket_details) {
-				$printer = new WindowsPrintConnector("GA-C80250 Series");
+				$printer = new WindowsPrintConnector(NOMBRE_IMPRESORA);
 				$escpos = new Printer($printer);
 
 				$escpos->setJustification(Printer::JUSTIFY_CENTER); //Centrar el texto

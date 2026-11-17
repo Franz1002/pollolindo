@@ -3,7 +3,8 @@ class IAClienteCaja
 {
     private $baseUrl;
 
-    public function __construct($baseUrl = "http://127.0.0.1:5001")
+    // La dirección del servicio sale de la configuración de la instalación
+    public function __construct($baseUrl = URL_SERVICIO_IA)
     {
         $this->baseUrl = $baseUrl;
     }
