@@ -18,7 +18,7 @@ class Conexion
 				// El detalle va al log de PHP; al usuario solo un mensaje claro
 				error_log('Error de conexión a la base de datos: ' . $e->getMessage());
 				http_response_code(500);
-				exit('No se pudo conectar a la base de datos. Revisa que MySQL esté encendido en XAMPP.');
+				exit('No se pudo conectar a la base de datos. Revisa que el servicio de MySQL esté iniciado y que los datos de conexión de la configuración sean correctos.');
 			}
 		}
 		return self::$pdo;
