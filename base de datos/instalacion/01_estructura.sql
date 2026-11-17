@@ -1,0 +1,239 @@
+-- =====================================================================
+-- Chicken Lindo a la Leña — estructura de la base de datos
+--
+-- Crea todas las tablas en una base VACÍA. No trae ventas ni usuarios.
+-- Sirve igual en MySQL 8 y en MariaDB (la que trae XAMPP).
+--
+-- Orden de instalación:
+--   1) este archivo
+--   2) 02_datos_iniciales.sql   (tipos de usuario, categorías, productos, configuración)
+--   3) crear_admin.php          (crea el primer administrador, desde la consola)
+--
+-- Las tablas van en un orden que respeta las llaves foráneas:
+-- primero las que no dependen de nadie, después las que apuntan a ellas.
+-- =====================================================================
+
+SET NAMES utf8mb4;
+
+-- ---------------------------------------------------------------------
+-- Usuarios y su tipo (rol). El tipo 1 es el administrador.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `tipo` (
+  `id_tipo` INT NOT NULL AUTO_INCREMENT,
+  `nombre_tipo` VARCHAR(30) NOT NULL,
+  `descripcion_tipo` TEXT NOT NULL,
+  PRIMARY KEY (`id_tipo`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+CREATE TABLE IF NOT EXISTS `usuario` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `nombre` VARCHAR(30) NOT NULL,
+  `apellido` VARCHAR(30) NOT NULL,
+  `email` VARCHAR(30) NOT NULL,
+  `password` VARCHAR(255) NOT NULL COMMENT 'Clave cifrada con bcrypt; nunca en texto',
+  `cedula` VARCHAR(30) NOT NULL COMMENT 'Con la cédula se inicia sesión',
+  `celular` INT NOT NULL,
+  `tipo` INT NOT NULL COMMENT '1 = administrador',
+  `estado` INT NOT NULL COMMENT '1 = activo; otro valor = dado de baja',
+  PRIMARY KEY (`id`),
+  KEY `idx_usuario_tipo` (`tipo`),
+  CONSTRAINT `fk_usuario_tipo` FOREIGN KEY (`tipo`) REFERENCES `tipo` (`id_tipo`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- Intentos fallidos de inicio de sesión: frenan a quien prueba claves una y otra vez
+CREATE TABLE IF NOT EXISTS `intento_login` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `cedula` VARCHAR(30) NOT NULL,
+  `ip` VARCHAR(45) NOT NULL,
+  `fecha` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_cedula_fecha` (`cedula`, `fecha`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- ---------------------------------------------------------------------
+-- Carta: categorías y productos
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `categoria` (
+  `id_categoria` INT NOT NULL AUTO_INCREMENT,
+  `nombre_categoria` VARCHAR(30) NOT NULL,
+  `descripcion_categoria` MEDIUMTEXT NOT NULL,
+  PRIMARY KEY (`id_categoria`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- Ojo: hoy, borrar una categoría arrastra sus productos (ON DELETE CASCADE).
+-- Se corrige en el módulo Carta, donde las categorías se desactivan en vez de borrarse.
+CREATE TABLE IF NOT EXISTS `menu` (
+  `id_menu` INT NOT NULL AUTO_INCREMENT,
+  `nombre_menu` VARCHAR(30) NOT NULL,
+  `precio_menu` DECIMAL(10,2) NOT NULL,
+  `categoria_id` INT NOT NULL,
+  `detalle_menu` TEXT NOT NULL,
+  `img_menu` VARCHAR(150) NOT NULL,
+  `estado` INT NOT NULL DEFAULT 1 COMMENT '1 = activo, 2 = inactivo',
+  PRIMARY KEY (`id_menu`),
+  KEY `idx_menu_categoria` (`categoria_id`),
+  CONSTRAINT `fk_menu_categoria` FOREIGN KEY (`categoria_id`) REFERENCES `categoria` (`id_categoria`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- Tabla de la versión 1. Hoy solo la leen los tickets antiguos; las ventas nuevas no la usan.
+CREATE TABLE IF NOT EXISTS `cliente` (
+  `id_cliente` INT NOT NULL AUTO_INCREMENT,
+  `nombre_cliente` VARCHAR(50) DEFAULT NULL,
+  `celular_cliente` VARCHAR(255) DEFAULT '123465',
+  PRIMARY KEY (`id_cliente`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- ---------------------------------------------------------------------
+-- Caja: una fila por cada apertura y su cierre
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `caja` (
+  `id_caja` INT NOT NULL AUTO_INCREMENT,
+  `usuario_id` INT DEFAULT NULL COMMENT 'Quién abrió la caja',
+  `fecha_apertura` DATETIME DEFAULT CURRENT_TIMESTAMP,
+  `fecha_cierre` DATETIME DEFAULT NULL,
+  `total_cierre` DECIMAL(10,2) DEFAULT NULL,
+  `efectivo_esperado` DECIMAL(10,2) DEFAULT NULL,
+  `efectivo_declarado` DECIMAL(10,2) DEFAULT NULL,
+  `cantidad_tickets` INT DEFAULT 0,
+  `num_descuentos` INT DEFAULT 0,
+  `diferencia` DECIMAL(10,2) DEFAULT NULL COMMENT 'Declarado menos esperado',
+  `score_anomalia` DECIMAL(6,4) DEFAULT NULL COMMENT 'Puntaje del modelo de IA; NULL si no respondió',
+  `es_anomalia` TINYINT(1) DEFAULT 0,
+  `motivo_anomalia` VARCHAR(255) DEFAULT NULL,
+  `estado` ENUM('abierta','cerrada') DEFAULT 'abierta',
+  `cerrado_por` INT DEFAULT NULL,
+  PRIMARY KEY (`id_caja`),
+  KEY `idx_caja_usuario` (`usuario_id`),
+  KEY `idx_caja_cerrado_por` (`cerrado_por`),
+  CONSTRAINT `fk_caja_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuario` (`id`),
+  CONSTRAINT `fk_caja_cerrado_por` FOREIGN KEY (`cerrado_por`) REFERENCES `usuario` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- ---------------------------------------------------------------------
+-- Ventas: la venta, sus productos y su ticket
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `venta` (
+  `id_venta` INT NOT NULL AUTO_INCREMENT,
+  `usuario_id` INT DEFAULT NULL COMMENT 'Quién cobró',
+  `fecha_venta` DATETIME DEFAULT CURRENT_TIMESTAMP,
+  `total_venta` DECIMAL(10,2) DEFAULT NULL COMMENT 'Total cobrado, ya con el descuento',
+  `caja_id` INT DEFAULT NULL COMMENT 'Caja abierta en la que se cobró',
+  `tipo_pedido` ENUM('mesa','llevar') DEFAULT NULL COMMENT 'NULL si no se indicó',
+  `mesa` TINYINT UNSIGNED DEFAULT NULL COMMENT 'Número de mesa; NULL si es para llevar',
+  `nota_pedido` VARCHAR(120) DEFAULT NULL COMMENT 'Nota para cocina, por ejemplo la presa',
+  `metodo_pago` ENUM('efectivo','qr','mixto') NOT NULL DEFAULT 'efectivo',
+  `monto_efectivo` DECIMAL(10,2) DEFAULT NULL COMMENT 'Parte cobrada en efectivo',
+  `monto_qr` DECIMAL(10,2) DEFAULT NULL COMMENT 'Parte cobrada por QR',
+  `estado` ENUM('vigente','anulada') NOT NULL DEFAULT 'vigente' COMMENT 'Una venta anulada no cuenta en caja ni en reportes',
+  `anulada_por` INT DEFAULT NULL COMMENT 'Administrador que autorizó la anulación',
+  `fecha_anulacion` DATETIME DEFAULT NULL COMMENT 'Cuándo se anuló',
+  `motivo_anulacion` VARCHAR(200) DEFAULT NULL COMMENT 'Motivo obligatorio de la anulación',
+  PRIMARY KEY (`id_venta`),
+  KEY `idx_venta_usuario` (`usuario_id`),
+  KEY `idx_venta_caja` (`caja_id`),
+  KEY `idx_venta_anulada_por` (`anulada_por`),
+  KEY `idx_venta_fecha` (`fecha_venta`),
+  CONSTRAINT `fk_venta_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuario` (`id`),
+  CONSTRAINT `fk_venta_caja` FOREIGN KEY (`caja_id`) REFERENCES `caja` (`id_caja`),
+  CONSTRAINT `fk_venta_anulada_por` FOREIGN KEY (`anulada_por`) REFERENCES `usuario` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+CREATE TABLE IF NOT EXISTS `detalle_venta` (
+  `id_detalle` INT NOT NULL AUTO_INCREMENT,
+  `venta_id` INT DEFAULT NULL,
+  `menu_id` INT DEFAULT NULL,
+  `cantidad` INT DEFAULT NULL,
+  `subtotal` DECIMAL(10,2) DEFAULT NULL,
+  `precio_unitario` DECIMAL(10,2) DEFAULT NULL COMMENT 'Precio del producto al momento de la venta',
+  PRIMARY KEY (`id_detalle`),
+  KEY `idx_detalle_venta` (`venta_id`),
+  KEY `idx_detalle_menu` (`menu_id`),
+  CONSTRAINT `fk_detalle_venta` FOREIGN KEY (`venta_id`) REFERENCES `venta` (`id_venta`),
+  CONSTRAINT `fk_detalle_menu` FOREIGN KEY (`menu_id`) REFERENCES `menu` (`id_menu`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+CREATE TABLE IF NOT EXISTS `ticket` (
+  `id_ticket` INT NOT NULL AUTO_INCREMENT,
+  `venta_id` INT DEFAULT NULL,
+  `cliente_id` INT DEFAULT NULL,
+  `fecha_emision` DATETIME DEFAULT CURRENT_TIMESTAMP,
+  `numero_pedido` INT DEFAULT NULL COMMENT 'Número del día: vuelve a empezar en 1 cada mañana',
+  `emitido_por` INT DEFAULT NULL,
+  `descuento` DECIMAL(10,2) DEFAULT 0.00 COMMENT 'Porcentaje de descuento',
+  `total` DECIMAL(10,2) DEFAULT NULL,
+  `efectivo_recibido` DECIMAL(10,2) DEFAULT 0.00,
+  `cambio` DECIMAL(10,2) DEFAULT 0.00,
+  PRIMARY KEY (`id_ticket`),
+  KEY `idx_ticket_venta` (`venta_id`),
+  KEY `idx_ticket_cliente` (`cliente_id`),
+  KEY `idx_ticket_emitido_por` (`emitido_por`),
+  KEY `idx_ticket_fecha` (`fecha_emision`),
+  CONSTRAINT `fk_ticket_venta` FOREIGN KEY (`venta_id`) REFERENCES `venta` (`id_venta`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_ticket_cliente` FOREIGN KEY (`cliente_id`) REFERENCES `cliente` (`id_cliente`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_ticket_emitido_por` FOREIGN KEY (`emitido_por`) REFERENCES `usuario` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- ---------------------------------------------------------------------
+-- Inventario de la versión actual (insumos, recetas, compras).
+-- Se reemplaza cuando se construya el módulo de inventario nuevo.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `insumo` (
+  `id_insumo` INT NOT NULL AUTO_INCREMENT,
+  `nombre_insumo` VARCHAR(50) NOT NULL,
+  `tipo_insumo` ENUM('pollo','bebida','otro') NOT NULL,
+  `unidad_medida` VARCHAR(20) NOT NULL,
+  `stock_actual` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  `costo_promedio` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  `estado` INT NOT NULL DEFAULT 1,
+  PRIMARY KEY (`id_insumo`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+CREATE TABLE IF NOT EXISTS `receta` (
+  `id_receta` INT NOT NULL AUTO_INCREMENT,
+  `menu_id` INT NOT NULL,
+  `insumo_id` INT NOT NULL,
+  `cantidad_usada` DECIMAL(10,2) NOT NULL,
+  PRIMARY KEY (`id_receta`),
+  KEY `idx_receta_menu` (`menu_id`),
+  KEY `idx_receta_insumo` (`insumo_id`),
+  CONSTRAINT `fk_receta_menu` FOREIGN KEY (`menu_id`) REFERENCES `menu` (`id_menu`),
+  CONSTRAINT `fk_receta_insumo` FOREIGN KEY (`insumo_id`) REFERENCES `insumo` (`id_insumo`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+CREATE TABLE IF NOT EXISTS `compra` (
+  `id_compra` INT NOT NULL AUTO_INCREMENT,
+  `insumo_id` INT NOT NULL,
+  `usuario_id` INT DEFAULT NULL,
+  `cantidad` DECIMAL(10,2) NOT NULL,
+  `costo_total` DECIMAL(10,2) NOT NULL,
+  `fecha_compra` DATETIME DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id_compra`),
+  KEY `idx_compra_insumo` (`insumo_id`),
+  KEY `idx_compra_usuario` (`usuario_id`),
+  CONSTRAINT `fk_compra_insumo` FOREIGN KEY (`insumo_id`) REFERENCES `insumo` (`id_insumo`),
+  CONSTRAINT `fk_compra_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuario` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+CREATE TABLE IF NOT EXISTS `consumo_interno` (
+  `id_consumo` INT NOT NULL AUTO_INCREMENT,
+  `insumo_id` INT NOT NULL,
+  `usuario_id` INT DEFAULT NULL,
+  `cantidad` DECIMAL(10,2) NOT NULL,
+  `motivo` VARCHAR(100) NOT NULL,
+  `fecha_consumo` DATETIME DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id_consumo`),
+  KEY `idx_consumo_insumo` (`insumo_id`),
+  KEY `idx_consumo_usuario` (`usuario_id`),
+  CONSTRAINT `fk_consumo_insumo` FOREIGN KEY (`insumo_id`) REFERENCES `insumo` (`id_insumo`),
+  CONSTRAINT `fk_consumo_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuario` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- ---------------------------------------------------------------------
+-- Ajustes que el dueño cambia desde el sistema, sin tocar el código
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `configuracion` (
+  `clave` VARCHAR(50) NOT NULL,
+  `valor` VARCHAR(255) NOT NULL,
+  `descripcion` VARCHAR(150) DEFAULT NULL,
+  PRIMARY KEY (`clave`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;

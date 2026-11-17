@@ -1,0 +1,3 @@
+# Esta carpeta guarda respaldos, migraciones y archivos de instalación.
+# Nada de aquí debe poder abrirse ni descargarse desde el navegador.
+Require all denied

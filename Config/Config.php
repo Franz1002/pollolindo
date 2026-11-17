@@ -8,6 +8,11 @@
 	// Para instalar: copiar config.ejemplo.php como config.local.php y completarlo.
 	// ---------------------------------------------------------------
 	$rutaConfigLocal = __DIR__ . '/config.local.php';
+	// Solo desde la consola (pruebas, instalación) se puede indicar otro archivo con la
+	// variable de entorno CHICKENLINDO_CONFIG. Desde el navegador siempre se usa config.local.php.
+	if (PHP_SAPI === 'cli' && getenv('CHICKENLINDO_CONFIG')) {
+		$rutaConfigLocal = getenv('CHICKENLINDO_CONFIG');
+	}
 	if (!is_file($rutaConfigLocal)) {
 		http_response_code(500);
 		header('Content-Type: text/plain; charset=utf-8');
