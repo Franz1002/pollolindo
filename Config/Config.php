@@ -41,7 +41,7 @@
 	define('DB_NAME', $configLocal['db_nombre']);
 	define('DB_USER', $configLocal['db_usuario']);
 	define('DB_PASSWORD', (string) ($configLocal['db_clave'] ?? ''));
-	const DB_CHARSET = "charset=utf8";
+	const DB_CHARSET = "charset=utf8mb4"; // el mismo juego de caracteres que las tablas
 
 	// Impresora de tickets y servicio de IA de caja
 	define('NOMBRE_IMPRESORA', $configLocal['impresora']);

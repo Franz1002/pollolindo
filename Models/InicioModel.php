@@ -6,28 +6,26 @@ class InicioModel extends Mysql
         parent::__construct();
     }
 
-    // Ventas del mes por día y usuario. No cuenta las anuladas.
-    // "venta.estado" lleva el nombre de la tabla porque usuario también tiene una columna estado.
+    // Ventas del mes en curso, por día y por usuario. No cuenta las anuladas.
+    // - El mes se filtra con sus fechas de inicio y fin, para no mezclar noviembre
+    //   de este año con noviembre de otros años.
+    // - Se agrupa por el día y por el usuario completos, como exige MySQL 8.
     public function selectVentaDiarioGrafico()
     {
+        $inicioMes = date('Y-m-01 00:00:00');
+        $inicioMesSiguiente = date('Y-m-01 00:00:00', strtotime('first day of next month'));
+
         $sql = "SELECT
-        DATE_FORMAT(fecha_venta, '%d-%b-%y') AS FECHA,
-        DATE_FORMAT(fecha_venta, '%W') AS DIA,
-        SUM(total_venta) AS VENTA,
-        CONCAT(usuario.nombre,' ', usuario.apellido) AS USUARIO
-    FROM
-        venta
-    INNER JOIN
-        usuario ON venta.usuario_id = usuario.id
-    WHERE
-        MONTH(fecha_venta) = MONTH(CURRENT_DATE())
-        AND venta.estado = 'vigente'
-    GROUP BY
-        FECHA, DIA, usuario.nombre
-    ORDER BY
-        fecha_venta ASC
-   ";
-        $request = $this->select_all($sql);
-        return $request;
+                    DATE_FORMAT(MIN(v.fecha_venta), '%d-%b-%y') AS FECHA,
+                    DATE_FORMAT(MIN(v.fecha_venta), '%W') AS DIA,
+                    SUM(v.total_venta) AS VENTA,
+                    CONCAT(u.nombre, ' ', u.apellido) AS USUARIO
+                FROM venta v
+                INNER JOIN usuario u ON v.usuario_id = u.id
+                WHERE v.fecha_venta >= ? AND v.fecha_venta < ?
+                  AND v.estado = 'vigente'
+                GROUP BY DATE(v.fecha_venta), u.id, u.nombre, u.apellido
+                ORDER BY MIN(v.fecha_venta) ASC";
+        return $this->select_all($sql, [$inicioMes, $inicioMesSiguiente]);
     }
 }
