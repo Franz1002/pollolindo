@@ -98,7 +98,7 @@ CREATE TABLE IF NOT EXISTS `caja` (
   `num_descuentos` INT DEFAULT 0,
   `diferencia` DECIMAL(10,2) DEFAULT NULL COMMENT 'Declarado menos esperado',
   `score_anomalia` DECIMAL(6,4) DEFAULT NULL COMMENT 'Puntaje del modelo de IA; NULL si no respondió',
-  `es_anomalia` TINYINT(1) DEFAULT 0,
+  `es_anomalia` BOOLEAN DEFAULT 0,
   `motivo_anomalia` VARCHAR(255) DEFAULT NULL,
   `estado` ENUM('abierta','cerrada') DEFAULT 'abierta',
   `cerrado_por` INT DEFAULT NULL,
