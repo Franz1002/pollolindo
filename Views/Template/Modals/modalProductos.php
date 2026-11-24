@@ -186,3 +186,36 @@
         </div>
     </div>
 </div>
+
+<!-- Historial de precios de un producto: se llena desde functions_menus.js -->
+<style>
+    .historial-sube{ color:var(--oxido-claro); }
+    .historial-baja{ color:var(--oliva-claro); }
+</style>
+<div class="modal fade" id="modalHistorialPrecios" tabindex="-1" aria-labelledby="tituloHistorial" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+                <h5 class="modal-title" id="tituloHistorial">Historial de precios</h5>
+            </div>
+            <div class="modal-body">
+                <p id="historialResumen" class="mb-3"></p>
+                <div class="table-responsive" id="historialTabla">
+                    <table class="table table-hover tabla-fluida">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Precio anterior</th>
+                                <th>Precio nuevo</th>
+                                <th>Diferencia</th>
+                                <th>Cambiado por</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historialFilas"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

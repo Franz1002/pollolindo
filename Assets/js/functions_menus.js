@@ -170,6 +170,52 @@ function viewMenu(idMenu) {
     });
 }
 
+// Muestra los cambios de precio del producto, del más reciente al más antiguo
+var modalHistorial = null;
+function verHistorialPrecios(idMenu) {
+    fetch(base_url + '/Menus/getHistorialPrecios/' + idMenu)
+        .then(response => response.json())
+        .then(res => {
+            if (!res.status) {
+                Swal.fire({ icon: 'warning', title: 'Atención', text: res.msg });
+                return;
+            }
+            const cambios = res.data;
+            document.getElementById('tituloHistorial').textContent = 'Historial de precios: ' + res.producto.nombre_menu;
+            document.getElementById('historialResumen').textContent = cambios.length > 0
+                ? 'Precio actual: Bs ' + res.producto.precio_menu + '. ' + (cambios.length === 1 ? '1 cambio' : cambios.length + ' cambios') + ', del más reciente al más antiguo.'
+                : 'Precio actual: Bs ' + res.producto.precio_menu + '. Todavía no tiene cambios de precio: se anotan desde esta versión del sistema.';
+            document.getElementById('historialTabla').style.display = cambios.length > 0 ? '' : 'none';
+
+            // Cada dato se pone como texto, nunca como HTML
+            const cuerpo = document.getElementById('historialFilas');
+            cuerpo.innerHTML = '';
+            cambios.forEach(cambio => {
+                const diferencia = parseFloat(cambio.precio_nuevo) - parseFloat(cambio.precio_anterior);
+                const fila = document.createElement('tr');
+                [cambio.fecha, 'Bs ' + cambio.precio_anterior, 'Bs ' + cambio.precio_nuevo,
+                    (diferencia > 0 ? '+' : '') + diferencia.toFixed(2), cambio.usuario].forEach((texto, i) => {
+                    const celda = document.createElement('td');
+                    celda.textContent = texto;
+                    if (i === 3) {
+                        celda.className = diferencia > 0 ? 'historial-sube' : 'historial-baja';
+                    }
+                    fila.appendChild(celda);
+                });
+                cuerpo.appendChild(fila);
+            });
+
+            if (!modalHistorial) {
+                modalHistorial = new bootstrap.Modal(document.getElementById('modalHistorialPrecios'));
+            }
+            modalHistorial.show();
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            Swal.fire('Error', 'No se pudo cargar el historial. Revisa la conexión e inténtalo de nuevo.', 'error');
+        });
+}
+
 function deletMenu(idMenu) {
     Swal.fire({
         title: '¿Desactivar este producto?',

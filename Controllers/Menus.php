@@ -33,6 +33,7 @@ class Menus extends Controllers
 			// Construcción de botones
 			$btnView = '<button class="btn btn-outline-info btn-rounded btn-icon" onClick="viewMenu(' . $arrData[$i]['id_menu'] . ')" title="Ver"><i class="mdi mdi-eye"></i></button>';
 			$btnEdit = '<button class="btn btn-outline-success btn-rounded btn-icon" onClick="editMenu(' . $arrData[$i]['id_menu'] . ')" title="Editar"><i class="mdi mdi-pencil"></i></button>';
+			$btnHistorial = '<button class="btn btn-outline-warning btn-rounded btn-icon" onClick="verHistorialPrecios(' . $arrData[$i]['id_menu'] . ')" title="Historial de precios"><i class="mdi mdi-history"></i></button>';
 			// Solo los productos activos se pueden desactivar; un inactivo se reactiva desde Editar
 			$btnDelete = '';
 			if ($arrData[$i]['estado_menu'] == 1) {
@@ -40,7 +41,7 @@ class Menus extends Controllers
 			}
 
 			// Agrega las opciones al array
-			$arrData[$i]['options'] = '<div class="text-center">' . $btnView . ' ' . $btnEdit . ' ' . $btnDelete . '</div>';
+			$arrData[$i]['options'] = '<div class="text-center">' . $btnView . ' ' . $btnEdit . ' ' . $btnHistorial . ' ' . $btnDelete . '</div>';
 		}
 
 		echo json_encode($arrData, JSON_UNESCAPED_UNICODE);
@@ -61,6 +62,23 @@ class Menus extends Controllers
 			}
 			echo json_encode($arrResponse, JSON_UNESCAPED_UNICODE);
 		}
+		die();
+	}
+
+	// Cambios de precio de un producto, para la ventana "Historial de precios"
+	public function getHistorialPrecios($id_menu)
+	{
+		$this->esAdmin();
+		$idMenu = intval($id_menu);
+		$producto = $idMenu > 0 ? $this->model->selectMenuById($idMenu) : [];
+		if (empty($producto)) {
+			$this->responder(false, 'El producto no existe.');
+		}
+		echo json_encode([
+			'status' => true,
+			'producto' => ['nombre_menu' => $producto[0]['nombre_menu'], 'precio_menu' => $producto[0]['precio_menu']],
+			'data' => $this->model->selectHistorialPrecios($idMenu),
+		], JSON_UNESCAPED_UNICODE);
 		die();
 	}
 
@@ -121,17 +139,22 @@ class Menus extends Controllers
 		}
 
 		try {
-			$request = $this->model->updateMenu($intIdMenu, $datos['nombre'], $datos['precio'], $datos['categoria'], $datos['detalle'], $img_menu, $datos['estado']);
+			// Quien guarda queda como autor del cambio de precio, si lo hubo
+			$request = $this->model->updateMenu($intIdMenu, $datos['nombre'], $datos['precio'], $datos['categoria'], $datos['detalle'], $img_menu, $datos['estado'], (int) $_SESSION['idUsuario']['id']);
 		} catch (\Throwable $e) {
 			error_log('No se pudo actualizar el producto ' . $intIdMenu . ': ' . $e->getMessage());
-			$request = false;
+			$request = null;
 		}
 		if ($request) {
 			// Si se cambió la imagen, la anterior ya no sirve
 			if ($img_menu !== $imgAnterior) {
 				$this->borrarImagen($imgAnterior);
 			}
-			$this->responder(true, 'Menú actualizado correctamente.');
+			$msg = 'Menú actualizado correctamente.';
+			if ($request['cambio_precio']) {
+				$msg .= ' El precio pasó de Bs ' . $request['precio_anterior'] . ' a Bs ' . number_format($datos['precio'], 2, '.', '') . ' y el cambio quedó en el historial.';
+			}
+			$this->responder(true, $msg);
 		}
 		if ($img_menu !== $imgAnterior) {
 			$this->borrarImagen($img_menu);
