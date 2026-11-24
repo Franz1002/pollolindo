@@ -16,6 +16,8 @@ class Caja extends Controllers
     {
         $data['title'] = "Caja";
         $data['page_functions_js'] = "functions_caja.js";
+        // La cajera no ve el historial de cierres ni el botón de la IA: son del administrador
+        $data['es_admin'] = $this->esAdministrador();
         $this->views->getView($this, "caja", $data);
     }
 
@@ -29,14 +31,17 @@ class Caja extends Controllers
             die();
         }
 
+        // Cierre a ciegas: no se manda cuánto efectivo debería haber. Lo que no llega al navegador
+        // no se puede ver ni con las herramientas del navegador
         $resumen = $this->model->resumenVentasCaja((int) $cajaAbierta['id_caja']);
-        $cajaAbierta['abierta'] = true;
-        // El esperado es solo efectivo; lo cobrado por QR se informa aparte
-        $cajaAbierta['efectivo_esperado_actual'] = $resumen['total_efectivo'];
-        $cajaAbierta['ventas_qr_actual'] = $resumen['total_qr'];
-        $cajaAbierta['cantidad_tickets_actual'] = $resumen['cantidad_tickets'];
-
-        echo json_encode($cajaAbierta, JSON_UNESCAPED_UNICODE);
+        echo json_encode([
+            'abierta' => true,
+            'id_caja' => (int) $cajaAbierta['id_caja'],
+            'fecha_apertura' => date('d/m/Y H:i', strtotime($cajaAbierta['fecha_apertura'])),
+            'ventas' => (int) $resumen['cantidad_tickets'],
+            // El QR no entra al cajón: mostrarlo ayuda a no sumarlo al contar el efectivo
+            'cobrado_qr' => round((float) $resumen['total_qr'], 2),
+        ], JSON_UNESCAPED_UNICODE);
         die();
     }
 
@@ -57,7 +62,15 @@ class Caja extends Controllers
         if (!$_POST) die();
 
         $usuarioId = $_SESSION['idUsuario']['id'];
-        $efectivoDeclarado = floatval($_POST['efectivo_declarado']);
+
+        // Lo contado, con punto o con coma y hasta dos decimales. Antes un campo vacío cerraba la caja con 0
+        $valor = $_POST['efectivo_declarado'] ?? '';
+        $texto = is_string($valor) ? str_replace(',', '.', trim($valor)) : '';
+        if (!preg_match('/^\d{1,6}(\.\d{1,2})?$/', $texto)) {
+            echo json_encode(['status' => false, 'msg' => 'Escribe cuánto efectivo hay en el cajón, por ejemplo 150.50.'], JSON_UNESCAPED_UNICODE);
+            die();
+        }
+        $efectivoDeclarado = (float) $texto;
 
         $cajaAbierta = $this->model->obtenerCajaAbierta($usuarioId);
         if (!$cajaAbierta) {
@@ -116,14 +129,23 @@ class Caja extends Controllers
             $motivo
         );
 
-        echo json_encode([
+        $respuesta = [
             'status' => true,
-            'msg' => 'Caja cerrada correctamente.',
-            'es_anomalia' => $esAnomalia,
-            'diferencia' => $diferencia,
-            'motivo' => $motivo
-        ], JSON_UNESCAPED_UNICODE);
+            'msg' => 'Caja cerrada.',
+            'id_caja' => (int) $cajaAbierta['id_caja'],
+            'contado' => $efectivoDeclarado,
+        ];
+        // El resultado del cuadre solo lo recibe el administrador: la cajera cierra sin saber si cuadró
+        if ($this->esAdministrador()) {
+            $respuesta += ['es_anomalia' => $esAnomalia, 'diferencia' => $diferencia, 'motivo' => $motivo];
+        }
+        echo json_encode($respuesta, JSON_UNESCAPED_UNICODE);
         die();
+    }
+
+    private function esAdministrador(): bool
+    {
+        return (int) ($_SESSION['idUsuario']['tipo'] ?? 0) === 1;
     }
 
     public function getHistorialCaja()

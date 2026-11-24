@@ -158,6 +158,15 @@ class ArqueoPdf extends DocumentoPdf
             $this->tc($color);
             $this->Cell(44.5, 6, self::texto('Bs ' . self::bs(abs($diferencia))), 0, 0, 'R');
             $fin = $yR + 9;
+
+            // Causa probable: si sobra justo lo cobrado por QR, se contó el QR como si fuera efectivo
+            if ($diferencia > 0 && $d['qr'] > 0 && abs($diferencia - round($d['qr'], 2)) < 0.005) {
+                $this->SetXY(self::IZQ, $fin + 1);
+                $this->SetFont('Helvetica', '', 7.8);
+                $this->tc(self::AMBAR);
+                $this->Cell(107, 4, self::texto('Igual a lo cobrado por QR: ¿se contó el QR como efectivo?'));
+                $fin += 5;
+            }
         }
 
         // Anulaciones y descuentos, en números

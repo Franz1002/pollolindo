@@ -1,23 +1,29 @@
-var tableCaja;
+var tableCaja = null;
+var estadoCaja = null;       // última respuesta de Caja/getEstadoCaja
+var modalCierreCaja = null;  // una sola instancia de la ventana de cierre
 
 document.addEventListener('DOMContentLoaded', function () {
     cargarEstadoCaja();
 
+    // El historial de cierres solo está en la pantalla del administrador
+    if (!document.getElementById('tableCaja')) {
+        return;
+    }
     tableCaja = $('#tableCaja').dataTable({
         "aProcessing": true,
         "aServerSide": true,
         "ajax": {
-    "url": base_url + "/Caja/getHistorialCaja",
-    "dataSrc": "",
-    "error": function (xhr) {
-        console.log('Error cargando historial de caja:', xhr.responseText);
-        document.querySelector('#tableCaja tbody').innerHTML =
-            '<tr><td colspan="7" class="text-center">No se pudo cargar el historial. Intenta recargar la página.</td></tr>';
-    }
-},
+            "url": base_url + "/Caja/getHistorialCaja",
+            "dataSrc": "",
+            "error": function (xhr) {
+                console.log('Error cargando historial de caja:', xhr.responseText);
+                document.querySelector('#tableCaja tbody').innerHTML =
+                    '<tr><td colspan="8" class="text-center">No se pudo cargar el historial. Intenta recargar la página.</td></tr>';
+            }
+        },
         "columns": [
             { data: "id_caja" },
-            { data: "responsable" },
+            { data: "responsable", render: $.fn.dataTable.render.text() },
             { data: "fecha_apertura" },
             { data: "fecha_cierre" },
             { data: "efectivo_esperado" },
@@ -42,6 +48,9 @@ if (params.get('aviso') === 'caja_cerrada') {
     window.history.replaceState({}, document.title, window.location.pathname);
 }
 
+function bs(monto) {
+    return 'Bs ' + Number(monto).toFixed(2);
+}
 
 function cargarEstadoCaja() {
     fetch(base_url + '/Caja/getEstadoCaja')
@@ -50,12 +59,17 @@ function cargarEstadoCaja() {
             return response.json();
         })
         .then(data => {
+            estadoCaja = data;
             if (data.abierta) {
                 document.getElementById('panelCajaCerrada').style.display = 'none';
                 document.getElementById('panelCajaAbierta').style.display = 'block';
-                document.getElementById('cajaFechaApertura').innerText = data.fecha_apertura;
-                document.getElementById('cajaCantidadTickets').innerText = data.cantidad_tickets_actual;
-                document.getElementById('cajaEfectivoEsperado').innerText = parseFloat(data.efectivo_esperado_actual).toFixed(2);
+                document.getElementById('cajaFechaApertura').textContent = data.fecha_apertura;
+                document.getElementById('cajaVentas').textContent = data.ventas;
+                document.getElementById('cajaCobradoQr').textContent = bs(data.cobrado_qr);
+                const enlace = document.getElementById('enlaceArqueoParcial');
+                if (enlace) {
+                    enlace.href = base_url + '/Reportes/arqueoCaja/' + data.id_caja;
+                }
             } else {
                 document.getElementById('panelCajaAbierta').style.display = 'none';
                 document.getElementById('panelCajaCerrada').style.display = 'block';
@@ -81,48 +95,103 @@ function abrirCaja() {
         });
 }
 
-let modalCierreCaja = null;
-
+// Ventana de cierre: primero se escribe lo contado y después se confirma
 function abrirModalCierreCaja() {
-    document.getElementById('montoEfectivoEsperadoModal').innerText = document.getElementById('cajaEfectivoEsperado').innerText;
     document.getElementById('formCierreCaja').reset();
-    modalCierreCaja = new bootstrap.Modal(document.getElementById('modalCierreCaja'));
+    document.getElementById('cierreError').textContent = '';
+    mostrarPasoCierre('monto');
+    // Recordar lo que entró por QR evita sumarlo al efectivo
+    const qr = estadoCaja ? Number(estadoCaja.cobrado_qr) : 0;
+    document.getElementById('cierreQr').textContent = qr > 0 ? 'No sumes los ' + bs(qr) + ' que entraron por QR.' : '';
+
+    if (!modalCierreCaja) {
+        modalCierreCaja = new bootstrap.Modal(document.getElementById('modalCierreCaja'));
+        $('#modalCierreCaja').on('shown.bs.modal', () => document.getElementById('efectivoDeclarado').focus());
+    }
     modalCierreCaja.show();
 }
 
-function cerrarCaja(e) {
-    e.preventDefault();
-    const formData = new FormData(document.getElementById('formCierreCaja'));
+function mostrarPasoCierre(paso) {
+    document.getElementById('pasoMonto').style.display = paso === 'monto' ? '' : 'none';
+    document.getElementById('pasoConfirmar').style.display = paso === 'confirmar' ? '' : 'none';
+}
 
-    fetch(base_url + '/Caja/cerrarCaja', { method: 'POST', body: formData })
+// El mismo formato que acepta el servidor: hasta seis cifras y dos decimales, con punto o con coma
+function montoContado() {
+    const texto = document.getElementById('efectivoDeclarado').value.trim().replace(',', '.');
+    return /^\d{1,6}(\.\d{1,2})?$/.test(texto) ? Number(texto) : null;
+}
+
+function revisarCierre(e) {
+    e.preventDefault();
+    const monto = montoContado();
+    if (monto === null) {
+        document.getElementById('cierreError').textContent = 'Escribe el monto, por ejemplo 150.50.';
+        document.getElementById('efectivoDeclarado').focus();
+        return;
+    }
+    document.getElementById('cierreError').textContent = '';
+    document.getElementById('cierreMonto').textContent = bs(monto);
+    mostrarPasoCierre('confirmar');
+    document.getElementById('btnConfirmarCierre').focus();
+}
+
+function corregirCierre() {
+    mostrarPasoCierre('monto');
+    document.getElementById('efectivoDeclarado').focus();
+}
+
+function confirmarCierre() {
+    const boton = document.getElementById('btnConfirmarCierre');
+    boton.disabled = true;
+    const datos = new FormData();
+    datos.append('efectivo_declarado', document.getElementById('efectivoDeclarado').value.trim());
+
+    fetch(base_url + '/Caja/cerrarCaja', { method: 'POST', body: datos })
         .then(response => response.json())
         .then(result => {
-            if (modalCierreCaja) modalCierreCaja.hide();
-
-            // Bootstrap 4 tarda ~300ms en la animación de cierre del modal;
-            // esperamos a que termine antes de mostrar el SweetAlert para que no se pisen.
-            setTimeout(() => {
-                if (!result.status) {
-                    Swal.fire('Error', result.msg, 'error');
-                    return;
-                }
-
-                if (result.es_anomalia) {
-                    Swal.fire({
-                        icon: 'warning',
-                        title: 'Cierre marcado para revisión',
-                        html: `Diferencia: Bs. ${result.diferencia}<br><small>${result.motivo}</small>`
-                    }).then(() => location.reload());
-                } else {
-                    Swal.fire('Caja cerrada', 'El cierre no presenta irregularidades.', 'success')
-                        .then(() => location.reload());
-                }
-            }, 350);
+            if (!result.status) {
+                // Por ejemplo, un monto mal escrito: se corrige en la misma ventana
+                mostrarPasoCierre('monto');
+                document.getElementById('cierreError').textContent = result.msg;
+                return;
+            }
+            // El aviso sale cuando la ventana terminó de cerrarse, para que no se pisen
+            $('#modalCierreCaja').one('hidden.bs.modal', () => avisarCierre(result));
+            modalCierreCaja.hide();
         })
         .catch(error => {
             console.error('Error al cerrar caja:', error);
-            Swal.fire('Error', 'No se pudo procesar el cierre. Revisa la consola.', 'error');
+            mostrarPasoCierre('monto');
+            document.getElementById('cierreError').textContent = 'No se pudo cerrar la caja. Revisa la conexión e inténtalo de nuevo.';
+        })
+        .finally(() => {
+            boton.disabled = false;
         });
+}
+
+// La cajera solo ve lo que contó; el administrador ve el resultado y puede abrir el arqueo
+function avisarCierre(result) {
+    if (result.diferencia === undefined) {
+        Swal.fire({ icon: 'success', title: 'Caja cerrada', text: 'Efectivo contado: ' + bs(result.contado) })
+            .then(() => location.reload());
+        return;
+    }
+    const diferencia = Number(result.diferencia);
+    const resultado = diferencia === 0 ? 'Cuadra' : (diferencia < 0 ? 'Faltan ' : 'Sobran ') + bs(Math.abs(diferencia));
+    Swal.fire({
+        icon: result.es_anomalia ? 'warning' : 'success',
+        title: 'Caja cerrada',
+        text: resultado + (result.es_anomalia ? ' · revisar' : ''),
+        showCancelButton: true,
+        confirmButtonText: 'Ver arqueo',
+        cancelButtonText: 'Listo'
+    }).then(respuesta => {
+        if (respuesta.isConfirmed) {
+            window.open(base_url + '/Reportes/arqueoCaja/' + result.id_caja, '_blank');
+        }
+        location.reload();
+    });
 }
 
 function reentrenarModelo() {
