@@ -15,15 +15,10 @@ class Reportes extends Controllers
         $this->esAdmin();
     }
 
-    public function compras()
-    {
-        $data['title'] = "Reporte compras";
-        $this->views->getView($this, "compras", $data);
-    }
 
     public function rventas()
     {
-        $data['title'] = "Reporte venta";
+        $data['title'] = "Reportes";
         // Las últimas cajas, para ver el arqueo de cada una
         $data['cajas'] = $this->model->ultimasCajas(30);
         $this->views->getView($this, "rventas", $data);

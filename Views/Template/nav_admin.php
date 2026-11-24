@@ -10,12 +10,7 @@ if ($esAdminMenu) {
       ['Caja', '/caja', 'mdi-cash-register'],
       ['Tickets', '/tickets', 'mdi-printer'],
     ],
-    'Inventario' => [
-      ['Insumos', '/insumos', 'mdi-food-variant'],
-      ['Compras', '/compras', 'mdi-truck-delivery'],
-      ['Recetas', '/recetas', 'mdi-book-open-variant'],
-      ['Stock', '/inventario', 'mdi-package-variant'],
-    ],
+    // El inventario viejo (Insumos, Compras, Recetas, Stock) no se muestra: lo reemplaza el módulo Inventario
     'Carta' => [
       ['Productos', '/menus', 'mdi-silverware-variant'],
       ['Categorías', '/categorias', 'mdi-tag-multiple'],
@@ -84,7 +79,7 @@ if ($esAdminMenu) {
   <!-- partial:<?= base_url_template(); ?>/partials/_navbar.html -->
   <nav class="navbar p-0 fixed-top d-flex flex-row">
     <div class="navbar-brand-wrapper d-flex d-lg-none align-items-center justify-content-center">
-      <a class="navbar-brand brand-logo-mini" href="<?= base_url_template(); ?>/inicio"><img
+      <a class="navbar-brand brand-logo-mini" href="<?= base_url(); ?>/inicio"><img
           src="<?= base_url_template(); ?>/assets/images/logo-mini.svg" alt="logo" /></a>
     </div>
     <div class="navbar-menu-wrapper flex-grow d-flex align-items-stretch">
@@ -96,7 +91,7 @@ if ($esAdminMenu) {
           <?php
           $dias = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
           $meses = ['', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-          $fechaHoy = $dias[date('w')] . ' ' . date('d') . ' de ' . $meses[(int) date('n')] . ', ' . date('Y');
+          $fechaHoy = $dias[date('w')] . ' ' . date('j') . ' de ' . $meses[(int) date('n')] . ' de ' . date('Y');
           ?>
           <span class="fecha-navbar"><i class="mdi mdi-calendar-blank"></i> <?= $fechaHoy; ?></span>
         </li>

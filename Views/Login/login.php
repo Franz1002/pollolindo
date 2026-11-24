@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="eS">
+<html lang="es">
 
 <head>
   <!-- Required meta tags -->
@@ -11,10 +11,10 @@
 
 
   <!-- Tipografías del sistema de diseño (locales, sin internet) -->
-  <link rel="stylesheet" href="<?php echo BASE_URL; ?>/Assets/css/fonts.css">
+  <link rel="stylesheet" href="<?= archivoConVersion('Assets/css/fonts.css'); ?>">
 
-  <link rel="stylesheet" href="<?php echo BASE_URL; ?>/Assets/css/tokens.css">
-  <link rel="stylesheet" href="<?php echo BASE_URL; ?>/Assets/css/login.css">
+  <link rel="stylesheet" href="<?= archivoConVersion('Assets/css/tokens.css'); ?>">
+  <link rel="stylesheet" href="<?= archivoConVersion('Assets/css/login.css'); ?>">
   <link rel="icon" href="<?php echo BASE_URL; ?>/template/assets/images/favicon.png" type="image/png">
 
   <title>Iniciar sesión · Chicken Lindo</title>

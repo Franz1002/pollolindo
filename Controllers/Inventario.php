@@ -11,11 +11,13 @@ class Inventario extends Controllers
      
     }
 
+    // La pantalla de Stock era la tabla de demostración de la plantilla: hasta que llegue
+    // el módulo Inventario, esta dirección lleva al Inicio
     public function inventario()
     {
         $this->esAdmin();
-        $data['title'] = "Inventario";
-        $this->views->getView($this, "inventario", $data);
+        header('Location: ' . base_url() . '/inicio');
+        exit;
     }
 
     public function agotados()

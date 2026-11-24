@@ -13,14 +13,14 @@ class Compras extends Controllers
 	public function compras()
 	{
 		$this->esAdmin();
-		$data['title'] = "Registrar Compra";
+		$data['title'] = "Compras";
 		$data['page_functions_js'] = "functions_compras.js";
 		$this->views->getView($this, "compras", $data);
 	}
 	public function verCompras()
 	{
 		$this->esAdmin();
-		$data['title'] = "Lista de Compra";
+		$data['title'] = "Historial de compras";
 		$data['page_functions_js'] = "functions_verCompras.js";
 		$this->views->getView($this, "verCompras", $data);
 	}

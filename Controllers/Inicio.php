@@ -39,15 +39,6 @@ class Inicio extends Controllers
         $data['graficoDias'] = $ultimos14;
         $data['graficoMax'] = !empty($ultimos14) ? max($ultimos14) : 0;
 
-        // --- Insumos: reutiliza las consultas que ya existen en Inventario ---
-        require_once("Models/InventarioModel.php");
-        $inventarioModel = new InventarioModel();
-        $agotados = $inventarioModel->selectAgotados();
-        $porAgotar = $inventarioModel->selectPorAgotar();
-
-        $data['totalAgotados'] = count($agotados);
-        $data['totalPorAgotar'] = count($porAgotar);
-        $data['alertasInsumos'] = array_slice(array_merge($agotados, $porAgotar), 0, 5);
 
         $this->views->getView($this, "inicio", $data);
     }

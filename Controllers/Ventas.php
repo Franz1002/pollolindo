@@ -29,7 +29,7 @@ class Ventas extends Controllers
 			die();
 		}
 
-		$data['title'] = "Registrar Venta";
+		$data['title'] = "Vender";
 		$data['page_functions_js'] = "functions_ventas.js";
 		$this->views->getView($this, "ventas", $data);
 	}

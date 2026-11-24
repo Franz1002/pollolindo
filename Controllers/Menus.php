@@ -13,7 +13,7 @@ class Menus extends Controllers
 	public function menus()
 	{
 		$this->esAdmin();
-		$data['title'] = "Menu";
+		$data['title'] = "Productos";
 		$data['page_functions_js'] = "functions_menus.js";
 		$this->views->getView($this, "menus", $data);
 	}

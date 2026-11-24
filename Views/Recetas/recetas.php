@@ -1,9 +1,6 @@
 <?php headerAdmin($data);
 getModal('modalRecetas', $data); ?>
 
-<title>
-  <?= $data['title']; ?>
-</title>
 
 <!-- partial -->
 <div class="main-panel">
@@ -35,7 +32,7 @@ getModal('modalRecetas', $data); ?>
   <!-- content-wrapper ends -->
   <footer class="footer">
     <div class="d-sm-flex justify-content-center justify-content-sm-between">
-      <span class="text-muted d-block text-center text-sm-left d-sm-inline-block">Copyright © Ariel Cori 2026</span>
+      <span class="text-muted d-block text-center text-sm-left d-sm-inline-block">Chicken Lindo · Sistema interno</span>
     </div>
   </footer>
 </div>

@@ -14,7 +14,7 @@ class Categorias extends Controllers
 	public function categorias()
 	{
 		$this->esAdmin();
-		$data['title'] = "Categorias";
+		$data['title'] = "Categorías";
 		$data['page_functions_js'] = "functions_categorias.js";
 		$this->views->getView($this, "categorias", $data);
 	}

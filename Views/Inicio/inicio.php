@@ -116,26 +116,6 @@ getModal('modalUsuarios', $data); ?>
     padding:20px 0;
   }
 
-  /* Alertas de insumos */
-  .dcl-fila-insumo{
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    padding:10px 0;
-    border-bottom:1px solid var(--carbon-borde);
-  }
-  .dcl-fila-insumo:last-child{ border-bottom:none; }
-  .dcl-fila-insumo .nombre{ font-size:0.9rem; color:var(--hueso); }
-  .dcl-badge{
-    font-family:var(--font-mono);
-    font-size:0.68rem;
-    text-transform:uppercase;
-    letter-spacing:0.04em;
-    padding:3px 9px;
-    border-radius:20px;
-  }
-  .dcl-badge.agotado{ background:rgba(162,59,46,0.18); color:#E08579; }
-  .dcl-badge.poca_cantidad{ background:rgba(199,81,31,0.16); color:var(--brasa-viva); }
 
   /* Accesos rápidos */
   .dcl-accesos{ display:flex; flex-wrap:wrap; gap:10px; }
@@ -200,25 +180,12 @@ getModal('modalUsuarios', $data); ?>
       <?php endif; ?>
     </div>
 
-    <div class="dcl-panel">
-      <h2>Alertas de insumos <?= ($data['totalAgotados'] + $data['totalPorAgotar']) > 0 ? '(' . ($data['totalAgotados'] + $data['totalPorAgotar']) . ')' : ''; ?></h2>
-      <?php if (empty($data['alertasInsumos'])): ?>
-        <div class="dcl-vacio">Todo el inventario está en buen nivel.</div>
-      <?php else: ?>
-        <?php foreach ($data['alertasInsumos'] as $item): ?>
-          <div class="dcl-fila-insumo">
-            <span class="nombre"><?= $item['producto']; ?></span>
-            <span class="dcl-badge <?= $item['estado_css']; ?>"><?= $item['estado']; ?></span>
-          </div>
-        <?php endforeach; ?>
-      <?php endif; ?>
-    </div>
 
     <div class="dcl-panel">
       <h2>Accesos rápidos</h2>
       <div class="dcl-accesos">
         <a class="dcl-acceso primario" href="<?= base_url(); ?>/ventas">Nueva venta</a>
-        <a class="dcl-acceso secundario" href="<?= base_url(); ?>/inventario">Ver inventario</a>
+        <a class="dcl-acceso secundario" href="<?= base_url(); ?>/caja">Caja</a>
         <a class="dcl-acceso secundario" href="<?= base_url(); ?>/reportes/rventas">Reporte de ventas</a>
       </div>
     </div>

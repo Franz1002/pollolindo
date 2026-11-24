@@ -13,6 +13,13 @@
     {
         return BASE_URL."/Assets";
     }
+
+    // Dirección de un archivo propio con la fecha de su último cambio: si el archivo cambia,
+    // el navegador lo vuelve a pedir en vez de usar la copia que guardó
+    function archivoConVersion(string $ruta)
+    {
+        return BASE_URL . '/' . $ruta . '?v=' . (@filemtime($ruta) ?: 1);
+    }
     function headerAdmin($data="")
     {
         $view_header = "Views/Template/header_admin.php";
