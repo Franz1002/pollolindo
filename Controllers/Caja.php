@@ -29,7 +29,7 @@ class Caja extends Controllers
             die();
         }
 
-        $resumen = $this->model->resumenVentasPeriodo($cajaAbierta['fecha_apertura'], date('Y-m-d H:i:s'));
+        $resumen = $this->model->resumenVentasCaja((int) $cajaAbierta['id_caja']);
         $cajaAbierta['abierta'] = true;
         // El esperado es solo efectivo; lo cobrado por QR se informa aparte
         $cajaAbierta['efectivo_esperado_actual'] = $resumen['total_efectivo'];
@@ -66,7 +66,7 @@ class Caja extends Controllers
         }
 
         $fechaCierre = date('Y-m-d H:i:s');
-        $resumen = $this->model->resumenVentasPeriodo($cajaAbierta['fecha_apertura'], $fechaCierre);
+        $resumen = $this->model->resumenVentasCaja((int) $cajaAbierta['id_caja']);
 
         // Se compara efectivo contra efectivo: las ventas por QR no pasan por el cajón
         $efectivoEsperado = floatval($resumen['total_efectivo']);
