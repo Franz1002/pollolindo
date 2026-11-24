@@ -31,6 +31,19 @@ JOIN categoria c ON m.categoria_id = c.id_categoria";
         return $this->select1($sql, array($id_menu));
     }
 
+    // ¿Hay otro producto activo con ese nombre? La base compara sin distinguir mayúsculas ni tildes
+    public function existeNombreActivo(string $nombre_menu, int $idExcluido = 0)
+    {
+        $sql = "SELECT id_menu FROM menu WHERE nombre_menu = ? AND estado = 1 AND id_menu <> ? LIMIT 1";
+        return !empty($this->select($sql, [$nombre_menu, $idExcluido]));
+    }
+
+    public function existeCategoria(int $categoria_id)
+    {
+        $sql = "SELECT id_categoria FROM categoria WHERE id_categoria = ?";
+        return !empty($this->select($sql, [$categoria_id]));
+    }
+
     public function registerMenu(
         string $nombre_menu,
         float $precio_menu,

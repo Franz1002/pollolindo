@@ -1,18 +1,31 @@
-// Función para cargar categorías (usada en ambos casos)
-function cargarCategorias() {
+// Una sola instancia de la ventana del formulario: así se puede cerrar al guardar
+var modalMenu = null;
+function ventanaMenu() {
+    if (!modalMenu) {
+        modalMenu = new bootstrap.Modal(document.getElementById("modalFormMenu"));
+    }
+    return modalMenu;
+}
+
+// Llena la lista de categorías del formulario y, si se indica, deja elegida una
+function cargarCategorias(elegida) {
     $.ajax({
         url: base_url + "/Categorias/getCategorias",
         type: "GET",
         dataType: "json",
         success: function (data) {
             const select = document.getElementById("categoria_id");
-            select.innerHTML = '<option disabled selected>Seleccione</option>';
+            select.innerHTML = '<option value="" disabled selected>Seleccione</option>';
             data.forEach(categoria => {
                 const option = document.createElement("option");
                 option.value = categoria.id_categoria;
                 option.textContent = categoria.nombre_categoria;
                 select.appendChild(option);
             });
+            // Al editar, la categoría del producto se elige cuando la lista ya llegó
+            if (elegida) {
+                select.value = elegida;
+            }
         },
         error: function () {
             console.error("Error al cargar categorías.");
@@ -33,8 +46,7 @@ function openModalMenu() {
 
     cargarCategorias();
 
-    const modal = new bootstrap.Modal(document.getElementById("modalFormMenu"));
-    modal.show();
+    ventanaMenu().show();
 }
 
 // Llamar a la función para cargar las categorías
@@ -56,95 +68,48 @@ document.getElementById("img_menu").addEventListener("change", function () {
     }
 });
 
-// Función para registrar menú
-function registrarMenu(e) {
+// Guarda el producto del formulario: lo registra, o lo actualiza si se abrió con Editar.
+// Los datos los revisa el servidor, que responde con el motivo cuando alguno no sirve.
+function guardarMenu(e) {
     e.preventDefault();
 
-    // Verificar si los elementos existen
-    const strNombre = document.getElementById("nombre_menu");
-    const strCategoria = document.getElementById("categoria_id");
-    const strDetalle = document.getElementById("detalle_menu");
-    const fotoMenu = document.getElementById("img_menu");
-    const estadoMenu = document.getElementById("estado");
+    const idMenu = document.getElementById("idMenu").value;
+    const formData = new FormData(document.getElementById("formMenu"));
+    // Sin categoría elegida el navegador no envía ese dato: se manda vacío y el servidor lo avisa
+    formData.set('categoria_id', document.getElementById("categoria_id").value);
 
-    if (!strNombre || !strCategoria || !strDetalle || !fotoMenu || !estadoMenu) {
-        console.error("Uno o más elementos no se encontraron en el DOM.");
-        return;
-    }
+    // El botón queda apagado mientras se guarda: un doble clic no envía el producto dos veces
+    const boton = document.getElementById("btnActionFormMenu");
+    boton.disabled = true;
 
-    const nombreMenu = strNombre.value;
-    const categoriaMenu = strCategoria.value;
-    const detalleMenu = strDetalle.value;
-    const imgMenu = fotoMenu.files[0];
-    const estado = estadoMenu.value;
-
-    // Validación de campos
-    if (nombreMenu == "" || categoriaMenu == "" || detalleMenu == "") {
-        Swal.fire({
-            icon: 'error',
-            showCloseButton: true,
-            title: '<span style="color: #ff4d4d; font-size: 32px; font-weight: bold;">¡ATENCIÓN!</span>',
-            html: `<div style="font-size: 28px; color: #707070; margin-top: 10px;">
-                    <p style="margin: 0;">Los campos con asterisco son obligatorios</p>
-                   </div>`,
-            timer: 7000,
-            timerProgressBar: true,
-            customClass: {
-                popup: 'custom-alert-popup',
-                title: 'custom-alert-title',
-            },
-            width: '400px',
-            padding: '20px',
-            background: '#ffffff',
-            backdrop: `rgba(255, 0, 96, 0.2) left top no-repeat`
-        });
-    } else {
-        // Usar FormData para enviar los datos junto con la imagen
-        const form = document.getElementById("formMenu");
-        const formData = new FormData(form);
-        formData.set('categoria_id', strCategoria.value);
-
-        fetch(base_url + '/Menus/registrarMenu', {
-            method: 'POST',
-            body: formData
-        })
-            .then(response => response.json())
-            .then(result => {
-                if (result.status) {
-                    Swal.fire({
-                        icon: 'success',
-                        title: '¡Menú registrado!',
-                        text: 'El menú ha sido registrado exitosamente.',
-                    }).then(() => {
-                        // Recargar la tabla sin cambiar la página
-                        tableMenus.ajax.reload(null, false);
-                    });
-                } else {
-                    Swal.fire({
-                        icon: 'error',
-                        title: '¡Error!',
-                        text: result.msg,
-                    });
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
+    fetch(base_url + (idMenu ? '/Menus/actualizarMenu' : '/Menus/registrarMenu'), {
+        method: 'POST',
+        body: formData
+    })
+        .then(response => response.json())
+        .then(result => {
+            if (result.status) {
+                ventanaMenu().hide();
                 Swal.fire({
-                    icon: 'error',
-                    title: '¡Error!',
-                    text: 'Hubo un problema al registrar el menú.',
+                    icon: 'success',
+                    title: idMenu ? '¡Menú actualizado!' : '¡Menú registrado!',
+                    text: result.msg,
+                }).then(() => {
+                    // Recargar la tabla sin cambiar la página
+                    tableMenus.ajax.reload(null, false);
                 });
-            });
-    }
-}
-// Decide si registra o actualiza según si hay un idMenu cargado
-function guardarMenu(e) {
-    const idMenu = document.getElementById('idMenu').value;
-    if (idMenu) {
-        actualizarMenu(e);
-    } else {
-        registrarMenu(e);
-    }
+            } else {
+                // El servidor dice por qué no se guardó (nombre repetido, precio mal escrito...)
+                Swal.fire({ icon: 'warning', title: 'Atención', text: result.msg });
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            Swal.fire('Error', 'No se pudo guardar el producto. Revisa la conexión e inténtalo de nuevo.', 'error');
+        })
+        .finally(() => {
+            boton.disabled = false;
+        });
 }
 
 // Función para editar menú existente
@@ -169,68 +134,17 @@ function editMenu(idMenu) {
                 imgPreview.src = base_url + "/Assets/images/imgMenu/" + menu.img_menu;
                 imgPreview.style.display = "block";
 
-                cargarCategorias();
-                setTimeout(() => {
-                    $('#categoria_id').val(menu.categoria_id);
-                }, 300);
+                cargarCategorias(menu.categoria_id);
 
                 document.getElementById("btnText").textContent = "Actualizar";
 
-                const modal = new bootstrap.Modal(document.getElementById("modalFormMenu"));
-                modal.show();
+                ventanaMenu().show();
             }
         },
         error: function () {
             console.log("Error al obtener los datos del menú.");
         }
     });
-}
-
-// Función para actualizar menú
-function actualizarMenu(e) {
-    e.preventDefault();
-
-    const form = document.getElementById("formMenu");
-    const formData = new FormData(form);
-    const idMenu = document.querySelector('#idMenu').value;
-
-    if (!idMenu) {
-        alert("El ID del menú es necesario para actualizar.");
-        return;
-    }
-
-    // Realiza la petición de actualización
-    fetch(base_url + '/Menus/actualizarMenu', {
-        method: 'POST',
-        body: formData
-    })
-        .then(response => response.json())
-        .then(result => {
-            if (result.status) {
-                Swal.fire({
-                    icon: 'success',
-                    title: '¡Menú actualizado!',
-                    text: 'El menú ha sido actualizado exitosamente.',
-                }).then(() => {
-                    // Recargar la tabla sin cambiar la página
-                    tableMenus.ajax.reload(null, false);
-                });
-            } else {
-                Swal.fire({
-                    icon: 'error',
-                    title: '¡Error!',
-                    text: result.msg,
-                });
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            Swal.fire({
-                icon: 'error',
-                title: '¡Error!',
-                text: 'Hubo un problema al actualizar el menú.',
-            });
-        });
 }
 
 function viewMenu(idMenu) {
@@ -304,10 +218,11 @@ $(document).ready(function () {
         },
         "columns": [
             { "data": "id_menu" },
-            { "data": "nombre_menu" },
+            // Los textos que escribe el usuario se muestran como texto, nunca como HTML
+            { "data": "nombre_menu", "render": $.fn.dataTable.render.text() },
             { "data": "precio_menu" },
-            { "data": "nombre_categoria" },
-            { "data": "detalle_menu" },
+            { "data": "nombre_categoria", "render": $.fn.dataTable.render.text() },
+            { "data": "detalle_menu", "render": $.fn.dataTable.render.text() },
             {
                 "data": "img_menu",
                 "render": function (data) {

@@ -1,6 +1,10 @@
 <?php
 class Menus extends Controllers
 {
+	// Límites de los datos de un producto (el del nombre es el tamaño de su columna en la base)
+	const LARGO_NOMBRE = 30;
+	const LARGO_DETALLE = 255;
+
 	public function __construct()
 	{
 		parent::__construct();
@@ -16,6 +20,7 @@ class Menus extends Controllers
 
 	public function getMenus()
 	{
+		$this->esAdmin();
 		$arrData = $this->model->selectMenus();
 
 		// Ruta base de las imágenes
@@ -45,6 +50,7 @@ class Menus extends Controllers
 
 	public function getMenu($id_menu)
 	{
+		$this->esAdmin();
 		$id_menu = intval($id_menu);
 		if ($id_menu > 0) {
 			$arrData = $this->model->selectMenuById($id_menu);
@@ -65,14 +71,7 @@ class Menus extends Controllers
 			die();
 		}
 
-		$strNombreMenu = trim($_POST['nombre_menu'] ?? '');
-		$floatPrecioMenu = floatval($_POST['precio_menu'] ?? 0);
-		$intCategoriaId = intval($_POST['categoria_id'] ?? 0);
-		$strDetalleMenu = trim($_POST['detalle_menu'] ?? '');
-
-		if ($strNombreMenu === '' || $floatPrecioMenu <= 0 || $intCategoriaId <= 0) {
-			$this->responder(false, 'Completa el nombre, un precio mayor a 0 y la categoría.');
-		}
+		$datos = $this->datosDelProducto();
 
 		// Imagen opcional: si se envió, tiene que ser válida
 		$img_menu = 'defect.png';
@@ -83,12 +82,17 @@ class Menus extends Controllers
 			}
 		}
 
-		$request_menu = $this->model->registerMenu($strNombreMenu, $floatPrecioMenu, $intCategoriaId, $strDetalleMenu, $img_menu);
+		try {
+			$request_menu = $this->model->registerMenu($datos['nombre'], $datos['precio'], $datos['categoria'], $datos['detalle'], $img_menu);
+		} catch (\Throwable $e) {
+			error_log('No se pudo registrar el producto: ' . $e->getMessage());
+			$request_menu = 0;
+		}
 		if ($request_menu > 0) {
 			$this->responder(true, 'Menú registrado correctamente.');
 		}
 		$this->borrarImagen($img_menu);
-		$this->responder(false, '¡Atención! Hubo un error al registrar el menú.');
+		$this->responder(false, 'No se pudo guardar el producto. Inténtalo de nuevo.');
 	}
 
 	public function actualizarMenu()
@@ -99,20 +103,13 @@ class Menus extends Controllers
 		}
 
 		$intIdMenu = intval($_POST['idMenu'] ?? 0);
-		$strNombreMenu = trim($_POST['nombre_menu'] ?? '');
-		$floatPrecioMenu = floatval($_POST['precio_menu'] ?? 0);
-		$intCategoriaId = intval($_POST['categoria_id'] ?? 0);
-		$strDetalleMenu = trim($_POST['detalle_menu'] ?? '');
-		$intEstado = intval($_POST['estado'] ?? 1);
 
 		// La imagen actual se toma de la base de datos, no del formulario
 		$actual = $this->model->selectMenuById($intIdMenu);
 		if (empty($actual)) {
 			$this->responder(false, 'El producto no existe.');
 		}
-		if ($strNombreMenu === '' || $floatPrecioMenu <= 0 || $intCategoriaId <= 0) {
-			$this->responder(false, 'Completa el nombre, un precio mayor a 0 y la categoría.');
-		}
+		$datos = $this->datosDelProducto($intIdMenu);
 
 		$imgAnterior = $actual[0]['img_menu'];
 		$img_menu = $imgAnterior;
@@ -123,7 +120,12 @@ class Menus extends Controllers
 			}
 		}
 
-		$request = $this->model->updateMenu($intIdMenu, $strNombreMenu, $floatPrecioMenu, $intCategoriaId, $strDetalleMenu, $img_menu, $intEstado);
+		try {
+			$request = $this->model->updateMenu($intIdMenu, $datos['nombre'], $datos['precio'], $datos['categoria'], $datos['detalle'], $img_menu, $datos['estado']);
+		} catch (\Throwable $e) {
+			error_log('No se pudo actualizar el producto ' . $intIdMenu . ': ' . $e->getMessage());
+			$request = false;
+		}
 		if ($request) {
 			// Si se cambió la imagen, la anterior ya no sirve
 			if ($img_menu !== $imgAnterior) {
@@ -134,14 +136,14 @@ class Menus extends Controllers
 		if ($img_menu !== $imgAnterior) {
 			$this->borrarImagen($img_menu);
 		}
-		$this->responder(false, 'No se pudo actualizar el menú.');
+		$this->responder(false, 'No se pudo guardar el producto. Inténtalo de nuevo.');
 	}
 
 	public function deleteMenu()
 	{
 		$this->esAdmin();
 		if ($_POST) {
-			$intIdMenu = intval($_POST['id_menu']);
+			$intIdMenu = intval($_POST['id_menu'] ?? 0);
 			// No se borra la fila: el producto queda inactivo y deja de salir en Vender
 			$requestDel = $intIdMenu > 0 && $this->model->desactivarMenu($intIdMenu);
 			if ($requestDel) {
@@ -152,6 +154,62 @@ class Menus extends Controllers
 			echo json_encode($arrResponse, JSON_UNESCAPED_UNICODE);
 		}
 		die();
+	}
+
+	// Lee los datos del formulario y, si alguno no sirve, responde con el motivo y no sigue.
+	// $idMenu es 0 al registrar; al editar es el producto que se está cambiando.
+	private function datosDelProducto(int $idMenu = 0): array
+	{
+		// Espacios repetidos fuera: "Pollo   entero" y "Pollo entero" son el mismo nombre
+		$nombre = trim((string) preg_replace('/\s+/u', ' ', $this->texto('nombre_menu')));
+		// Se acepta el precio con punto o con coma
+		$precio = str_replace(',', '.', trim($this->texto('precio_menu')));
+		$categoria = intval($_POST['categoria_id'] ?? 0);
+		$detalle = trim($this->texto('detalle_menu'));
+		// Un producto nuevo nace activo; al editar se respeta lo elegido
+		$estado = $idMenu > 0 ? intval($_POST['estado'] ?? 1) : 1;
+
+		if ($nombre === '') {
+			$this->responder(false, 'Escribe el nombre del producto.');
+		}
+		if (mb_strlen($nombre) > self::LARGO_NOMBRE) {
+			$this->responder(false, 'El nombre puede tener hasta ' . self::LARGO_NOMBRE . ' letras y tiene ' . mb_strlen($nombre) . '.');
+		}
+		if (preg_match('/[<>]/', $nombre)) {
+			$this->responder(false, 'El nombre no puede llevar los signos < ni >.');
+		}
+		// Hasta cinco cifras y, como mucho, dos decimales: lo que no cumple no se redondea, se rechaza
+		if (!preg_match('/^\d{1,5}(\.\d{1,2})?$/', $precio) || (float) $precio <= 0) {
+			$this->responder(false, 'Escribe un precio mayor a 0 y menor a 100000, con dos decimales como máximo (por ejemplo 16.50).');
+		}
+		if ($categoria <= 0 || !$this->model->existeCategoria($categoria)) {
+			$this->responder(false, 'Elige una categoría de la lista.');
+		}
+		if (mb_strlen($detalle) > self::LARGO_DETALLE) {
+			$this->responder(false, 'La descripción puede tener hasta ' . self::LARGO_DETALLE . ' letras y tiene ' . mb_strlen($detalle) . '.');
+		}
+		if ($estado !== 1 && $estado !== 2) {
+			$this->responder(false, 'El estado del producto no es válido.');
+		}
+		// Dos productos activos con el mismo nombre se confunden en Vender y en los reportes
+		if ($estado === 1 && $this->model->existeNombreActivo($nombre, $idMenu)) {
+			$this->responder(false, 'Ya hay un producto activo que se llama "' . $nombre . '". Usa otro nombre o desactiva el otro producto.');
+		}
+
+		return [
+			'nombre' => $nombre,
+			'precio' => (float) $precio,
+			'categoria' => $categoria,
+			'detalle' => $detalle,
+			'estado' => $estado,
+		];
+	}
+
+	// Un dato del formulario como texto (si llega otra cosa, se toma como vacío)
+	private function texto(string $campo): string
+	{
+		$valor = $_POST[$campo] ?? '';
+		return is_string($valor) ? $valor : '';
 	}
 
 	private function seEnvioImagen()

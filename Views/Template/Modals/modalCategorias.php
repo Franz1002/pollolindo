@@ -11,10 +11,10 @@
                     <input type="hidden" id="idCategoria" name="idCategoria" value="">
 
                     <label for="nombre_categoria">Nombre de la categoría</label>
-                    <input type="text" class="form-control animated" id="nombre_categoria" name="nombre" placeholder="Ingrese el nombre de la categoría" required>
+                    <input type="text" class="form-control animated" id="nombre_categoria" name="nombre" placeholder="Ingrese el nombre de la categoría" maxlength="30" required>
 
                     <label for="descripcion_categoria">Descripción</label>
-                    <textarea class="form-control animated" id="descripcion_categoria" name="descripcion" placeholder="Ingrese una descripción" required></textarea>
+                    <textarea class="form-control animated" id="descripcion_categoria" name="descripcion" placeholder="Ingrese una descripción" maxlength="255" required></textarea>
 
                     <div class="text-center">
                         <button id="btnActionForm" class="btn btn-primary" type="submit">

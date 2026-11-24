@@ -17,7 +17,7 @@
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label for="nombre_menu">Nombre del Menú</label>
-                                <input type="text" class="form-control" id="nombre_menu" name="nombre_menu" placeholder="Ingrese el nombre del menú" required>
+                                <input type="text" class="form-control" id="nombre_menu" name="nombre_menu" placeholder="Ingrese el nombre del menú" maxlength="30" required>
                             </div>
                         </div>
 
@@ -25,7 +25,7 @@
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label for="precio_menu">Precio del Menú</label>
-                                <input type="number" class="form-control" id="precio_menu" name="precio_menu" placeholder="Ingrese el precio" step="0.01" required>
+                                <input type="number" class="form-control" id="precio_menu" name="precio_menu" placeholder="Ingrese el precio" step="0.01" min="0.01" max="99999.99" required>
                             </div>
                         </div>
 
@@ -41,7 +41,7 @@
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label for="detalle_menu">Detalle del Menú</label>
-                                <textarea class="form-control" id="detalle_menu" name="detalle_menu" placeholder="Ingrese el detalle del menú" required></textarea>
+                                <textarea class="form-control" id="detalle_menu" name="detalle_menu" placeholder="Ingrese el detalle del menú (opcional)" maxlength="255"></textarea>
                             </div>
                         </div>
 
