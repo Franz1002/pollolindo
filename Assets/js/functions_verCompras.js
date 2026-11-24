@@ -21,12 +21,12 @@ document.addEventListener('DOMContentLoaded', function () {
         },
         "columns": [
             { data: "id_compra" },
-            { data: "nombre_insumo" },
+            { data: "nombre_insumo", render: $.fn.dataTable.render.text() },
             { data: "cantidad" },
             { data: "costo_total" },
             { data: "costo_unitario" },
-            { data: "fecha_compra" },
-            { data: "nombre_usuario" }
+            { data: "fecha_compra", render: $.fn.dataTable.render.text() },
+            { data: "nombre_usuario", render: $.fn.dataTable.render.text() }
         ],
         "responsive": true,
         "bDestroy": true,

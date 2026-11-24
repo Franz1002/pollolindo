@@ -22,12 +22,12 @@ document.addEventListener('DOMContentLoaded', function () {
         },
         "columns": [
             { "data": "id" },
-            { "data": "nombre" },
-            { "data": "apellido" },
-            { "data": "cedula" },
-            { "data": "email" },
-            { "data": "celular" },
-            { "data": "tipo" },
+            { "data": "nombre", "render": $.fn.dataTable.render.text() },
+            { "data": "apellido", "render": $.fn.dataTable.render.text() },
+            { "data": "cedula", "render": $.fn.dataTable.render.text() },
+            { "data": "email", "render": $.fn.dataTable.render.text() },
+            { "data": "celular", "render": $.fn.dataTable.render.text() },
+            { "data": "tipo", "render": $.fn.dataTable.render.text() },
             { "data": "estado" },
             { "data": "options" }
         ],
@@ -68,7 +68,7 @@ async function editUser(id) {
     const response = await fetch(base_url + '/Usuarios/getUsuario/' + id);
     const result = await response.json();
     if (!result.status) {
-        Swal.fire('Error', result.msg, 'error');
+        Swal.fire({ icon: 'error', title: 'Error', text: result.msg });
         return;
     }
 
@@ -110,7 +110,7 @@ async function registrarUsuario(e) {
             tableUsuarios.api().ajax.reload();
             Swal.fire({ icon: 'success', title: esEdicion ? 'Actualizado' : 'Registrado', text: result.msg, timer: 2500 });
         } else {
-            Swal.fire('Atención', result.msg, 'warning');
+            Swal.fire({ icon: 'warning', title: 'Atención', text: result.msg });
         }
     } catch (error) {
         console.error('Error al guardar el usuario:', error);
@@ -122,7 +122,7 @@ async function viewUser(id) {
     const response = await fetch(base_url + '/Usuarios/getUsuario/' + id);
     const result = await response.json();
     if (!result.status) {
-        Swal.fire('Error', result.msg, 'error');
+        Swal.fire({ icon: 'error', title: 'Error', text: result.msg });
         return;
     }
 
@@ -160,7 +160,7 @@ function deletUser(id) {
                 tableUsuarios.api().ajax.reload();
                 Swal.fire({ icon: 'success', title: 'Listo', text: result.msg, timer: 2500 });
             } else {
-                Swal.fire('Error', result.msg, 'error');
+                Swal.fire({ icon: 'error', title: 'Error', text: result.msg });
             }
         } catch (error) {
             console.error('Error al dar de baja al usuario:', error);

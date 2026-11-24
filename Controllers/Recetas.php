@@ -29,8 +29,9 @@ class Recetas extends Controllers
             } else {
                 $arrData[$i]['estado_receta'] = '<span class="badge badge-outline-danger">Sin receta</span>';
             }
-            $nombreEscapado = addslashes($arrData[$i]['nombre_menu']);
-            $arrData[$i]['options'] = '<button class="btn btn-outline-success btn-rounded btn-icon" onClick="editarReceta(' . $arrData[$i]['id_menu'] . ', \'' . $nombreEscapado . '\')" title="Editar receta"><i class="mdi mdi-pencil"></i></button>';
+            // El nombre va escapado en un atributo y el botón lo lee de ahí: así nunca se ejecuta como código
+            $arrData[$i]['options'] = '<button class="btn btn-outline-success btn-rounded btn-icon" data-nombre="' . escapar($arrData[$i]['nombre_menu'])
+                . '" onClick="editarReceta(' . (int) $arrData[$i]['id_menu'] . ', this.dataset.nombre)" title="Editar receta"><i class="mdi mdi-pencil"></i></button>';
         }
 
         echo json_encode($arrData, JSON_UNESCAPED_UNICODE);

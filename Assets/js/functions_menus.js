@@ -236,10 +236,10 @@ function deletMenu(idMenu) {
                 .then(response => response.json())
                 .then(result => {
                     if (result.status) {
-                        Swal.fire('Desactivado', result.msg, 'success')
+                        Swal.fire({ icon: 'success', title: 'Desactivado', text: result.msg })
                             .then(() => tableMenus.ajax.reload(null, false));
                     } else {
-                        Swal.fire('Error', result.msg, 'error');
+                        Swal.fire({ icon: 'error', title: 'Error', text: result.msg });
                     }
                 })
                 .catch(error => {

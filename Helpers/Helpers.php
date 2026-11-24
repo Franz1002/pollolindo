@@ -14,6 +14,13 @@
         return BASE_URL."/Assets";
     }
 
+    // Un texto escrito por una persona (nombre, motivo, nota...), listo para ponerlo en la página:
+    // el navegador lo muestra como texto y nunca lo ejecuta como código (protección contra XSS)
+    function escapar($texto)
+    {
+        return htmlspecialchars((string) $texto, ENT_QUOTES, 'UTF-8');
+    }
+
     // Dirección de un archivo propio con la fecha de su último cambio: si el archivo cambia,
     // el navegador lo vuelve a pedir en vez de usar la copia que guardó
     function archivoConVersion(string $ruta)

@@ -17,9 +17,9 @@ document.addEventListener('DOMContentLoaded', function () {
         },
         "columns": [
             { data: "id_insumo" },
-            { data: "nombre_insumo" },
-            { data: "tipo_insumo" },
-            { data: "unidad_medida" },
+            { data: "nombre_insumo", render: $.fn.dataTable.render.text() },
+            { data: "tipo_insumo", render: $.fn.dataTable.render.text() },
+            { data: "unidad_medida", render: $.fn.dataTable.render.text() },
             { data: "estado_texto" },
             { data: "options" }
         ],
@@ -97,9 +97,9 @@ function eliminarInsumo(idInsumo) {
                 .then(response => response.json())
                 .then(result => {
                     if (result.status) {
-                        Swal.fire('¡Listo!', result.msg, 'success').then(() => location.reload());
+                        Swal.fire({ icon: 'success', title: '¡Listo!', text: result.msg }).then(() => location.reload());
                     } else {
-                        Swal.fire('Error', result.msg, 'error');
+                        Swal.fire({ icon: 'error', title: 'Error', text: result.msg });
                     }
                 });
         }

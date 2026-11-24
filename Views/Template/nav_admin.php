@@ -100,13 +100,12 @@ if ($esAdminMenu) {
         <li class="nav-item dropdown">
           <a class="nav-link" id="profileDropdown" href="#" data-toggle="dropdown">
             <div class="navbar-profile">
-              <p class="mb-0 d-none d-sm-block navbar-profile-name"><?= $_SESSION['idUsuario']['nombre']; ?>
-                <?= $_SESSION['idUsuario']['apellido']; ?></p>
+              <p class="mb-0 d-none d-sm-block navbar-profile-name"><?= escapar($_SESSION['idUsuario']['nombre'] . ' ' . $_SESSION['idUsuario']['apellido']); ?></p>
               <i class="mdi mdi-menu-down d-none d-sm-block"></i>
             </div>
           </a>
           <div class="dropdown-menu dropdown-menu-right navbar-dropdown preview-list" aria-labelledby="profileDropdown">
-            <h6 class="p-3 mb-0"><?= $_SESSION['idUsuario']['nombre_tipo']; ?></h6>
+            <h6 class="p-3 mb-0"><?= escapar($_SESSION['idUsuario']['nombre_tipo']); ?></h6>
             <div class="dropdown-divider"></div>
             <a class="dropdown-item preview-item" href="<?= base_url(); ?>/login/logout">
               <div class="preview-thumbnail">

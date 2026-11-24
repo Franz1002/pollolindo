@@ -141,7 +141,7 @@ getModal('modalUsuarios', $data); ?>
 <div class="main-panel">
   <div class="content-wrapper">
 
-    <h1 class="dcl-saludo">Hola, <?= $_SESSION['idUsuario']['nombre']; ?></h1>
+    <h1 class="dcl-saludo">Hola, <?= escapar($_SESSION['idUsuario']['nombre']); ?></h1>
     <p class="dcl-subtitulo">Así viene el negocio hoy.</p>
 
     <div class="dcl-kpis">

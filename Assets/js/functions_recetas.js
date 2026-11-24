@@ -18,7 +18,7 @@ document.addEventListener('DOMContentLoaded', function () {
         },
         "columns": [
             { data: "id_menu" },
-            { data: "nombre_menu" },
+            { data: "nombre_menu", render: $.fn.dataTable.render.text() },
             { data: "precio_menu" },
             { data: "estado_receta" },
             { data: "options" }
@@ -41,7 +41,8 @@ function crearFilaHTML(insumoIdSeleccionado, cantidad) {
     let opciones = '<option value="" disabled selected>Seleccione un insumo</option>';
     listaInsumos.forEach(function (insumo) {
         const selected = (insumo.id_insumo == insumoIdSeleccionado) ? 'selected' : '';
-        opciones += `<option value="${insumo.id_insumo}" ${selected}>${insumo.nombre_insumo} (${insumo.unidad_medida})</option>`;
+        // Nombre y unidad los escribe una persona: se escapan para que se vean como texto
+        opciones += `<option value="${escaparHtml(insumo.id_insumo)}" ${selected}>${escaparHtml(insumo.nombre_insumo)} (${escaparHtml(insumo.unidad_medida)})</option>`;
     });
 
     return `
@@ -50,7 +51,7 @@ function crearFilaHTML(insumoIdSeleccionado, cantidad) {
                 <select class="form-control" name="insumo_id[]" required>${opciones}</select>
             </div>
             <div class="col-3">
-                <input type="number" step="0.01" min="0" class="form-control" name="cantidad[]" placeholder="Cantidad" value="${cantidad}" required>
+                <input type="number" step="0.01" min="0" class="form-control" name="cantidad[]" placeholder="Cantidad" value="${escaparHtml(cantidad)}" required>
             </div>
             <div class="col-2">
                 <button type="button" class="btn btn-outline-danger btn-sm" onclick="this.closest('.filaReceta').remove()">

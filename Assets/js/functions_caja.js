@@ -88,9 +88,9 @@ function abrirCaja() {
         .then(response => response.json())
         .then(result => {
             if (result.status) {
-                Swal.fire('¡Listo!', result.msg, 'success').then(() => location.reload());
+                Swal.fire({ icon: 'success', title: '¡Listo!', text: result.msg }).then(() => location.reload());
             } else {
-                Swal.fire('Aviso', result.msg, 'warning');
+                Swal.fire({ icon: 'warning', title: 'Aviso', text: result.msg });
             }
         });
 }
@@ -207,8 +207,8 @@ function reentrenarModelo() {
                 .then(response => response.json())
                 .then(result => {
                     result.status
-                        ? Swal.fire('Listo', result.msg, 'success')
-                        : Swal.fire('No se pudo reentrenar', result.msg, 'error');
+                        ? Swal.fire({ icon: 'success', title: 'Listo', text: result.msg })
+                        : Swal.fire({ icon: 'error', title: 'No se pudo reentrenar', text: result.msg });
                 });
         }
     });

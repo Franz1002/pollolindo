@@ -12,6 +12,8 @@
 
 <!-- Cierre de sesión por inactividad -->
 <script src="<?= media(); ?>/js/sesion.js"></script>
+<!-- Piezas comunes a todas las pantallas (por ejemplo, escaparHtml) -->
+<script src="<?= archivoConVersion('Assets/js/comunes.js'); ?>"></script>
 
 <!-- Popper: Bootstrap 4 lo necesita para los menús desplegables -->
 <script src="<?= media(); ?>/js/popper.min.js"></script>

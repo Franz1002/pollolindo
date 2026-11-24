@@ -63,8 +63,8 @@
                 <span class="count bg-success"></span>
               </div>
               <div class="profile-name">
-                <h5 style="color: whitesmoke; font-size:large" class="mb-0 font-weight-normal"><?= $_SESSION['idUsuario']['nombre']; ?> <?= $_SESSION['idUsuario']['apellido']; ?></h5>
-                <span style="font-size:larger;"><?= $_SESSION['idUsuario']['nombre_tipo']; ?></span>
+                <h5 style="color: whitesmoke; font-size:large" class="mb-0 font-weight-normal"><?= escapar($_SESSION['idUsuario']['nombre'] . ' ' . $_SESSION['idUsuario']['apellido']); ?></h5>
+                <span style="font-size:larger;"><?= escapar($_SESSION['idUsuario']['nombre_tipo']); ?></span>
               </div>
             </div>
           </div>
