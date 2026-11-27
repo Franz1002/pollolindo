@@ -31,6 +31,8 @@ class Ventas extends Controllers
 
 		$data['title'] = "Vender";
 		$data['page_functions_js'] = "functions_ventas.js";
+		// La pantalla anota de quién es un cobro sin confirmar, para retomarlo solo con el mismo usuario
+		$data['usuario_id'] = (int) $usuarioId;
 		$this->views->getView($this, "ventas", $data);
 	}
 
@@ -55,8 +57,23 @@ class Ventas extends Controllers
 			$this->responderVenta(false, 'No llegaron los datos de la venta.');
 		}
 
+		// Clave de cobro: un código al azar que el navegador le pone a cada cobro. Con ella,
+		// si el mismo cobro llega dos veces, la venta se guarda una sola vez
+		$claveCobro = $data['clave_cobro'] ?? '';
+		if (!is_string($claveCobro) || !preg_match('/\A[a-f0-9]{32}\z/', $claveCobro)) {
+			$this->responderVenta(false, 'La página está desactualizada. Recárgala (F5) y vuelve a cobrar.');
+		}
+
 		// Usuario y caja salen de la sesión, no de lo que mande el navegador
 		$usuarioId = (int) $_SESSION['idUsuario']['id'];
+
+		// ¿Este cobro ya se guardó? (la respuesta anterior no llegó y se volvió a enviar):
+		// no se guarda ni se imprime otra vez; se responde con la venta que ya existe
+		$anterior = $this->model->ventaPorClave($claveCobro, $usuarioId);
+		if ($anterior) {
+			$this->responderVenta(true, 'Esta venta ya estaba registrada.', array_merge(['repetida' => true], $this->datosVentaGuardada($anterior)));
+		}
+
 		$cajaAbierta = (new CajaModel())->obtenerCajaAbierta($usuarioId);
 		if (!$cajaAbierta) {
 			$this->responderVenta(false, 'Debes abrir caja antes de registrar ventas.', ['requiere_caja' => true]);
@@ -158,11 +175,27 @@ class Ventas extends Controllers
 				'monto_qr' => $montoQr,
 				'efectivo_recibido' => $recibido,
 				'cambio' => $cambio,
+				'clave_cobro' => $claveCobro,
 			], $lineas);
 		} catch (\Throwable $e) {
+			// La base no admite dos ventas con la misma clave (error 1062): si este mismo cobro llegó
+			// dos veces casi a la vez, el otro envío ya lo guardó y se responde con esa venta
+			if ($e instanceof \PDOException && (int) ($e->errorInfo[1] ?? 0) === 1062) {
+				$anterior = $this->model->ventaPorClave($claveCobro, $usuarioId);
+				if ($anterior) {
+					$this->responderVenta(true, 'Esta venta ya estaba registrada.', array_merge(['repetida' => true], $this->datosVentaGuardada($anterior)));
+				}
+				error_log('Clave de cobro repetida que no es de este usuario: ' . $e->getMessage());
+				$this->responderVenta(false, 'No se pudo guardar la venta. No se cobró nada: recarga la página (F5) y vuelve a cobrar.');
+			}
 			error_log('No se pudo guardar la venta: ' . $e->getMessage());
 			$this->responderVenta(false, 'No se pudo guardar la venta. No se cobró nada: inténtalo de nuevo.');
 		}
+
+		// La venta ya está guardada: se suelta la sesión antes de imprimir. PHP atiende de una en una
+		// las peticiones de una misma sesión; así, si la impresora se queda colgada, la pantalla
+		// puede seguir preguntando (por ejemplo, si este cobro se guardó) sin esperar a la impresora
+		session_write_close();
 
 		// La impresión va después de guardar: si la impresora falla, la venta ya quedó registrada
 		$impreso = true;
@@ -177,8 +210,36 @@ class Ventas extends Controllers
 			'subtotal' => $subtotal,
 			'total' => $total,
 			'cambio' => $cambio,
+			'metodo_pago' => $metodo,
 			'impreso' => $impreso,
 		]);
+	}
+
+	// ¿Se guardó el cobro que lleva esta clave? La pantalla lo pregunta cuando un cobro quedó sin
+	// respuesta, antes de dejar cobrar de nuevo. Solo lee, y solo mira las ventas del propio usuario
+	public function getVentaPorClave($clave)
+	{
+		$clave = (string) $clave;
+		if (!preg_match('/\A[a-f0-9]{32}\z/', $clave)) {
+			$this->responderVenta(false, 'Clave de cobro no válida.');
+		}
+		$venta = $this->model->ventaPorClave($clave, (int) $_SESSION['idUsuario']['id']);
+		if (!$venta) {
+			$this->responderVenta(true, 'Ese cobro no se guardó.', ['guardada' => false]);
+		}
+		$this->responderVenta(true, 'Ese cobro sí se guardó.', array_merge(['guardada' => true], $this->datosVentaGuardada($venta)));
+	}
+
+	// Lo que la pantalla necesita de una venta que ya está guardada: pedido, total, cambio y forma de pago
+	private function datosVentaGuardada(array $venta)
+	{
+		return [
+			'id_venta' => (int) $venta['id_venta'],
+			'numero_pedido' => (int) $venta['numero_pedido'],
+			'total' => (float) $venta['total_venta'],
+			'cambio' => (float) $venta['cambio'],
+			'metodo_pago' => $venta['metodo_pago'],
+		];
 	}
 
 	private function responderVenta(bool $status, string $msg, array $extra = [])

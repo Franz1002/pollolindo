@@ -20,8 +20,18 @@
     mesa: null,
     metodo: 'efectivo',         // 'efectivo', 'qr' o 'mixto'
     conDescuento: false,
-    enviando: false
+    enviando: false,            // hay un cobro en camino o sin confirmar: la pantalla está bloqueada
+    clave: null                 // clave de cobro del pedido en pantalla; el pedido siguiente lleva otra
   };
+
+  // Cobro sin respuesta: cuánto se espera (en milisegundos) y cuántas veces se pregunta si se guardó
+  const ESPERA_COBRO = 15000;
+  const AVISO_TARDANZA = 1500;     // pasado este tiempo sin respuesta, la pantalla dice "Cobrando…"
+  const ESPERA_COMPROBAR = 8000;
+  const INTENTOS_COMPROBAR = 3;
+  // El cobro en curso se anota en el navegador con este nombre hasta saber cómo terminó
+  const CLAVE_PENDIENTE = 'chickenlindo_cobro_pendiente';
+  const HORAS_PENDIENTE = 12;
 
   // ---------- Productos ----------
   function cargarCatalogo() {
@@ -38,6 +48,7 @@
         pintarCategorias();
         pintarProductos();
         pintarMesas(parseInt(datos.mesas, 10) || 0);
+        retomarPendiente();
       })
       .catch(() => {
         el('vn-grilla').innerHTML = '<p class="vn-vacio">No se pudieron cargar los productos. Recarga la página (F5).</p>';
@@ -129,6 +140,7 @@
 
   // ---------- Pedido ----------
   function cambiarCantidad(id, diferencia) {
+    if (estado.enviando) return;
     const nueva = (pedido.get(id) || 0) + diferencia;
     if (nueva <= 0) {
       pedido.delete(id);
@@ -228,6 +240,14 @@
     el('vn-cambio').textContent = dinero(Math.abs(falta ? c.cambio : Math.max(c.cambio, 0)));
   }
 
+  // Muestra u oculta las filas del descuento
+  function verDescuento(mostrar) {
+    estado.conDescuento = mostrar;
+    el('vn-fila-subtotal').classList.toggle('vn-oculto', !mostrar);
+    el('vn-fila-descuento').classList.toggle('vn-oculto', !mostrar);
+    el('vn-ver-descuento').textContent = mostrar ? 'Quitar descuento' : 'Agregar descuento';
+  }
+
   // ---------- Mesa o para llevar ----------
   function pintarMesas(cantidad) {
     const caja = el('vn-mesas');
@@ -283,7 +303,19 @@
     el('vn-aviso').classList.add('vn-oculto');
   }
 
-  function mostrarResultado(datos, metodo) {
+  // Aviso de un cobro sin respuesta. El botón "Comprobar otra vez" solo sale cuando el sistema no contesta
+  function mostrarDuda(texto, conBoton) {
+    el('vn-duda-texto').textContent = texto;
+    el('vn-comprobar').classList.toggle('vn-oculto', !conBoton);
+    el('vn-duda').classList.remove('vn-oculto');
+    if (conBoton) el('vn-comprobar').focus();
+  }
+  function ocultarDuda() {
+    el('vn-duda').classList.add('vn-oculto');
+  }
+
+  // yaEstaba: la venta se guardó en un envío anterior cuya respuesta no llegó
+  function mostrarResultado(datos, yaEstaba) {
     const caja = el('vn-resultado');
     caja.innerHTML = '';
     const titulo = document.createElement('strong');
@@ -291,7 +323,7 @@
     caja.appendChild(titulo);
 
     const detalle = document.createElement('div');
-    if (metodo === 'qr') {
+    if (datos.metodo_pago === 'qr') {
       detalle.textContent = 'Cobrado por QR: ' + dinero(datos.total) + ' Bs';
     } else {
       detalle.textContent = 'Cambio a entregar: ';
@@ -302,29 +334,149 @@
     }
     caja.appendChild(detalle);
 
-    if (!datos.impreso) {
-      const alerta = document.createElement('div');
-      alerta.className = 'vn-resultado-alerta';
+    const alerta = document.createElement('div');
+    alerta.className = 'vn-resultado-alerta';
+    if (yaEstaba) {
+      alerta.textContent = 'Ya estaba guardada (total ' + dinero(datos.total) + ' Bs): no se cobró dos veces. Revisa si salió el ticket.';
+      caja.appendChild(alerta);
+    } else if (!datos.impreso) {
       alerta.textContent = 'La venta quedó guardada, pero no se pudo imprimir. Revisa la impresora.';
       caja.appendChild(alerta);
     }
     caja.classList.remove('vn-oculto');
   }
 
+  // ---------- Cobro seguro ----------
+  // Clave de cobro: 32 letras y números al azar que identifican este cobro. Si el mismo cobro
+  // llega dos veces al servidor, la base de datos guarda una sola venta
+  function nuevaClave() {
+    const bytes = new Uint8Array(16);
+    window.crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  // El cobro en curso se anota en el navegador hasta saber cómo terminó: si la página se
+  // recarga a mitad del cobro, al volver se puede preguntar si la venta se guardó
+  function anotarPendiente(envio) {
+    try {
+      sessionStorage.setItem(CLAVE_PENDIENTE, JSON.stringify({ usuario: el('vn-layout').dataset.usuario, momento: Date.now(), envio: envio }));
+    } catch (e) { }
+  }
+  function leerPendiente() {
+    try { return JSON.parse(sessionStorage.getItem(CLAVE_PENDIENTE)); } catch (e) { return null; }
+  }
+  function borrarPendiente() {
+    try { sessionStorage.removeItem(CLAVE_PENDIENTE); } catch (e) { }
+  }
+
+  // Una petición que no espera para siempre: pasado el límite se corta y cuenta como "sin respuesta"
+  function pedir(url, opciones, limite) {
+    const corte = new AbortController();
+    const reloj = setTimeout(() => corte.abort(), limite);
+    return fetch(url, Object.assign({ signal: corte.signal, cache: 'no-store' }, opciones))
+      .then((respuesta) => respuesta.json())
+      .finally(() => clearTimeout(reloj));
+  }
+
+  // Mientras un cobro está en camino o sin confirmar no se puede cambiar el pedido ni volver a cobrar
+  function bloquearPedido(bloquear) {
+    estado.enviando = bloquear;
+    el('vn-layout').classList.toggle('vn-bloqueado', bloquear);
+    document.querySelectorAll('#vn-layout button, #vn-layout input').forEach((control) => {
+      if (control.id !== 'vn-comprobar') control.disabled = bloquear;
+    });
+  }
+
+  // El cobro terminó con la venta guardada: se limpia el pedido y se muestra el resultado
+  function ventaConfirmada(datos, yaEstaba) {
+    borrarPendiente();
+    ocultarDuda();
+    bloquearPedido(false);
+    limpiarPedido();
+    mostrarResultado(datos, yaEstaba);
+  }
+
+  // El cobro terminó sin venta: el pedido queda en pantalla para corregirlo o volver a cobrar.
+  // La clave no cambia: si la venta llegara a aparecer después, el servidor no la guardaría otra vez
+  function cobroSinVenta(texto) {
+    borrarPendiente();
+    ocultarDuda();
+    bloquearPedido(false);
+    mostrarAviso(texto);
+  }
+
+  // El cobro quedó sin respuesta: se le pregunta al servidor si la venta llegó a guardarse.
+  // Mientras no haya una respuesta clara, la pantalla sigue bloqueada para no cobrar dos veces
+  function comprobarCobro(intento) {
+    mostrarDuda('Comprobando si la venta se guardó…', false);
+    pedir(base_url + '/Ventas/getVentaPorClave/' + estado.clave, {}, ESPERA_COMPROBAR)
+      .then((datos) => {
+        if (!datos.status) throw new Error('respuesta sin dato');
+        if (datos.guardada) {
+          ventaConfirmada(datos, true);
+        } else {
+          cobroSinVenta('La venta no se guardó. Vuelve a cobrar.');
+        }
+      })
+      .catch(() => {
+        if (intento < INTENTOS_COMPROBAR) {
+          setTimeout(() => comprobarCobro(intento + 1), 1500 * intento);
+        } else {
+          mostrarDuda('El sistema no responde. No vuelvas a cobrar todavía.', true);
+        }
+      });
+  }
+
+  // Vuelve a poner en pantalla un pedido ya armado (el de un cobro que quedó sin confirmar)
+  function ponerPedido(envio) {
+    pedido.clear();
+    (envio.productos || []).forEach((p) => {
+      const id = parseInt(p.menu_id, 10);
+      const cantidad = parseInt(p.cantidad, 10);
+      if (id > 0 && cantidad > 0) pedido.set(id, cantidad);
+    });
+    el('vn-nota').value = envio.nota || '';
+    verDescuento(Number(envio.descuento) > 0);
+    el('vn-descuento').value = estado.conDescuento ? envio.descuento : '';
+    estado.mesa = envio.tipo_pedido === 'mesa' ? (parseInt(envio.mesa, 10) || null) : null;
+    elegirTipo(envio.tipo_pedido === 'mesa' || envio.tipo_pedido === 'llevar' ? envio.tipo_pedido : null);
+    elegirMetodo(envio.metodo_pago === 'qr' || envio.metodo_pago === 'mixto' ? envio.metodo_pago : 'efectivo');
+    el('vn-recibido').value = Number(envio.efectivo_recibido) > 0 ? envio.efectivo_recibido : '';
+    el('vn-qr').value = envio.metodo_pago === 'mixto' && Number(envio.monto_qr) > 0 ? envio.monto_qr : '';
+    pintarProductos();
+    pintarPedido();
+  }
+
+  // Si la página se recargó con un cobro sin confirmar, se retoma: el pedido vuelve a la pantalla
+  // y se le pregunta al servidor si la venta se guardó
+  function retomarPendiente() {
+    const pendiente = leerPendiente();
+    if (!pendiente) return;
+    const envio = pendiente.envio;
+    const vigente = Date.now() - (Number(pendiente.momento) || 0) < HORAS_PENDIENTE * 3600 * 1000;
+    // Solo vale para el mismo usuario: cada quien consulta nada más que sus propias ventas
+    if (!envio || !vigente || pendiente.usuario !== el('vn-layout').dataset.usuario || !/^[a-f0-9]{32}$/.test(envio.clave_cobro || '')) {
+      borrarPendiente();
+      return;
+    }
+    ponerPedido(envio);
+    estado.clave = envio.clave_cobro;
+    bloquearPedido(true);
+    comprobarCobro(1);
+  }
+
   // ---------- Cobrar ----------
   function limpiarPedido() {
     pedido.clear();
+    estado.clave = null;        // el pedido siguiente es otro cobro: lleva otra clave
     estado.tipo = null;
     estado.mesa = null;
-    estado.conDescuento = false;
     el('vn-nota').value = '';
     el('vn-recibido').value = '';
     el('vn-qr').value = '';
     el('vn-descuento').value = '';
     el('vn-buscar').value = '';
-    el('vn-fila-subtotal').classList.add('vn-oculto');
-    el('vn-fila-descuento').classList.add('vn-oculto');
-    el('vn-ver-descuento').textContent = 'Agregar descuento';
+    verDescuento(false);
     elegirTipo(null);
     elegirMetodo('efectivo');
     pintarProductos();
@@ -352,51 +504,51 @@
       return;
     }
 
-    const metodo = estado.metodo;
+    // La clave se arma una vez por pedido: si hay que volver a cobrar el mismo pedido, viaja la misma
+    if (!estado.clave) estado.clave = nuevaClave();
     const envio = {
+      clave_cobro: estado.clave,
       productos: Array.from(pedido, ([id, cantidad]) => ({ menu_id: id, cantidad: cantidad })),
       tipo_pedido: estado.tipo,
       mesa: estado.mesa,
       nota: el('vn-nota').value.trim(),
-      metodo_pago: metodo,
+      metodo_pago: estado.metodo,
       efectivo_recibido: c.recibido,
       monto_qr: c.montoQr,
       descuento: c.descuento,
       tickets: tickets
     };
 
-    // Se bloquean los botones para que un doble clic no registre la venta dos veces
-    estado.enviando = true;
-    el('vn-cobrar-1').disabled = true;
-    el('vn-cobrar-2').disabled = true;
+    // Se bloquea la pantalla para que un doble clic no envíe el cobro dos veces
+    bloquearPedido(true);
+    anotarPendiente(envio);
+    // Si el servidor tarda, se dice qué está pasando (un cobro normal responde antes y no se llega a ver)
+    const tardanza = setTimeout(() => mostrarDuda('Cobrando…', false), AVISO_TARDANZA);
 
-    fetch(base_url + '/Ventas/registrarVentaCompleta', {
+    pedir(base_url + '/Ventas/registrarVentaCompleta', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(envio)
-    })
-      .then((respuesta) => respuesta.json())
+    }, ESPERA_COBRO)
+      .finally(() => clearTimeout(tardanza))
       .then((datos) => {
+        // El servidor respondió: ya se sabe cómo terminó el cobro
         if (datos.status) {
-          limpiarPedido();
-          mostrarResultado(datos, metodo);
+          ventaConfirmada(datos, datos.repetida === true);
         } else if (datos.requiere_caja) {
+          borrarPendiente();
           window.location = base_url + '/caja?aviso=caja_cerrada';
         } else {
-          mostrarAviso(datos.msg || 'No se pudo registrar la venta.');
+          cobroSinVenta(datos.msg || 'No se pudo registrar la venta.');
         }
       })
-      .catch(() => {
-        mostrarAviso('No hubo respuesta del sistema. Antes de volver a cobrar, revisa en Tickets si la venta se registró.');
-      })
-      .finally(() => {
-        estado.enviando = false;
-        el('vn-cobrar-1').disabled = false;
-        el('vn-cobrar-2').disabled = false;
-      });
+      // Sin respuesta (se cortó, tardó demasiado o llegó algo que no se entiende): no se sabe si la
+      // venta se guardó. Antes de dejar cobrar de nuevo se le pregunta al servidor
+      .catch(() => comprobarCobro(1));
   }
 
   function vaciar() {
+    if (estado.enviando) return;
     if (!pedido.size) {
       limpiarPedido();
       return;
@@ -479,10 +631,7 @@
     });
 
     el('vn-ver-descuento').addEventListener('click', function () {
-      estado.conDescuento = !estado.conDescuento;
-      el('vn-fila-subtotal').classList.toggle('vn-oculto', !estado.conDescuento);
-      el('vn-fila-descuento').classList.toggle('vn-oculto', !estado.conDescuento);
-      this.textContent = estado.conDescuento ? 'Quitar descuento' : 'Agregar descuento';
+      verDescuento(!estado.conDescuento);
       if (estado.conDescuento) {
         el('vn-descuento').focus();
       } else {
@@ -494,10 +643,17 @@
     el('vn-vaciar').addEventListener('click', vaciar);
     el('vn-cobrar-1').addEventListener('click', function () { cobrar(1); });
     el('vn-cobrar-2').addEventListener('click', function () { cobrar(2); });
+    el('vn-comprobar').addEventListener('click', function () { comprobarCobro(1); });
 
     // Atajos de teclado: F2 buscar, F8 y F9 cobrar, Esc vaciar
     document.addEventListener('keydown', function (evento) {
       if (document.querySelector('.swal2-container')) return; // hay una ventana de confirmación abierta
+      const atajo = ['F2', 'F8', 'F9', 'Escape'].includes(evento.key);
+      if (estado.enviando) {
+        // Con un cobro sin confirmar los atajos no hacen nada (F8 y F9 no deben cobrar otra vez)
+        if (atajo) evento.preventDefault();
+        return;
+      }
       if (evento.key === 'F2') {
         evento.preventDefault();
         el('vn-buscar').focus();

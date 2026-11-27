@@ -269,6 +269,25 @@
   .vn-resultado .vn-resultado-cambio{ font-family:var(--font-mono); font-size:1.3rem; font-weight:600; color:var(--oliva-claro); }
   .vn-resultado .vn-resultado-alerta{ color:var(--brasa-viva); margin-top:4px; }
 
+  /* Cobro sin respuesta: aviso mientras se comprueba si la venta se guardó */
+  .vn-duda{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    border-radius:var(--radius);
+    padding:8px 10px;
+    font-size:0.88rem;
+    background:rgba(199,81,31,0.14);
+    border:1px solid var(--brasa-viva);
+    color:var(--hueso);
+  }
+  .vn-duda .vn-btn{ padding:8px 12px; font-size:0.85rem; white-space:nowrap; }
+  /* Con un cobro en camino o sin confirmar el pedido no se puede cambiar: se ve apagado.
+     La espera de medio segundo evita un parpadeo en los cobros normales, que tardan menos */
+  .vn-bloqueado .vn-productos{ opacity:0.5; transition:opacity 0.2s ease 0.5s; }
+  .vn-bloqueado button:disabled, .vn-bloqueado input:disabled{ cursor:wait; }
+
   .vn-cobrar{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
   .vn-btn{
     font-family:var(--font-body);
@@ -296,7 +315,7 @@
 <div class="main-panel">
   <div class="content-wrapper vn-contenido">
 
-    <div class="vn-layout">
+    <div class="vn-layout" id="vn-layout" data-usuario="<?= (int) $data['usuario_id']; ?>">
 
       <!-- Productos -->
       <section class="vn-productos" aria-label="Productos">
@@ -356,6 +375,12 @@
         <div class="vn-info vn-oculto" id="vn-bloque-solo-qr">Todo el pedido se cobra por QR. Confirma el pago en el celular antes de cobrar.</div>
 
         <div class="vn-aviso vn-oculto" id="vn-aviso" role="alert"></div>
+
+        <!-- Cobro sin respuesta: antes de dejar cobrar de nuevo se comprueba si la venta se guardó -->
+        <div class="vn-duda vn-oculto" id="vn-duda" role="alert">
+          <span id="vn-duda-texto"></span>
+          <button type="button" class="vn-btn secundario vn-oculto" id="vn-comprobar">Comprobar otra vez</button>
+        </div>
 
         <div class="vn-cobrar">
           <button type="button" class="vn-btn principal" id="vn-cobrar-1">Cobrar · 1 ticket<small>F8</small></button>

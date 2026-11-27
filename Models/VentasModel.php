@@ -36,17 +36,32 @@ class VentasModel extends Mysql
         return $mesas > 0 ? $mesas : 15;
     }
 
+    // La venta que se guardó con esa clave de cobro, si es de ese usuario (false si no hay).
+    // Sirve para no guardar dos veces el mismo cobro y para saber si un cobro sin respuesta se guardó
+    public function ventaPorClave(string $clave, int $usuarioId)
+    {
+        $sql = "SELECT v.id_venta, v.total_venta, v.metodo_pago, t.id_ticket, t.numero_pedido, t.cambio
+                FROM venta v
+                INNER JOIN ticket t ON t.venta_id = v.id_venta
+                WHERE v.clave_cobro = ? AND v.usuario_id = ?
+                ORDER BY t.id_ticket ASC
+                LIMIT 1";
+        return $this->select($sql, [$clave, $usuarioId]);
+    }
+
     // Guarda la venta, su detalle y su ticket en una sola transacción:
-    // si algo falla a la mitad, no queda nada guardado
+    // si algo falla a la mitad, no queda nada guardado. La clave de cobro va con la venta:
+    // si ya hay una venta con esa clave, la base rechaza la nueva (error 1062) y no queda nada
     public function guardarVentaCompleta(array $venta, array $lineas)
     {
         return $this->transaccion(function () use ($venta, $lineas) {
             $idVenta = $this->insert(
-                "INSERT INTO venta (usuario_id, fecha_venta, total_venta, caja_id, tipo_pedido, mesa, nota_pedido, metodo_pago, monto_efectivo, monto_qr)
-                 VALUES (?, NOW(), ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO venta (usuario_id, fecha_venta, total_venta, caja_id, tipo_pedido, mesa, nota_pedido, metodo_pago, monto_efectivo, monto_qr, clave_cobro)
+                 VALUES (?, NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 [
                     $venta['usuario_id'], $venta['total'], $venta['caja_id'], $venta['tipo_pedido'], $venta['mesa'],
-                    $venta['nota_pedido'], $venta['metodo_pago'], $venta['monto_efectivo'], $venta['monto_qr']
+                    $venta['nota_pedido'], $venta['metodo_pago'], $venta['monto_efectivo'], $venta['monto_qr'],
+                    $venta['clave_cobro'] ?? null
                 ]
             );
 
