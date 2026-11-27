@@ -27,7 +27,7 @@ async function enterLogin(e) {
     const password = document.getElementById('password');
 
     if (user.value.trim() === '' || password.value === '') {
-        mostrarAlerta('Escribe tu usuario y tu contraseña.');
+        mostrarAlerta('Escribe tu cédula y tu contraseña.');
         return;
     }
 

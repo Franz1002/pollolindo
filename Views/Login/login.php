@@ -37,8 +37,9 @@
       <form id="formLogin" name="formLogin" action="" method="post">
         <input type="hidden" name="csrf_token" value="<?= csrfToken(); ?>">
         <div class="form-group">
-          <label for="user">Usuario</label>
-          <input type="text" id="user" name="user" placeholder="Tu usuario del sistema" autocomplete="username">
+          <!-- Se entra con la cédula de identidad (el sistema la busca en usuario.cedula) -->
+          <label for="user">Cédula de identidad</label>
+          <input type="text" id="user" name="user" placeholder="Tu número de cédula" autocomplete="username">
         </div>
         <div class="form-group">
           <label for="password">Contraseña</label>
@@ -53,9 +54,9 @@
           <button class="button-login" type="submit" onclick="enterLogin(event);">Entrar</button>
         </div>
 
-        <!-- Remind Passowrd -->
+        <!-- Sin internet no hay correo de recuperación: la contraseña nueva la pone el administrador -->
         <div id="formFooter">
-          <a class="underlineHover" href="#">¿Olvidaste tu contraseña?</a>
+          <p>¿Olvidaste tu contraseña? Pídele al administrador que te ponga una nueva.</p>
         </div>
     </div>
 
@@ -75,8 +76,8 @@
 
   <script src="<?php echo BASE_URL; ?>/Alert/dist/sweetalert2.all.min.js"></script>
 
-  <!-- funciones js -->
-  <script src="<?php echo BASE_URL; ?>/Assets/js/functions_login.js"></script>
+  <!-- funciones js (con versión: si el archivo cambia, el navegador no usa la copia vieja) -->
+  <script src="<?= archivoConVersion('Assets/js/functions_login.js'); ?>"></script>
 </body>
 
 </html>

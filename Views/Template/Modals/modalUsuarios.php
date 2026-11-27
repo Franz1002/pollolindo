@@ -24,8 +24,9 @@
                         </div>
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label for="ci" class="">Carnet de Identidad</label>
-                                <input type="text" class="form-control" id="ci" name="ci" placeholder="Ingrese el carnet de identidad" required>
+                                <label for="ci" class="">Cédula de identidad</label>
+                                <input type="text" class="form-control" id="ci" name="ci" placeholder="Número de cédula" required>
+                                <small class="form-text text-muted">Con ella entra al sistema.</small>
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -115,7 +116,7 @@
                     <div class="col-md-6">
                         <div class="card mb-2" style="border: 4px solid #007bff; background: #bed8f4;">
                             <div class="card-body">
-                                <h5 class="card-title font-weight-bold" style="font-size: 20px;">Cedula</h5>
+                                <h5 class="card-title font-weight-bold" style="font-size: 20px;">Cédula</h5>
                                 <p class="card-text" id="verCedula"></p>
                             </div>
                         </div>

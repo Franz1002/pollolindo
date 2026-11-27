@@ -145,15 +145,11 @@ body::before{
   margin-top:20px;
 }
 
-#formFooter a{
+#formFooter p{
+  margin:0;
   font-size:0.82rem;
+  line-height:1.5;
   color:var(--hueso-opaco);
-  text-decoration:none;
-}
-
-#formFooter a:hover{
-  color:var(--brasa-viva);
-  text-decoration:underline;
 }
 
 @media (max-width:420px){

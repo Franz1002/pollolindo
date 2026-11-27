@@ -27,7 +27,7 @@ class Login extends Controllers
         $strUser = strtolower(trim($_POST['user'] ?? ''));
         $strPassword = $_POST['password'] ?? '';
         if ($strUser === '' || $strPassword === '') {
-            $this->responder(false, 'Escribe tu usuario y tu contraseña.');
+            $this->responder(false, 'Escribe tu cédula y tu contraseña.');
         }
 
         // Si alguien falló muchas veces seguidas con este usuario, tiene que esperar
@@ -39,7 +39,7 @@ class Login extends Controllers
         $requestUser = $this->model->getUsuario($strUser);
         if (empty($requestUser) || !password_verify($strPassword, $requestUser['password'])) {
             $this->model->registrarIntentoFallido($strUser, $_SERVER['REMOTE_ADDR'] ?? '');
-            $this->responder(false, 'El usuario o la contraseña es incorrecto.');
+            $this->responder(false, 'La cédula o la contraseña no son correctas.');
         }
         if ((int)$requestUser['estado'] !== 1) {
             $this->responder(false, 'Tu usuario está dado de baja. Habla con el administrador.');
