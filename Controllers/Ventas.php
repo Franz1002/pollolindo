@@ -230,6 +230,69 @@ class Ventas extends Controllers
 		$this->responderVenta(true, 'Ese cobro sí se guardó.', array_merge(['guardada' => true], $this->datosVentaGuardada($venta)));
 	}
 
+	// La última venta del usuario en su caja abierta: la pantalla la muestra antes de reimprimir
+	public function getUltimaVenta()
+	{
+		$venta = $this->ultimaVentaDelUsuario();
+		if (!$venta) {
+			$this->responderVenta(true, 'Todavía no hay ventas en esta caja.', ['hay' => false]);
+		}
+		$this->responderVenta(true, 'Última venta de esta caja.', [
+			'hay' => true,
+			'id_venta' => (int) $venta['id_venta'],
+			'numero_pedido' => (int) $venta['numero_pedido'],
+			'total' => (float) $venta['total_venta'],
+			'hora' => date('H:i', strtotime($venta['fecha_venta'])),
+			'tipo_pedido' => $venta['tipo_pedido'],
+			'mesa' => $venta['mesa'] !== null ? (int) $venta['mesa'] : null,
+		]);
+	}
+
+	// Vuelve a imprimir un papel de la última venta del usuario: el ticket del cliente o la comanda.
+	// Sirve cuando la impresora falló o se quedó sin papel (la cajera no tiene la pantalla Tickets).
+	// El papel sale marcado como COPIA, para que cocina no prepare el pedido dos veces
+	public function reimprimirUltimoTicket()
+	{
+		$data = json_decode(file_get_contents("php://input"), true);
+		$papel = is_array($data) ? ($data['papel'] ?? '') : '';
+		if ($papel !== 'cliente' && $papel !== 'comanda') {
+			$this->responderVenta(false, 'Elige qué reimprimir: el ticket del cliente o la comanda.');
+		}
+
+		$venta = $this->ultimaVentaDelUsuario();
+		if (!$venta) {
+			$this->responderVenta(false, 'Todavía no hay ventas en esta caja.');
+		}
+		// La pantalla dice qué pedido mostró: si mientras tanto la última venta cambió (se cobró otra
+		// o se anuló esa), no se imprime un pedido distinto del que se vio
+		// (comparación estricta: tiene que llegar ese número, no algo que se le parezca)
+		if (($data['id_venta'] ?? null) !== (int) $venta['id_venta']) {
+			$this->responderVenta(false, 'La última venta cambió. Vuelve a pulsar Reimprimir.');
+		}
+
+		// Igual que al cobrar: se suelta la sesión para que una impresora colgada no bloquee la pantalla
+		session_write_close();
+		$impreso = $papel === 'cliente'
+			? $this->imprimirTicket($venta['id_ticket'], true)
+			: $this->imprimirTicketDoble($venta['id_ticket'], true);
+		if (!$impreso) {
+			$this->responderVenta(false, 'No se pudo imprimir. Revisa la impresora.');
+		}
+		$this->responderVenta(true, 'Copia enviada a la impresora.', ['numero_pedido' => (int) $venta['numero_pedido']]);
+	}
+
+	// La última venta vigente del usuario en su caja abierta (false si no tiene caja abierta o no hay ventas)
+	private function ultimaVentaDelUsuario()
+	{
+		require_once __DIR__ . '/../Models/CajaModel.php';
+		$usuarioId = (int) $_SESSION['idUsuario']['id'];
+		$caja = (new CajaModel())->obtenerCajaAbierta($usuarioId);
+		if (!$caja) {
+			return false;
+		}
+		return $this->model->ultimaVentaDeCaja($usuarioId, (int) $caja['id_caja']);
+	}
+
 	// Lo que la pantalla necesita de una venta que ya está guardada: pedido, total, cambio y forma de pago
 	private function datosVentaGuardada(array $venta)
 	{
@@ -251,7 +314,7 @@ class Ventas extends Controllers
 
 	// Ticket del cliente. Devuelve true si se pudo imprimir
 
-	private function imprimirTicket($ticket_id)
+	private function imprimirTicket($ticket_id, bool $esCopia = false)
 	{
 		set_error_handler(function ($severity, $message, $file, $line) {
 			throw new \ErrorException($message, 0, $severity, $file, $line);
@@ -274,6 +337,10 @@ class Ventas extends Controllers
 				$escpos->setTextSize(1, 1);
 
 				$escpos->text("Pedidos: 68461425" . "\n");
+				if ($esCopia) {
+					// Reimpresión: se marca para que no pase por un ticket nuevo
+					$escpos->text("*** COPIA ***\n");
+				}
 				$escpos->setTextSize(1, 1);
 
 
@@ -345,8 +412,8 @@ class Ventas extends Controllers
 		return !empty($ticket['nombre_cliente']) ? 'PARA: ' . $ticket['nombre_cliente'] : '';
 	}
 
-	// Comanda de cocina. Devuelve true si se pudo imprimir
-	private function imprimirTicketDoble($ticket_id)
+	// Comanda de cocina. Devuelve true si se pudo imprimir. $esCopia: es una reimpresión
+	private function imprimirTicketDoble($ticket_id, bool $esCopia = false)
 	{
 		set_error_handler(function ($severity, $message, $file, $line) {
 			throw new \ErrorException($message, 0, $severity, $file, $line);
@@ -361,6 +428,12 @@ class Ventas extends Controllers
 
 				$escpos->setJustification(Printer::JUSTIFY_CENTER); //Centrar el texto
 				$escpos->setEmphasis(true);
+				if ($esCopia) {
+					// Reimpresión: cocina tiene que ver que no es un pedido nuevo
+					$escpos->setTextSize(2, 2);
+					$escpos->text("*** COPIA ***\n");
+					$escpos->setTextSize(1, 1);
+				}
 				$destino = $this->destinoPedido($ticket_details[0]);
 				if ($destino !== '') {
 					$escpos->text($destino . "\n");

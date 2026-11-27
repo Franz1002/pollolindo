@@ -137,6 +137,10 @@
     text-decoration:underline;
   }
   .vn-enlace:hover{ color:var(--hueso); }
+  .vn-titulo-enlaces{ display:flex; gap:16px; }
+  /* Reimprimir: las dos opciones (ticket o comanda) valen lo mismo y se ven iguales */
+  .swal2-styled.swal2-deny.vn-opcion-igual{ background:var(--brasa) !important; }
+  .swal2-styled.swal2-deny.vn-opcion-igual:hover{ background:var(--brasa-viva) !important; }
 
   .vn-segmento{ display:grid; gap:6px; }
   .vn-segmento.dos{ grid-template-columns:1fr 1fr; }
@@ -330,7 +334,10 @@
       <aside class="vn-pedido" aria-label="Pedido">
         <div class="vn-titulo">
           <h2>Pedido</h2>
-          <button type="button" class="vn-enlace" id="vn-vaciar">Vaciar (Esc)</button>
+          <div class="vn-titulo-enlaces">
+            <button type="button" class="vn-enlace" id="vn-reimprimir" title="Vuelve a imprimir el ticket o la comanda de la última venta">Reimprimir último</button>
+            <button type="button" class="vn-enlace" id="vn-vaciar">Vaciar (Esc)</button>
+          </div>
         </div>
 
         <div class="vn-resultado vn-oculto" id="vn-resultado" role="status"></div>

@@ -49,6 +49,18 @@ class VentasModel extends Mysql
         return $this->select($sql, [$clave, $usuarioId]);
     }
 
+    // La última venta vigente (no anulada) que el usuario cobró en esa caja, con su ticket (false si no hay)
+    public function ultimaVentaDeCaja(int $usuarioId, int $cajaId)
+    {
+        $sql = "SELECT v.id_venta, v.total_venta, v.fecha_venta, v.tipo_pedido, v.mesa, t.id_ticket, t.numero_pedido
+                FROM venta v
+                INNER JOIN ticket t ON t.venta_id = v.id_venta
+                WHERE v.usuario_id = ? AND v.caja_id = ? AND v.estado = 'vigente'
+                ORDER BY v.id_venta DESC, t.id_ticket ASC
+                LIMIT 1";
+        return $this->select($sql, [$usuarioId, $cajaId]);
+    }
+
     // Guarda la venta, su detalle y su ticket en una sola transacción:
     // si algo falla a la mitad, no queda nada guardado. La clave de cobro va con la venta:
     // si ya hay una venta con esa clave, la base rechaza la nueva (error 1062) y no queda nada

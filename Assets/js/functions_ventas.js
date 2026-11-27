@@ -21,7 +21,8 @@
     metodo: 'efectivo',         // 'efectivo', 'qr' o 'mixto'
     conDescuento: false,
     enviando: false,            // hay un cobro en camino o sin confirmar: la pantalla está bloqueada
-    clave: null                 // clave de cobro del pedido en pantalla; el pedido siguiente lleva otra
+    clave: null,                // clave de cobro del pedido en pantalla; el pedido siguiente lleva otra
+    reimprimiendo: false        // hay una reimpresión en curso (evita el doble clic)
   };
 
   // Cobro sin respuesta: cuánto se espera (en milisegundos) y cuántas veces se pregunta si se guardó
@@ -338,9 +339,18 @@
     alerta.className = 'vn-resultado-alerta';
     if (yaEstaba) {
       alerta.textContent = 'Ya estaba guardada (total ' + dinero(datos.total) + ' Bs): no se cobró dos veces. Revisa si salió el ticket.';
-      caja.appendChild(alerta);
     } else if (!datos.impreso) {
       alerta.textContent = 'La venta quedó guardada, pero no se pudo imprimir. Revisa la impresora.';
+    }
+    if (alerta.textContent) {
+      // Si el papel no salió, se puede pedir otra vez desde aquí mismo
+      const otraVez = document.createElement('button');
+      otraVez.type = 'button';
+      otraVez.className = 'vn-enlace';
+      otraVez.textContent = 'Reimprimir';
+      otraVez.addEventListener('click', reimprimir);
+      alerta.appendChild(document.createTextNode(' '));
+      alerta.appendChild(otraVez);
       caja.appendChild(alerta);
     }
     caja.classList.remove('vn-oculto');
@@ -463,6 +473,58 @@
     estado.clave = envio.clave_cobro;
     bloquearPedido(true);
     comprobarCobro(1);
+  }
+
+  // ---------- Reimprimir ----------
+  // Vuelve a imprimir un papel de la última venta, por si la impresora falló o se acabó el papel.
+  // Primero se muestra qué pedido es, para no reimprimir otro por error
+  function reimprimir() {
+    if (estado.enviando || estado.reimprimiendo) return;
+    estado.reimprimiendo = true;
+    pedir(base_url + '/Ventas/getUltimaVenta', {}, ESPERA_COMPROBAR)
+      .then((venta) => {
+        if (!venta.status || !venta.hay) {
+          return Swal.fire({ icon: 'info', title: 'Nada que reimprimir', text: venta.msg || 'Todavía no hay ventas en esta caja.' });
+        }
+        let detalle = dinero(venta.total) + ' Bs · ' + venta.hora;
+        if (venta.tipo_pedido === 'mesa' && venta.mesa) detalle += ' · Mesa ' + venta.mesa;
+        if (venta.tipo_pedido === 'llevar') detalle += ' · Para llevar';
+        return Swal.fire({
+          title: 'Reimprimir pedido #' + venta.numero_pedido,
+          text: detalle,
+          showDenyButton: true,
+          showCancelButton: true,
+          confirmButtonText: 'Ticket del cliente',
+          denyButtonText: 'Comanda de cocina',
+          cancelButtonText: 'Cancelar',
+          customClass: { denyButton: 'vn-opcion-igual' }
+        }).then((eleccion) => {
+          if (eleccion.isConfirmed) return imprimirCopia(venta.id_venta, 'cliente');
+          if (eleccion.isDenied) return imprimirCopia(venta.id_venta, 'comanda');
+        });
+      })
+      .catch(() => Swal.fire({ icon: 'warning', title: 'Sin respuesta', text: 'El sistema no responde. Inténtalo de nuevo.' }))
+      .finally(() => { estado.reimprimiendo = false; });
+  }
+
+  // Pide la copia al servidor y dice cómo terminó
+  function imprimirCopia(idVenta, papel) {
+    Swal.fire({ title: 'Imprimiendo…', allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false });
+    // El indicador de espera se pone ya mismo (y no al terminar de abrirse la ventana): así nunca
+    // queda pegado sobre el aviso siguiente si la respuesta llega enseguida
+    Swal.showLoading();
+    return pedir(base_url + '/Ventas/reimprimirUltimoTicket', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id_venta: idVenta, papel: papel })
+    }, ESPERA_COBRO)
+      .then((datos) => {
+        if (datos.status) {
+          return Swal.fire({ icon: 'success', title: 'Copia enviada', timer: 1500, showConfirmButton: false });
+        }
+        return Swal.fire({ icon: 'warning', title: 'No se imprimió', text: datos.msg || 'Revisa la impresora.' });
+      })
+      .catch(() => Swal.fire({ icon: 'warning', title: 'Sin respuesta', text: 'No se sabe si la copia salió. Revisa la impresora.' }));
   }
 
   // ---------- Cobrar ----------
@@ -644,6 +706,7 @@
     el('vn-cobrar-1').addEventListener('click', function () { cobrar(1); });
     el('vn-cobrar-2').addEventListener('click', function () { cobrar(2); });
     el('vn-comprobar').addEventListener('click', function () { comprobarCobro(1); });
+    el('vn-reimprimir').addEventListener('click', reimprimir);
 
     // Atajos de teclado: F2 buscar, F8 y F9 cobrar, Esc vaciar
     document.addEventListener('keydown', function (evento) {

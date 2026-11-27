@@ -51,7 +51,7 @@ if (!in_array($controller, $controladoresPublicos, true) && empty($_SESSION['log
 $esPost = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
 
 // Las acciones que guardan, cambian o borran datos solo se aceptan por POST
-if (!$esPost && preg_match('/^(registrar|actualizar|edit|delet|eliminar|guardar|abrir|cerrar|set|reentrenar|anular)/i', $method)) {
+if (!$esPost && preg_match('/^(registrar|actualizar|edit|delet|eliminar|guardar|abrir|cerrar|set|reentrenar|anular|reimprimir)/i', $method)) {
 	cortarPeticion(405, 'Acción no permitida.', $esPeticionJs);
 }
 
