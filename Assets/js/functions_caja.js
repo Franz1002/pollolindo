@@ -1,46 +1,7 @@
-var tableCaja = null;
 var estadoCaja = null;       // última respuesta de Caja/getEstadoCaja
 var modalCierreCaja = null;  // una sola instancia de la ventana de cierre
 
-document.addEventListener('DOMContentLoaded', function () {
-    cargarEstadoCaja();
-
-    // El historial de cierres solo está en la pantalla del administrador
-    if (!document.getElementById('tableCaja')) {
-        return;
-    }
-    // "display" es lo que se ve; para buscar se usa el mismo texto y para ordenar, el dato sin formato
-    const monto = (m, modo) => modo === 'display' ? formatoBs(m) : (modo === 'filter' ? formatoNumero(m) : Number(m));
-    const fecha = (f, modo) => (modo === 'display' || modo === 'filter') ? (formatoFecha(f) || '—') : f;
-    const numero = (n) => String(n).padStart(6, '0');
-    tableCaja = crearTabla('#tableCaja', {
-        url: base_url + '/Caja/getHistorialCaja',
-        orden: [[0, 'desc']],
-        buscar: 'Buscar por persona o fecha…',
-        vacia: 'Todavía no hay cierres de caja.',
-        columnas: [
-            // El número va con seis cifras, como en el arqueo
-            { data: 'id_caja', className: 'corto', render: (n, modo) => modo === 'display' ? '<span class="codigo">' + numero(n) + '</span>' : (modo === 'filter' ? numero(n) : Number(n)) },
-            { data: 'cerro', render: $.fn.dataTable.render.text() },
-            { data: 'fecha_apertura', className: 'corto', render: fecha },
-            { data: 'fecha_cierre', className: 'corto', render: fecha },
-            { data: 'efectivo_esperado', className: 'num', render: monto },
-            { data: 'efectivo_declarado', className: 'num', render: monto },
-            {
-                data: 'diferencia', className: 'num',
-                render: (d, modo) => modo === 'display' ? '<span class="' + claseDiferencia(d) + '">' + textoDiferencia(d) + '</span>'
-                    : (modo === 'filter' ? textoDiferencia(d) : Number(d))
-            },
-            {
-                // "Revisar" explica su motivo al pasar el mouse
-                data: 'revisar', className: 'corto',
-                render: (revisar, modo, caja) => modo === 'display'
-                    ? estadoFila(!revisar, 'Normal', 'Revisar', { alerta: true, motivo: caja.motivo })
-                    : (revisar ? 'Revisar' : 'Normal')
-            }
-        ]
-    });
-});
+document.addEventListener('DOMContentLoaded', cargarEstadoCaja);
 
 const params = new URLSearchParams(window.location.search);
 if (params.get('aviso') === 'caja_cerrada') {
@@ -59,10 +20,18 @@ function textoDiferencia(diferencia) {
     return d === 0 ? 'Cuadra' : (d < 0 ? 'Faltan ' : 'Sobran ') + formatoBs(Math.abs(d));
 }
 
-// El color de la diferencia: oliva si cuadra, brasa si sobra y óxido si falta
-function claseDiferencia(diferencia) {
-    const d = Number(diferencia) || 0;
-    return d === 0 ? 'text-success' : (d < 0 ? 'text-danger' : 'text-warning');
+// Muestra solo uno de los paneles de la pantalla: Cerrada, Abierta o Error
+function mostrarPanelCaja(cual) {
+    ['Cerrada', 'Abierta', 'Error'].forEach(nombre => {
+        document.getElementById('panelCaja' + nombre).hidden = nombre !== cual;
+    });
+}
+
+// El estado va junto al título: "Cerrada" en gris y "Abierta" en verde (o en color de aviso)
+function mostrarEstadoCaja(texto, clase) {
+    const estado = document.getElementById('cajaEstado');
+    estado.textContent = texto;
+    estado.className = 'estado ' + clase;
 }
 
 function cargarEstadoCaja() {
@@ -73,39 +42,47 @@ function cargarEstadoCaja() {
         })
         .then(data => {
             estadoCaja = data;
-            if (data.abierta) {
-                document.getElementById('panelCajaCerrada').style.display = 'none';
-                document.getElementById('panelCajaAbierta').style.display = 'block';
-                document.getElementById('cajaFechaApertura').textContent = data.fecha_apertura;
-                document.getElementById('cajaVentas').textContent = data.ventas;
-                document.getElementById('cajaCobradoQr').textContent = formatoBs(data.cobrado_qr);
-                const enlace = document.getElementById('enlaceArqueoParcial');
-                if (enlace) {
-                    enlace.href = base_url + '/Reportes/arqueoCaja/' + data.id_caja;
-                }
-            } else {
-                document.getElementById('panelCajaAbierta').style.display = 'none';
-                document.getElementById('panelCajaCerrada').style.display = 'block';
+            if (!data.abierta) {
+                mostrarEstadoCaja('Cerrada', 'inactivo');
+                mostrarPanelCaja('Cerrada');
+                return;
             }
+            // La fecha llega como "dd/mm/aaaa hh:mm"; si la caja es de hoy o de ayer, se dice así
+            const dias = Number(data.dias_abierta) || 0;
+            const hora = String(data.fecha_apertura).slice(-5);
+            document.getElementById('cajaFechaApertura').textContent = dias === 0 ? 'Hoy, ' + hora : (dias === 1 ? 'Ayer, ' + hora : data.fecha_apertura);
+            // Una caja que quedó abierta de un día anterior se marca en color, para que no pase inadvertida
+            document.getElementById('cajaDesde').classList.toggle('alerta', dias > 0);
+            document.getElementById('cajaDesdeNota').textContent = dias > 0 ? 'Quedó abierta de un día anterior' : '';
+            document.getElementById('cajaVentas').textContent = data.ventas;
+            document.getElementById('cajaCobradoQr').textContent = formatoBs(data.cobrado_qr);
+            const enlace = document.getElementById('enlaceArqueoParcial');
+            if (enlace) {
+                enlace.href = base_url + '/Reportes/arqueoCaja/' + data.id_caja;
+            }
+            mostrarEstadoCaja('Abierta', dias > 0 ? 'alerta' : 'activo');
+            mostrarPanelCaja('Abierta');
         })
         .catch(error => {
             console.error('No se pudo cargar el estado de caja:', error);
-            // Ante cualquier falla, mostramos el panel de "abrir caja" en vez de dejar la pantalla en blanco
-            document.getElementById('panelCajaAbierta').style.display = 'none';
-            document.getElementById('panelCajaCerrada').style.display = 'block';
+            // Sin saber si hay una caja abierta no se ofrece abrir ni cerrar: se ofrece reintentar
+            mostrarEstadoCaja('', '');
+            mostrarPanelCaja('Error');
         });
 }
 
-// El botón queda apagado mientras se abre la caja: un doble clic no manda dos veces
+// Al abrir la caja se pasa directo a Vender, que es a lo que se viene. El botón queda apagado
+// mientras se abre (un doble clic no manda dos veces) y también mientras carga la otra pantalla
 function abrirCaja(boton) {
     enviarUnaVez(boton, () => fetch(base_url + '/Caja/abrirCaja', { method: 'POST', body: new FormData() })
         .then(response => response.json())
         .then(result => {
             if (result.status) {
-                Swal.fire({ icon: 'success', title: 'Caja abierta', text: result.msg }).then(() => location.reload());
-            } else {
-                Swal.fire({ icon: 'warning', title: 'Atención', text: result.msg });
+                window.location.href = base_url + '/ventas';
+                return new Promise(() => {});
             }
+            // Por ejemplo, la caja ya se abrió en otra pestaña: el aviso lo dice y la pantalla se pone al día
+            return Swal.fire({ icon: 'warning', title: 'Atención', text: result.msg }).then(cargarEstadoCaja);
         })
         .catch(error => {
             console.error('Error al abrir la caja:', error);
@@ -204,25 +181,5 @@ function avisarCierre(result) {
             window.open(base_url + '/Reportes/arqueoCaja/' + result.id_caja, '_blank');
         }
         location.reload();
-    });
-}
-
-function reentrenarModelo() {
-    Swal.fire({
-        title: 'Reentrenar modelo de IA',
-        text: 'Se usará el historial completo de cierres de caja para actualizar el modelo de detección de anomalías.',
-        icon: 'question',
-        showCancelButton: true,
-        confirmButtonText: 'Sí, reentrenar'
-    }).then((result) => {
-        if (result.isConfirmed) {
-            fetch(base_url + '/Caja/reentrenarModelo', { method: 'POST' })
-                .then(response => response.json())
-                .then(result => {
-                    result.status
-                        ? Swal.fire({ icon: 'success', title: 'Listo', text: result.msg })
-                        : Swal.fire({ icon: 'error', title: 'No se pudo reentrenar', text: result.msg });
-                });
-        }
     });
 }

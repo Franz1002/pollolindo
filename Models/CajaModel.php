@@ -6,9 +6,11 @@ class CajaModel extends Mysql
         parent::__construct();
     }
 
+    // "dias_abierta" son los días de calendario que lleva abierta (0 = se abrió hoy), contados con el reloj de la base
     public function obtenerCajaAbierta(int $usuarioId)
     {
-        $sql = "SELECT * FROM caja WHERE usuario_id = ? AND estado = 'abierta' ORDER BY id_caja DESC LIMIT 1";
+        $sql = "SELECT caja.*, DATEDIFF(CURDATE(), DATE(fecha_apertura)) AS dias_abierta
+                FROM caja WHERE usuario_id = ? AND estado = 'abierta' ORDER BY id_caja DESC LIMIT 1";
         $resultado = $this->select1($sql, [$usuarioId]);
         return $resultado ? $resultado[0] : null;
     }
@@ -74,17 +76,6 @@ class CajaModel extends Mysql
             $cerradoPor,
             $idCaja
         ]);
-    }
-
-    public function historialCierres(int $limit = 100)
-    {
-        $sql = "SELECT c.*, u.nombre, u.apellido
-                FROM caja c
-                LEFT JOIN usuario u ON u.id = c.cerrado_por
-                WHERE c.estado = 'cerrada'
-                ORDER BY c.fecha_cierre DESC
-                LIMIT " . intval($limit); // $limit es fijo desde el controlador, no viene del usuario
-        return $this->select_all($sql);
     }
 
     public function historicoParaEntrenamiento()

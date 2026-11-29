@@ -534,7 +534,7 @@ table.tabla-sistema td .celda-producto .tenue{ display:-webkit-box; -webkit-box-
 /* Abajo: cuántas filas se ven (las páginas se esconden si hay una sola) */
 div.dt-container.dt-sistema .dt-info{ font-family:var(--font-mono); font-size:0.8rem; color:var(--hueso-opaco) !important; }
 
-/* Título de una parte de la pantalla, debajo de la cabecera (por ejemplo, "Historial de cierres") */
+/* Título de una parte de la pantalla, debajo de la cabecera (por ejemplo, "Ventas por fechas") */
 .pantalla-seccion{
   margin:0 0 14px; font-family:var(--font-display); font-size:1.1rem; font-weight:600; line-height:1.3;
   color:var(--hueso);
@@ -556,3 +556,37 @@ table.tabla-sistema td:not(.acciones) > .btn-fila:first-child{ margin-left:0; }
 /* Las fechas y el botón del formulario, a la misma altura que el buscador */
 .rango-fechas input[type="date"]{ width:auto; height:44px; }
 .rango-fechas .btn{ display:inline-flex; align-items:center; gap:6px; height:44px; }
+
+/* =========================================================
+   PANTALLAS CON UN PANEL (Caja)
+   Debajo de la cabecera: a la izquierda los datos en grande
+   y a la derecha el botón principal de la pantalla.
+   ========================================================= */
+
+/* El estado de la pantalla va junto al título ("Caja" y "Abierta"); sin texto no se dibuja */
+.pantalla-cabecera h1 .estado{ font-family:var(--font-body); font-size:0.95rem; }
+.pantalla-cabecera h1 .estado::before{ width:10px; height:10px; }
+.estado:empty{ display:none; }
+/* Un enlace en la cabecera (por ejemplo, "Arqueos anteriores") con su ícono */
+.pantalla-cabecera a.btn{ display:inline-flex; align-items:center; gap:8px; white-space:nowrap; }
+
+.pantalla-panel{ display:flex; flex-wrap:wrap; align-items:center; gap:18px 40px; }
+.pantalla-panel[hidden]{ display:none; }
+.pantalla-panel .frase{ margin:0; font-size:1.05rem; color:var(--hueso-tenue); }
+
+/* Un dato en grande: el rótulo arriba, el número y, si hace falta, una nota debajo */
+.datos-grandes{ display:flex; flex-wrap:wrap; gap:18px 52px; }
+.dato-grande{ display:flex; flex-direction:column; gap:2px; }
+.dato-grande .rotulo{ font-family:var(--font-mono); font-size:0.72rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--hueso-opaco); }
+.dato-grande .numero{ font-family:var(--font-display); font-size:1.9rem; font-weight:600; line-height:1.15; color:var(--hueso); }
+.dato-grande .nota{ font-size:0.8rem; color:var(--hueso-opaco); }
+.dato-grande .nota:empty{ display:none; }
+/* Un dato que pide atención (la caja que quedó abierta de un día anterior) */
+.dato-grande.alerta .numero,
+.dato-grande.alerta .nota{ color:var(--brasa-viva); }
+
+/* Los botones de la pantalla: a la derecha y más grandes que los de una fila */
+.pantalla-acciones{ display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-left:auto; }
+.pantalla-acciones .btn{ display:inline-flex; align-items:center; gap:8px; white-space:nowrap; }
+.pantalla-acciones .btn-lg{ padding:13px 26px; font-size:1.05rem; }
+.pantalla-acciones .mdi{ font-size:1.25rem; line-height:1; }

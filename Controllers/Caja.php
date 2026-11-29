@@ -16,7 +16,7 @@ class Caja extends Controllers
     {
         $data['title'] = "Caja";
         $data['page_functions_js'] = "functions_caja.js";
-        // La cajera no ve el historial de cierres ni el botón de la IA: son del administrador
+        // El arqueo parcial y el enlace a los arqueos anteriores son solo del administrador
         $data['es_admin'] = $this->esAdministrador();
         $this->views->getView($this, "caja", $data);
     }
@@ -38,6 +38,8 @@ class Caja extends Controllers
             'abierta' => true,
             'id_caja' => (int) $cajaAbierta['id_caja'],
             'fecha_apertura' => formatoFecha($cajaAbierta['fecha_apertura']),
+            // Días de calendario que lleva abierta (0 = se abrió hoy): la pantalla marca la que quedó de un día anterior
+            'dias_abierta' => (int) $cajaAbierta['dias_abierta'],
             'ventas' => (int) $resumen['cantidad_tickets'],
             // El QR no entra al cajón: mostrarlo ayuda a no sumarlo al contar el efectivo
             'cobrado_qr' => round((float) $resumen['total_qr'], 2),
@@ -146,30 +148,6 @@ class Caja extends Controllers
     private function esAdministrador(): bool
     {
         return (int) ($_SESSION['idUsuario']['tipo'] ?? 0) === 1;
-    }
-
-    // Cierres de caja para el historial: solo datos; cómo se ven lo decide la pantalla
-    public function getHistorialCaja()
-    {
-        $this->esAdmin();
-
-        $cierres = [];
-        foreach ($this->model->historialCierres(100) as $caja) {
-            $cierres[] = [
-                'id_caja' => (int) $caja['id_caja'],
-                'cerro' => trim(($caja['nombre'] ?? '') . ' ' . ($caja['apellido'] ?? '')),
-                'fecha_apertura' => $caja['fecha_apertura'],
-                'fecha_cierre' => $caja['fecha_cierre'],
-                'efectivo_esperado' => $caja['efectivo_esperado'],
-                'efectivo_declarado' => $caja['efectivo_declarado'],
-                'diferencia' => $caja['diferencia'],
-                'revisar' => (int) $caja['es_anomalia'] === 1,
-                'motivo' => (string) ($caja['motivo_anomalia'] ?? ''),
-            ];
-        }
-
-        echo json_encode($cierres, JSON_UNESCAPED_UNICODE);
-        die();
     }
 
     public function reentrenarModelo()

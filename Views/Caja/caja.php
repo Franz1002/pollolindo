@@ -9,71 +9,67 @@ getModal('modalCaja', $data); ?>
                 <div class="card">
                     <div class="card-body">
                         <div class="pantalla-cabecera">
-                            <h1>Caja</h1>
+                            <?php // El estado ("Cerrada" o "Abierta") lo pone el script cuando el servidor responde ?>
+                            <h1>Caja <span class="estado" id="cajaEstado"></span></h1>
                             <?php if (!empty($data['es_admin'])) { ?>
-                                <button class="btn btn-outline-secondary" onclick="reentrenarModelo()">
-                                    <i class="mdi mdi-brain"></i> Reentrenar modelo IA
-                                </button>
+                                <a class="btn btn-outline-secondary" href="<?= base_url(); ?>/reportes/rventas">
+                                    <i class="mdi mdi-file-document-outline"></i> Arqueos anteriores
+                                </a>
                             <?php } ?>
                         </div>
 
-                        <div id="panelCajaCerrada" style="display:none;">
-                            <p>No tienes ninguna caja abierta en este momento.</p>
-                            <button class="btn btn-primary" onclick="abrirCaja(this)">
-                                <i class="mdi mdi-lock-open-outline"></i> Abrir caja
-                            </button>
+                        <div class="pantalla-panel" id="panelCajaCerrada" hidden>
+                            <p class="frase">Para vender, primero abre la caja.</p>
+                            <div class="pantalla-acciones">
+                                <button type="button" class="btn btn-primary btn-lg" onclick="abrirCaja(this)">
+                                    <i class="mdi mdi-lock-open-outline"></i> Abrir caja
+                                </button>
+                            </div>
                         </div>
 
-                        <?php // Sin el efectivo esperado: el cierre es a ciegas ?>
-                        <div id="panelCajaAbierta" style="display:none;">
-                            <div class="row align-items-center">
-                                <div class="col-md-3"><strong>Abierta desde</strong><br><span id="cajaFechaApertura"></span></div>
-                                <div class="col-md-2"><strong>Ventas</strong><br><span id="cajaVentas"></span></div>
-                                <div class="col-md-3"><strong>Cobrado por QR</strong><br><span id="cajaCobradoQr"></span></div>
-                                <div class="col-md-4 text-md-right">
-                                    <?php if (!empty($data['es_admin'])) { ?>
-                                        <a class="btn btn-outline-primary mr-2" id="enlaceArqueoParcial" href="#" target="_blank" rel="noopener">
-                                            <i class="mdi mdi-file-pdf"></i> Arqueo parcial
-                                        </a>
-                                    <?php } ?>
-                                    <button class="btn btn-danger" onclick="abrirModalCierreCaja()">
-                                        <i class="mdi mdi-lock"></i> Cerrar caja
-                                    </button>
+                        <?php // Sin el efectivo esperado ni el total vendido: el cierre es a ciegas ?>
+                        <div class="pantalla-panel" id="panelCajaAbierta" hidden>
+                            <div class="datos-grandes">
+                                <div class="dato-grande" id="cajaDesde">
+                                    <span class="rotulo">Desde</span>
+                                    <span class="numero" id="cajaFechaApertura"></span>
+                                    <span class="nota" id="cajaDesdeNota"></span>
                                 </div>
+                                <div class="dato-grande">
+                                    <span class="rotulo">Ventas</span>
+                                    <span class="numero" id="cajaVentas"></span>
+                                </div>
+                                <div class="dato-grande">
+                                    <span class="rotulo">Cobrado por QR</span>
+                                    <span class="numero" id="cajaCobradoQr"></span>
+                                    <span class="nota">No entra al cajón</span>
+                                </div>
+                            </div>
+                            <div class="pantalla-acciones">
+                                <?php if (!empty($data['es_admin'])) { ?>
+                                    <a class="btn btn-outline-secondary btn-lg" id="enlaceArqueoParcial" href="#" target="_blank" rel="noopener">
+                                        <i class="mdi mdi-file-pdf-box"></i> Arqueo parcial
+                                    </a>
+                                <?php } ?>
+                                <button type="button" class="btn btn-primary btn-lg" onclick="abrirModalCierreCaja()">
+                                    <i class="mdi mdi-lock"></i> Cerrar caja
+                                </button>
+                            </div>
+                        </div>
+
+                        <?php // Sin saber cómo está la caja no se ofrece abrir ni cerrar: se ofrece reintentar ?>
+                        <div class="pantalla-panel" id="panelCajaError" hidden>
+                            <p class="frase">No se pudo cargar la caja.</p>
+                            <div class="pantalla-acciones">
+                                <button type="button" class="btn btn-outline-secondary btn-lg" onclick="cargarEstadoCaja()">
+                                    <i class="mdi mdi-refresh"></i> Reintentar
+                                </button>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
-
-        <?php if (!empty($data['es_admin'])) { ?>
-            <div class="row">
-                <div class="col-12 grid-margin">
-                    <div class="card">
-                        <div class="card-body">
-                            <h2 class="pantalla-seccion">Historial de cierres</h2>
-                            <!-- Las filas las pone el script de la pantalla con crearTabla() -->
-                            <table id="tableCaja" class="table tabla-sistema">
-                                <thead>
-                                    <tr>
-                                        <th>N.º</th>
-                                        <th>Cerró</th>
-                                        <th>Apertura</th>
-                                        <th>Cierre</th>
-                                        <th class="num">Esperado</th>
-                                        <th class="num">Contado</th>
-                                        <th class="num">Diferencia</th>
-                                        <th>Resultado</th>
-                                    </tr>
-                                </thead>
-                                <tbody></tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        <?php } ?>
     </div>
     <footer class="footer">
         <div class="d-sm-flex justify-content-center justify-content-sm-between">
