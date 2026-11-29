@@ -84,8 +84,7 @@ function mostrarVentas(ventas) {
 
     document.getElementById('rpDesde').value = ventas.desde;
     document.getElementById('rpHasta').value = ventas.hasta;
-    document.getElementById('rpPdfDesde').value = ventas.desde;
-    document.getElementById('rpPdfHasta').value = ventas.hasta;
+    document.getElementById('rpPdf').href = base_url + '/Reportes/ventasPdf?desde=' + encodeURIComponent(ventas.desde) + '&hasta=' + encodeURIComponent(ventas.hasta);
     const atajo = atajoDelPeriodo(ventas.desde, ventas.hasta, reporte.hoy, reporte.atajo);
     document.querySelectorAll('#rpAtajos .filtro').forEach((boton) => {
         const elegido = boton.dataset.periodo === atajo;

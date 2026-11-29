@@ -1,9 +1,5 @@
 <?php
 
-require __DIR__ . '/../vendor/autoload.php';
-
-use Fpdf\FPDF;  // Corregir el espacio de nombres aquí
-
 class Reportes extends Controllers
 {
     public $views;
@@ -35,18 +31,43 @@ class Reportes extends Controllers
     // Las ventas entre dos días, los dos incluidos (?desde=AAAA-MM-DD&hasta=AAAA-MM-DD)
     public function getVentas()
     {
-        $desde = $this->leerFecha($_GET['desde'] ?? '');
-        $hasta = $this->leerFecha($_GET['hasta'] ?? '');
-        if ($desde === null || $hasta === null) {
-            $this->responder(false, 'Elige las dos fechas del período.');
+        $periodo = $this->periodoPedido();
+        if (isset($periodo['error'])) {
+            $this->responder(false, $periodo['error']);
         }
-        if ($hasta < $desde) {
-            $this->responder(false, 'La fecha "Desde" no puede ser posterior a la fecha "Hasta".');
+        $this->responder(true, '', $this->ventasDelPeriodo($periodo['desde'], $periodo['hasta']));
+    }
+
+    // Las mismas ventas en PDF, con las fechas en la dirección: solo lee, como el arqueo de una caja
+    public function ventasPdf()
+    {
+        $periodo = $this->periodoPedido();
+        if (isset($periodo['error'])) {
+            http_response_code(400);
+            header('Content-Type: text/plain; charset=utf-8');
+            die($periodo['error']);
         }
-        if ($desde->diff($hasta)->days >= self::MAX_DIAS) {
-            $this->responder(false, 'Elige un período de un año como máximo.');
-        }
-        $this->responder(true, '', $this->ventasDelPeriodo($desde->format('Y-m-d'), $hasta->format('Y-m-d')));
+        require_once __DIR__ . '/../Libraries/Pdf/VentasPdf.php';
+        ['desde' => $desde, 'hasta' => $hasta] = $periodo;
+
+        // Las mismas consultas que usa la pantalla: el papel y la pantalla no pueden dar números distintos
+        $resumen = $this->model->resumenEntreFechas($desde, $hasta);
+        $pdf = new VentasPdf('P', 'mm', 'Letter');
+        $pdf->generar(array_merge($this->datosDelDocumento(), [
+            'desde' => $desde,
+            'hasta' => $hasta,
+            'ventas' => (int) $resumen['ventas'],
+            'total' => (float) $resumen['vendido'],
+            'efectivo' => (float) $resumen['efectivo'],
+            'qr' => (float) $resumen['qr'],
+            'anuladas' => (int) $resumen['anuladas'],
+            'monto_anulado' => (float) $resumen['monto_anulado'],
+            'descuentos' => $this->model->descuentosEntreFechas($desde, $hasta),
+            'productos' => $this->model->productosEntreFechas($desde, $hasta),
+            'dias' => $this->model->diasEntreFechas($desde, $hasta),
+        ]));
+        $pdf->Output('I', 'ventas_' . $desde . ($hasta !== $desde ? '_a_' . $hasta : '') . '.pdf');
+        die();
     }
 
     // Todo lo que la pantalla muestra de un período: los números, lo vendido por producto y lo vendido
@@ -91,6 +112,24 @@ class Reportes extends Controllers
         ];
     }
 
+    // El período que llega en la dirección, ya revisado: ['desde' => ..., 'hasta' => ...] (dos días
+    // escritos como AAAA-MM-DD) o, si no vale, ['error' => por qué]
+    private function periodoPedido(): array
+    {
+        $desde = $this->leerFecha($_GET['desde'] ?? '');
+        $hasta = $this->leerFecha($_GET['hasta'] ?? '');
+        if ($desde === null || $hasta === null) {
+            return ['error' => 'Elige las dos fechas del período.'];
+        }
+        if ($hasta < $desde) {
+            return ['error' => 'La fecha "Desde" no puede ser posterior a la fecha "Hasta".'];
+        }
+        if ($desde->diff($hasta)->days >= self::MAX_DIAS) {
+            return ['error' => 'Elige un período de un año como máximo.'];
+        }
+        return ['desde' => $desde->format('Y-m-d'), 'hasta' => $hasta->format('Y-m-d')];
+    }
+
     // Una fecha escrita como AAAA-MM-DD y que exista en el calendario; si no, null
     private function leerFecha($texto): ?DateTime
     {
@@ -115,7 +154,6 @@ class Reportes extends Controllers
             die('Esa caja no existe.');
         }
         require_once __DIR__ . '/../Models/CajaModel.php';
-        require_once __DIR__ . '/../Models/ConfiguracionModel.php';
         require_once __DIR__ . '/../Libraries/Pdf/ArqueoPdf.php';
 
         // Los montos salen de la misma consulta que usa el cierre de caja
@@ -124,28 +162,14 @@ class Reportes extends Controllers
         $productos = $this->model->productosDeCaja($idCaja);
         $abierta = $caja['estado'] !== 'cerrada';
 
-        // Datos del negocio para el encabezado (los escribe el dueño en Configuración)
-        $config = new ConfiguracionModel();
-        $telefono = $config->leerValor('negocio_telefono');
-        $detalleNegocio = implode(' · ', array_filter([
-            $config->leerValor('negocio_sucursal'),
-            $config->leerValor('negocio_direccion'),
-            $telefono !== '' ? 'Tel. ' . $telefono : '',
-        ]));
-
         $pdf = new ArqueoPdf('P', 'mm', 'Letter');
-        $pdf->generar([
+        $pdf->generar(array_merge($this->datosDelDocumento(), [
             'numero' => $idCaja,
-            'negocio' => 'Chicken Lindo a la Leña',
-            'detalle_negocio' => $detalleNegocio,
-            'logo' => __DIR__ . '/../Assets/images/logo_documentos.jpg',
             'abierta' => $abierta,
             'apertura' => $caja['fecha_apertura'],
             'abrio' => $caja['abrio'] ?? '-',
             'cierre' => $caja['fecha_cierre'],
             'cerro' => $caja['cerro'] ?? '-',
-            'emitido' => date('Y-m-d H:i:s'),
-            'emitido_por' => trim(($_SESSION['idUsuario']['nombre'] ?? '') . ' ' . ($_SESSION['idUsuario']['apellido'] ?? '')),
             'ventas' => (int) $resumen['cantidad_tickets'],
             'total' => (float) $resumen['total_ventas'],
             'efectivo' => (float) $resumen['total_efectivo'],
@@ -159,7 +183,7 @@ class Reportes extends Controllers
             'descuentos' => $this->model->descuentosDeCaja($idCaja),
             'productos' => $productos,
             'codigo' => $abierta ? '' : $this->codigoDeVerificacion($caja, $resumen, $anuladas, $productos),
-        ]);
+        ]));
         $pdf->Output('I', sprintf('arqueo_caja_%06d.pdf', $idCaja));
         die();
     }
@@ -177,105 +201,23 @@ class Reportes extends Controllers
         return strtoupper(implode('-', str_split(substr(hash('sha256', implode('|', $partes)), 0, 12), 4)));
     }
 
-    public function reporteArqueoMensual()
+    // Lo que llevan todos los documentos: el negocio (sus datos los escribe el dueño en Configuración),
+    // el logo, y cuándo y quién lo emite
+    private function datosDelDocumento(): array
     {
-
-        $fechaInicio = $_POST['fechaInicio'] . ' 00:00:00';
-        $fechaFin = $_POST['fechaFin'] . ' 23:59:59';
-
-        $ventas = $this->model->getVentasArqueoMensual($fechaInicio, $fechaFin);
-
-        if (empty($ventas)) {
-            die("No se encontraron ventas para el rango de fechas especificado.");
-        }
-
-        $pdf = new FPDF('P', 'mm', 'Letter');
-        $pdf->AddPage();
-
-        $dia = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
-        $mes = ['', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-        $fecha = getdate();
-        $fecha_formateada = ucfirst($dia[$fecha['wday']]) . ' ' . $fecha['mday'] . ' de ' . $mes[$fecha['mon']] . ' de ' . $fecha['year'] . ' ' . date('H:i:s');
-        $pdf->Image(__DIR__ . '/../Assets/images/opacidadPollo.png', 10, 10, 195.9, 259.4);
-
-        $pdf->SetFont('Arial', 'B', 14);
-        $pdf->Cell(0, 10, 'Reporte de Arqueo del ' . $_POST['fechaInicio'] . ' al ' . $_POST['fechaFin'], 0, 1, 'C');
-        $pdf->Ln(5);
-        $pdf->SetFont('Arial', '', 12);
-        $pdf->Cell(20);
-        $pdf->Cell(0, 10, 'Fecha emitido: ' . $fecha_formateada, 0, 1, 'L');
-
-        $bebidas = ['coca', 'fanta', 'sprite', 'del valle', 'vaso', 'jarra', 'jugo', 'refresco', 'agua'];
-        $combos = ['combo'];
-        $menus = [];
-        $refrescos = [];
-        $otros = [];
-        $descuento = null;
-        $totalVenta = null;
-
-        foreach ($ventas as $venta) {
-            $nombre = strtolower($venta['menu']);
-            if ($nombre === 'descuento') {
-                $descuento = $venta;
-            } elseif ($nombre === 'total') {
-                $totalVenta = $venta;
-            } elseif (array_filter($bebidas, fn($b) => strpos($nombre, $b) !== false)) {
-                $refrescos[] = $venta;
-            } elseif (array_filter($combos, fn($c) => strpos($nombre, $c) !== false)) {
-                $otros[] = $venta;
-            } else {
-                $menus[] = $venta;
-            }
-        }
-
-        function imprimirTablaMensual($pdf, $titulo, $items)
-        {
-            $pdf->Ln(8);
-            $pdf->SetFont('Arial', 'B', 12);
-            $pdf->Cell(0, 10, $titulo, 0, 1, 'L');
-            $pdf->SetFont('Arial', 'B', 11);
-            $pdf->Cell(20);
-            $pdf->Cell(30, 8, 'Cantidad', 1, 0, 'C');
-            $pdf->Cell(60, 8, 'Producto', 1, 0, 'C');
-            $pdf->Cell(30, 8, 'Precio', 1, 0, 'C');
-            $pdf->Cell(30, 8, 'Subtotal', 1, 1, 'C');
-            $pdf->SetFont('Arial', '', 11);
-            $total = 0;
-            foreach ($items as $item) {
-                $pdf->Cell(20);
-                $pdf->Cell(30, 8, $item['cantidad_total'], 1, 0, 'C');
-                $pdf->Cell(60, 8, $item['menu'], 1, 0, 'L');
-                $pdf->Cell(30, 8, number_format($item['precio_unitario'], 2) . ' Bs.', 1, 0, 'C');
-                $pdf->Cell(30, 8, number_format($item['subtotal'], 2) . ' Bs.', 1, 1, 'C');
-                $total += floatval($item['subtotal']);
-            }
-            $pdf->SetFont('Arial', 'B', 11);
-            $pdf->Cell(20);
-            $pdf->Cell(120, 8, 'TOTAL ' . strtoupper($titulo), 1, 0, 'R');
-            $pdf->Cell(30, 8, number_format($total, 2) . ' Bs.', 1, 1, 'C');
-        }
-
-        imprimirTablaMensual($pdf, 'MENUS', $menus);
-        imprimirTablaMensual($pdf, 'REFRESCOS', $refrescos);
-        if (!empty($otros)) imprimirTablaMensual($pdf, 'COMBOS U OTROS', $otros);
-
-        // Descuento
-        if ($descuento) {
-            $pdf->Ln(5);
-            $pdf->SetFont('Arial', 'B', 11);
-            $pdf->Cell(20);
-            $pdf->Cell(120, 8, 'DESCUENTO', 1, 0, 'R');
-            $pdf->Cell(30, 8, number_format($descuento['subtotal'], 2) . ' Bs.', 1, 1, 'C');
-        }
-
-        // Total general
-        if ($totalVenta) {
-            $pdf->SetFont('Arial', 'B', 12);
-            $pdf->Cell(20);
-            $pdf->Cell(120, 10, 'TOTAL GENERAL', 1, 0, 'R');
-            $pdf->Cell(30, 10, number_format($totalVenta['subtotal'], 2) . ' Bs.', 1, 1, 'C');
-        }
-
-        $pdf->Output('I', 'reporte_arqueo.pdf');
+        require_once __DIR__ . '/../Models/ConfiguracionModel.php';
+        $config = new ConfiguracionModel();
+        $telefono = $config->leerValor('negocio_telefono');
+        return [
+            'negocio' => 'Chicken Lindo a la Leña',
+            'detalle_negocio' => implode(' · ', array_filter([
+                $config->leerValor('negocio_sucursal'),
+                $config->leerValor('negocio_direccion'),
+                $telefono !== '' ? 'Tel. ' . $telefono : '',
+            ])),
+            'logo' => __DIR__ . '/../Assets/images/logo_documentos.jpg',
+            'emitido' => date('Y-m-d H:i:s'),
+            'emitido_por' => trim(($_SESSION['idUsuario']['nombre'] ?? '') . ' ' . ($_SESSION['idUsuario']['apellido'] ?? '')),
+        ];
     }
 }

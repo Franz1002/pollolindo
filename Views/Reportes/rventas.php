@@ -15,14 +15,10 @@
                 <button type="button" class="pestana" data-parte="arqueos" aria-pressed="false">Arqueos de caja</button>
               </div>
               <!-- El período que se ve en pantalla, en PDF -->
-              <form action="<?= base_url(); ?>/Reportes/reporteArqueoMensual" method="POST" target="_blank" id="rpPdf">
-                <input type="hidden" name="csrf_token" value="<?= csrfToken(); ?>">
-                <input type="hidden" name="fechaInicio" id="rpPdfDesde" value="<?= escapar($data['ventas']['desde']); ?>">
-                <input type="hidden" name="fechaFin" id="rpPdfHasta" value="<?= escapar($data['ventas']['hasta']); ?>">
-                <button type="submit" class="btn btn-primary btn-primario">
-                  <i class="mdi mdi-file-pdf-box" aria-hidden="true"></i> Ver en PDF
-                </button>
-              </form>
+              <a class="btn btn-primary btn-primario" id="rpPdf" target="_blank" rel="noopener"
+                 href="<?= base_url(); ?>/Reportes/ventasPdf?desde=<?= escapar($data['ventas']['desde']); ?>&amp;hasta=<?= escapar($data['ventas']['hasta']); ?>">
+                <i class="mdi mdi-file-pdf-box" aria-hidden="true"></i> Ver en PDF
+              </a>
             </div>
 
             <!-- Ventas de un período. El servidor deja aquí las de este mes y el script escribe los números;

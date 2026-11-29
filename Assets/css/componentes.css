@@ -673,8 +673,6 @@ table.tabla-sistema td:not(.acciones) > .btn-fila:first-child{ margin-left:0; }
 .pestana:hover{ color:var(--hueso); }
 .pestana.activa{ color:var(--hueso); border-bottom-color:var(--brasa-viva); }
 .pestana:focus-visible{ outline:2px solid var(--brasa-viva); outline-offset:3px; }
-/* Un formulario en la cabecera (el botón del PDF) no agrega espacio propio */
-.pantalla-cabecera form{ margin:0; }
 
 /* El período de un reporte: los atajos a la izquierda y las dos fechas a la derecha */
 .periodo{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px; margin-bottom:24px; }
