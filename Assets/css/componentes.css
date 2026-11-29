@@ -498,6 +498,12 @@ table.tabla-sistema tbody td.dt-empty .btn-fila{ margin-left:10px; }
 table.tabla-sistema thead th.dt-orderable-asc,
 table.tabla-sistema thead th.dt-orderable-desc{ padding-right:28px !important; }
 table.tabla-sistema thead th span.dt-column-order{ opacity:0.55; }
+/* Una tabla con muchas columnas (los arqueos): menos aire a los lados, para que entre sin desplazarse;
+   si un nombre es largo, baja de línea el nombre y no la fecha */
+table.tabla-sistema.muchas-columnas thead th{ padding-left:8px !important; }
+table.tabla-sistema.muchas-columnas tbody td{ padding-left:8px !important; padding-right:8px !important; }
+table.tabla-sistema.muchas-columnas td.corto .tenue{ white-space:normal; }
+table.tabla-sistema.muchas-columnas td.acciones .btn-fila:first-child{ margin-left:0; }
 
 /* Producto: foto chica, nombre y descripción en una sola columna */
 .celda-producto{ display:flex; align-items:center; gap:12px; min-width:220px; }

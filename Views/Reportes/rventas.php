@@ -64,53 +64,23 @@
               </div>
             </div>
 
-            <!-- Arqueo de cada caja: la que sigue abierta sale como parcial -->
+            <!-- Arqueo de cada caja: la que sigue abierta sale como parcial. La lista se pide al abrir esta parte -->
             <div id="rpArqueos" hidden>
-              <?php if (empty($data['cajas'])) { ?>
-                <p class="text-muted">Todavía no hay cajas.</p>
-              <?php } else { ?>
-                <div class="table-responsive">
-                  <table class="table tabla-sistema">
-                    <thead>
-                      <tr>
-                        <th>N.º</th>
-                        <th>Abrió</th>
-                        <th>Apertura</th>
-                        <th>Cierre</th>
-                        <th class="num">Vendido</th>
-                        <th class="num">Diferencia</th>
-                        <th class="acciones"><span class="sr-only">Arqueo</span></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <?php foreach ($data['cajas'] as $caja) {
-                        $abierta = $caja['estado'] !== 'cerrada';
-                        $diferencia = (float) $caja['diferencia']; ?>
-                        <tr>
-                          <td class="corto"><span class="codigo"><?= sprintf('%06d', $caja['id_caja']); ?></span></td>
-                          <td><?= escapar($caja['abrio'] ?? '-'); ?></td>
-                          <td class="corto"><?= formatoFecha($caja['fecha_apertura']); ?></td>
-                          <td class="corto"><?= $abierta ? '<span class="estado activo">Abierta</span>' : formatoFecha($caja['fecha_cierre']); ?></td>
-                          <td class="num"><?= formatoBs($caja['vendido']); ?></td>
-                          <td class="num">
-                            <?php if ($abierta) { ?>
-                              —
-                            <?php } else { ?>
-                              <span class="<?= $diferencia < 0 ? 'text-danger' : ($diferencia > 0 ? 'text-warning' : 'text-success'); ?>"><?= $diferencia == 0 ? 'Cuadra' : ($diferencia < 0 ? 'Faltan ' : 'Sobran ') . formatoBs(abs($diferencia)); ?></span>
-                              <?php if ((int) $caja['es_anomalia'] === 1) { ?><span class="estado alerta ml-2">Revisar</span><?php } ?>
-                            <?php } ?>
-                          </td>
-                          <td class="acciones">
-                            <a class="btn-fila" href="<?= base_url(); ?>/Reportes/arqueoCaja/<?= (int) $caja['id_caja']; ?>" target="_blank" rel="noopener">
-                              <i class="mdi mdi-file-pdf" aria-hidden="true"></i><?= $abierta ? 'Ver parcial' : 'Ver arqueo'; ?>
-                            </a>
-                          </td>
-                        </tr>
-                      <?php } ?>
-                    </tbody>
-                  </table>
-                </div>
-              <?php } ?>
+              <table class="table tabla-sistema muchas-columnas" id="rpTablaArqueos">
+                <thead>
+                  <tr>
+                    <th>N.º</th>
+                    <th>Apertura</th>
+                    <th>Cierre</th>
+                    <th class="num">Vendido</th>
+                    <th class="num" title="Efectivo que debía haber en el cajón: lo cobrado por QR no entra">Esperado</th>
+                    <th class="num" title="Efectivo contado al cerrar">Contado</th>
+                    <th class="num">Diferencia</th>
+                    <th class="acciones"><span class="sr-only">Arqueo</span></th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
             </div>
           </div>
         </div>

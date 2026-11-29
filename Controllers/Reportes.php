@@ -23,9 +23,39 @@ class Reportes extends Controllers
         $hoy = $this->model->hoy();
         $data['hoy'] = $hoy;
         $data['ventas'] = $this->ventasDelPeriodo(substr($hoy, 0, 8) . '01', $hoy);
-        // Las últimas cajas, para ver el arqueo de cada una
-        $data['cajas'] = $this->model->ultimasCajas(30);
+        // Los arqueos no van en la página: se piden recién al abrir esa parte (getArqueos)
         $this->views->getView($this, "rventas", $data);
+    }
+
+    // Todas las cajas para la parte "Arqueos de caja", de la más nueva a la más antigua. Solo datos:
+    // la pantalla les da el formato
+    public function getArqueos()
+    {
+        $monto = fn($valor) => $valor === null ? null : (float) $valor;
+        $arqueos = [];
+        foreach ($this->model->cajas() as $caja) {
+            $abierta = $caja['estado'] !== 'cerrada';
+            $arqueos[] = [
+                'id_caja' => (int) $caja['id_caja'],
+                'abierta' => $abierta,
+                // Abierta desde un día anterior: quedó sin cerrar
+                'olvidada' => $abierta && (int) $caja['dias_abierta'] > 0,
+                'apertura' => (string) $caja['fecha_apertura'],
+                'abrio' => (string) $caja['abrio'],
+                'cierre' => $abierta ? null : (string) $caja['fecha_cierre'],
+                'cerro' => $abierta ? '' : (string) $caja['cerro'],
+                'vendido' => (float) $caja['vendido'],
+                // Lo esperado, lo contado y la diferencia son los que quedaron guardados al cerrar
+                'esperado' => $abierta ? null : $monto($caja['efectivo_esperado']),
+                'contado' => $abierta ? null : $monto($caja['efectivo_declarado']),
+                'diferencia' => $abierta ? null : $monto($caja['diferencia']),
+                'revisar' => !$abierta && (int) $caja['es_anomalia'] === 1,
+                'motivo' => $abierta ? '' : (string) $caja['motivo_anomalia'],
+            ];
+        }
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode($arqueos, JSON_UNESCAPED_UNICODE);
+        die();
     }
 
     // Las ventas entre dos días, los dos incluidos (?desde=AAAA-MM-DD&hasta=AAAA-MM-DD)

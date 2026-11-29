@@ -107,7 +107,7 @@ class Caja extends Controllers
             $esAnomalia = $resultadoIA['es_anomalia'];
             $scoreAnomalia = $resultadoIA['score_anomalia'];
             $motivo = $esAnomalia
-                ? 'Detectado por el modelo de IA (Isolation Forest) como un cierre con un patrón distinto al habitual.'
+                ? 'Este cierre es distinto a los habituales.'
                 : null;
         } else {
             // El servicio de IA no respondió o el modelo todavía no fue entrenado:
@@ -115,7 +115,7 @@ class Caja extends Controllers
             $esAnomalia = abs($features['diferencia_relativa']) > 0.15;
             $scoreAnomalia = null;
             $motivo = $esAnomalia
-                ? 'Diferencia mayor al 15% del efectivo esperado (regla de respaldo; IA no disponible aún).'
+                ? 'La diferencia pasa del 15 % del efectivo esperado.'
                 : null;
         }
 

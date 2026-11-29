@@ -14,12 +14,6 @@ if (params.get('aviso') === 'caja_cerrada') {
     window.history.replaceState({}, document.title, window.location.pathname);
 }
 
-// "Sobran Bs 28.00", "Faltan Bs 5.00" o "Cuadra", como en el arqueo
-function textoDiferencia(diferencia) {
-    const d = Number(diferencia) || 0;
-    return d === 0 ? 'Cuadra' : (d < 0 ? 'Faltan ' : 'Sobran ') + formatoBs(Math.abs(d));
-}
-
 // Muestra solo uno de los paneles de la pantalla: Cerrada, Abierta o Error
 function mostrarPanelCaja(cual) {
     ['Cerrada', 'Abierta', 'Error'].forEach(nombre => {

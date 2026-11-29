@@ -138,17 +138,21 @@ class ReportesModel extends Mysql
         return [$desde . ' 00:00:00', date('Y-m-d', strtotime($hasta . ' +1 day')) . ' 00:00:00'];
     }
 
-    // Las últimas cajas, de la más nueva a la más antigua, para elegir de cuál ver el arqueo
-    public function ultimasCajas(int $limite = 30)
+    // Todas las cajas, de la más nueva a la más antigua: cuándo y quién la abrió y la cerró, lo vendido y
+    // cómo salió el cierre. "dias_abierta" son los días de calendario desde que se abrió (0 = hoy)
+    public function cajas()
     {
-        $sql = "SELECT c.id_caja, c.fecha_apertura, c.fecha_cierre, c.estado, c.diferencia, c.es_anomalia,
-                       CONCAT(u.nombre, ' ', u.apellido) AS abrio,
+        $sql = "SELECT c.id_caja, c.estado, c.fecha_apertura, c.fecha_cierre, c.efectivo_esperado,
+                       c.efectivo_declarado, c.diferencia, c.es_anomalia, c.motivo_anomalia,
+                       DATEDIFF(CURDATE(), DATE(c.fecha_apertura)) AS dias_abierta,
+                       CONCAT(ua.nombre, ' ', ua.apellido) AS abrio,
+                       CONCAT(uc.nombre, ' ', uc.apellido) AS cerro,
                        (SELECT COALESCE(SUM(v.total_venta), 0) FROM venta v
                          WHERE v.caja_id = c.id_caja AND v.estado = 'vigente') AS vendido
                 FROM caja c
-                LEFT JOIN usuario u ON u.id = c.usuario_id
-                ORDER BY c.id_caja DESC
-                LIMIT " . intval($limite); // $limite es fijo desde el controlador, no viene del usuario
+                LEFT JOIN usuario ua ON ua.id = c.usuario_id
+                LEFT JOIN usuario uc ON uc.id = c.cerrado_por
+                ORDER BY c.id_caja DESC";
         return $this->select_all($sql);
     }
 }

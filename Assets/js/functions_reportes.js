@@ -8,7 +8,8 @@ const reporte = {
     ventas: null,   // lo último que entregó el servidor: { desde, hasta, resumen, productos, dias }
     atajo: null,    // el atajo con el que se eligió el período, si se eligió con uno
     pedido: 0,      // número del último pedido: una respuesta atrasada no pisa a una más nueva
-    tablas: {}
+    tablas: {},     // las dos tablas de ventas: se vuelven a leer con cada período
+    arqueos: null   // la tabla de arqueos: se crea la primera vez que se abre esa parte
 };
 
 // ---------- Fechas del período ----------
@@ -175,6 +176,9 @@ function mostrarParte(parte) {
         boton.setAttribute('aria-pressed', elegida ? 'true' : 'false');
     });
     history.replaceState(null, '', arqueos ? '#arqueos' : location.pathname + location.search);
+    if (arqueos) {
+        mostrarArqueos();
+    }
 }
 
 // Cambia entre el detalle por producto y el detalle por día
@@ -186,10 +190,18 @@ function mostrarVista(vista) {
     document.querySelector((dias ? '#rpVistaDias' : '#rpVistaProductos') + ' .filtro.activo').focus();
 }
 
+// Un monto en una tabla: se ve "Bs 1,234.50", se busca sin "Bs" y se ordena por su valor. Donde todavía
+// no hay monto (una caja que sigue abierta) va una raya, que al ordenar queda antes que los demás
+function celdaMonto(monto, modo) {
+    if (monto === null) {
+        return modo === 'display' ? '—' : (modo === 'filter' ? '' : -Infinity);
+    }
+    return modo === 'display' ? formatoBs(monto) : (modo === 'filter' ? formatoNumero(monto) : Number(monto));
+}
+
 // Las dos tablas leen de lo que ya está en la pantalla (opción "lista" de crearTabla)
 function crearTablasDeVentas() {
     const texto = $.fn.dataTable.render.text();
-    const dinero = (monto, modo) => modo === 'display' ? formatoBs(monto) : (modo === 'filter' ? formatoNumero(monto) : Number(monto));
     const entero = (numero, modo) => modo === 'display' ? formatoEntero(numero) : Number(numero);
 
     reporte.tablas.productos = crearTabla('#rpTablaProductos', {
@@ -197,9 +209,9 @@ function crearTablasDeVentas() {
         columnas: [
             { data: 'producto', render: texto },
             { data: 'categoria', className: 'corto', render: texto },
-            { data: 'precio', className: 'num', render: dinero },
+            { data: 'precio', className: 'num', render: celdaMonto },
             { data: 'cantidad', className: 'num', render: entero },
-            { data: 'total', className: 'num', render: dinero }
+            { data: 'total', className: 'num', render: celdaMonto }
         ],
         // Primero lo que más vendió
         orden: [[4, 'desc']],
@@ -210,12 +222,13 @@ function crearTablasDeVentas() {
     reporte.tablas.dias = crearTabla('#rpTablaDias', {
         lista: () => reporte.ventas.dias,
         columnas: [
-            // Se ve y se busca como "Sáb 28/11/2026"; se ordena por la fecha
-            { data: 'fecha', className: 'corto', render: (fecha, modo) => modo === 'display' || modo === 'filter' ? diaDeLaSemana(fecha) + ' ' + formatoFecha(fecha) : fecha },
+            // Se ve y se busca como "Sáb 28/11/2026"; se ordena por la fecha. Es una columna de texto
+            // ("string") porque en las de fecha la tabla no encuentra las palabras con tilde
+            { data: 'fecha', type: 'string', className: 'corto', render: (fecha, modo) => modo === 'display' || modo === 'filter' ? escaparHtml(diaDeLaSemana(fecha) + ' ' + formatoFecha(fecha)) : fecha },
             { data: 'ventas', className: 'num', render: entero },
-            { data: 'efectivo', className: 'num', render: dinero },
-            { data: 'qr', className: 'num', render: dinero },
-            { data: 'vendido', className: 'num', render: dinero }
+            { data: 'efectivo', className: 'num', render: celdaMonto },
+            { data: 'qr', className: 'num', render: celdaMonto },
+            { data: 'vendido', className: 'num', render: celdaMonto }
         ],
         // Del día más reciente al más antiguo
         orden: [[0, 'desc']],
@@ -223,6 +236,85 @@ function crearTablasDeVentas() {
         vacia: 'No hay ventas en este período.',
         arriba: '#rpVistasEnDias'
     });
+}
+
+// ---------- Arqueos de caja ----------
+
+// El número con el que sale en el arqueo: 12 → "000012"
+function numeroDeCaja(id) {
+    return String(Number(id) || 0).padStart(6, '0');
+}
+
+// Un momento de la caja y, debajo, quién. Se busca por las dos cosas y se ordena por la fecha. Los textos van
+// escapados también al buscar: la tabla interpreta como HTML todo texto que trae un "&"
+function celdaMomento(fecha, modo, quien) {
+    if (modo !== 'display' && modo !== 'filter') {
+        return fecha;
+    }
+    const cuando = escaparHtml(formatoFecha(fecha));
+    if (modo === 'filter') {
+        return cuando + ' ' + escaparHtml(quien);
+    }
+    return cuando + (quien ? '<span class="tenue">' + escaparHtml(quien) + '</span>' : '');
+}
+
+// El cierre: cuándo y, si no fue quien la abrió, quién. La que sigue abierta lo dice (en color de aviso si
+// quedó abierta de un día anterior, como en Caja) y al ordenar queda después de todas
+function celdaCierre(fecha, modo, caja) {
+    if (caja.abierta) {
+        const estado = estadoFila(!caja.olvidada, 'Abierta', 'Abierta', { alerta: true, motivo: 'Quedó abierta de un día anterior' });
+        return modo === 'display' ? estado : (modo === 'filter' ? 'Abierta' : '9999-12-31 00:00:00');
+    }
+    return celdaMomento(fecha, modo, modo === 'display' && caja.cerro === caja.abrio ? '' : caja.cerro);
+}
+
+// Cómo salió el cierre y, si hay que revisarlo, el aviso (el motivo se lee al pasar el mouse)
+function celdaDiferencia(diferencia, modo, caja) {
+    if (modo !== 'display' && modo !== 'filter') {
+        return celdaMonto(diferencia, modo);
+    }
+    const texto = diferencia === null ? celdaMonto(null, modo) : textoDiferencia(diferencia);
+    if (modo === 'filter') {
+        return texto + (caja.revisar ? ' Revisar' : '');
+    }
+    const color = diferencia < 0 ? 'text-danger' : (diferencia > 0 ? 'text-warning' : 'text-success');
+    return (diferencia === null ? texto : '<span class="' + color + '">' + texto + '</span>')
+        + (caja.revisar ? '<span class="tenue">' + estadoFila(false, '', 'Revisar', { alerta: true, motivo: caja.motivo }) + '</span>' : '');
+}
+
+function crearTablaDeArqueos() {
+    return crearTabla('#rpTablaArqueos', {
+        url: base_url + '/Reportes/getArqueos',
+        columnas: [
+            { data: 'id_caja', className: 'corto', render: (id, modo) => modo === 'display' ? '<span class="codigo">' + numeroDeCaja(id) + '</span>' : (modo === 'filter' ? numeroDeCaja(id) : id) },
+            { data: 'apertura', type: 'string', className: 'corto', render: (fecha, modo, caja) => celdaMomento(fecha, modo, caja.abrio) },
+            { data: 'cierre', type: 'string', className: 'corto', render: celdaCierre },
+            { data: 'vendido', className: 'num', render: celdaMonto },
+            { data: 'esperado', className: 'num', render: celdaMonto },
+            { data: 'contado', className: 'num', render: celdaMonto },
+            { data: 'diferencia', className: 'num', render: celdaDiferencia },
+            { data: 'id_caja', className: 'acciones', orderable: false, searchable: false,
+                render: (id, modo, caja) => modo === 'display' ? enlaceFila('file-pdf-box', caja.abierta ? 'Ver parcial' : 'Ver arqueo', base_url + '/Reportes/arqueoCaja/' + id) : id }
+        ],
+        // De la caja más nueva a la más antigua
+        orden: [[0, 'desc']],
+        buscar: 'Buscar fecha o persona…',
+        vacia: 'Todavía no hay cajas.',
+        filtros: {
+            todos: { texto: 'Todos', prueba: () => true },
+            revisar: { texto: 'Para revisar', prueba: (caja) => caja.revisar }
+        }
+    });
+}
+
+// La lista se pide la primera vez que se abre esta parte; al volver a ella se lee otra vez, para que
+// muestre también lo que pasó mientras tanto
+function mostrarArqueos() {
+    if (reporte.arqueos) {
+        reporte.arqueos.ajax.reload(null, false);
+    } else {
+        reporte.arqueos = crearTablaDeArqueos();
+    }
 }
 
 if (typeof document !== 'undefined') {

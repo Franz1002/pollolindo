@@ -28,6 +28,13 @@ function formatoBs(monto) {
     return 'Bs ' + formatoNumero(monto);
 }
 
+// Cómo salió un cierre de caja, con las mismas palabras que el arqueo: "Sobran Bs 28.00", "Faltan Bs 5.00"
+// o "Cuadra"
+function textoDiferencia(diferencia) {
+    const d = Number(diferencia) || 0;
+    return d === 0 ? 'Cuadra' : (d < 0 ? 'Faltan ' : 'Sobran ') + formatoBs(Math.abs(d));
+}
+
 // 1234.5 → "1,235": un monto sin centavos, para los rótulos de una gráfica
 function formatoEntero(monto) {
     return formatoNumero(Math.round(Number(monto) || 0)).slice(0, -3);
@@ -97,6 +104,12 @@ function botonFila(icono, texto, accion, opciones) {
         + '><i class="mdi mdi-' + escaparHtml(icono) + '" aria-hidden="true"></i>' + escaparHtml(texto) + '</button>';
 }
 
+// Lo mismo, pero como enlace: abre una dirección en otra pestaña (por ejemplo, el PDF de un arqueo)
+function enlaceFila(icono, texto, direccion) {
+    return '<a class="btn-fila" href="' + escaparHtml(direccion) + '" target="_blank" rel="noopener">'
+        + '<i class="mdi mdi-' + escaparHtml(icono) + '" aria-hidden="true"></i>' + escaparHtml(texto) + '</a>';
+}
+
 // Estado de una fila: un punto de color y una palabra ("Activo" en oliva; "Inactivo" o "De baja" en gris,
 // porque no es un error). Con { alerta: true } el segundo estado pide atención (color brasa) y, con
 // "motivo", lo explica al pasar el mouse: por ejemplo, un cierre de caja para revisar
@@ -129,6 +142,7 @@ function crearTabla(selector, opciones) {
     const filtros = opciones.filtros || null;
     let filtroActual = filtros ? (opciones.filtroInicial || Object.keys(filtros)[0]) : null;
     let cajaFiltros = null;
+    let sinLista = false;   // la última carga falló
 
     function marcarFiltro() {
         cajaFiltros.querySelectorAll('.filtro').forEach(function (boton) {
@@ -163,8 +177,10 @@ function crearTabla(selector, opciones) {
     }
 
     // Si la lista no llega (sin conexión o error del servidor) se dice claro y se ofrece volver a intentarlo,
-    // en lugar de dejar la tabla en "Cargando…" para siempre
+    // en lugar de dejar la tabla en "Cargando…" para siempre. El pie se esconde: ya no hay filas que contar
     function avisarQueNoCargo() {
+        sinLista = true;
+        $(api.table().container()).find('.dt-info, .dt-paging').hide();
         const celda = document.createElement('td');
         celda.colSpan = opciones.columnas.length;
         celda.className = 'dt-empty';
@@ -185,8 +201,14 @@ function crearTabla(selector, opciones) {
 
     // Después de cada dibujo: páginas solo si hay más de una, y las cantidades de la cabecera y de los filtros
     function alDibujar(dt) {
+        // Buscar o filtrar vuelve a dibujar la tabla: si la lista no cargó, el aviso se queda
+        if (sinLista) {
+            avisarQueNoCargo();
+            return;
+        }
         const info = dt.page.info();
         const cargada = dt.ajax.json() !== undefined;
+        $(dt.table().container()).find('.dt-info').show();
         $(dt.table().container()).find('.dt-paging').toggle(info.pages > 1);
         const cuantos = opciones.cuantos ? document.querySelector(opciones.cuantos) : null;
         if (cuantos) {
@@ -214,6 +236,7 @@ function crearTabla(selector, opciones) {
             data: opciones.parametros || undefined,
             // Si llega algo que no es una lista, la tabla queda vacía en vez de fallar
             dataSrc: function (respuesta) {
+                sinLista = false;
                 const filas = opciones.alRecibir ? opciones.alRecibir(respuesta) : respuesta;
                 return Array.isArray(filas) ? filas : [];
             },
