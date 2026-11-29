@@ -41,6 +41,16 @@ function formatoFecha(fecha) {
     return partes[3] + '/' + partes[2] + '/' + partes[1] + (partes[4] ? ' ' + partes[4] + ':' + partes[5] : '');
 }
 
+// "2026-11-28" → "Sáb"; con largo, "Sábado". Si no es una fecha, texto vacío
+function diaDeLaSemana(fecha, largo) {
+    const partes = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(fecha ?? ''));
+    if (!partes) return '';
+    const dias = largo
+        ? ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
+        : ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+    return dias[new Date(Number(partes[1]), Number(partes[2]) - 1, Number(partes[3])).getDay()];
+}
+
 // ---------- Avisos ----------
 // Todos los avisos del sistema (SweetAlert2) se configuran aquí, una sola vez: botones en español y,
 // al abrirse, la pantalla de atrás no se mueve (por defecto la librería le cambia el alto a la página).
@@ -100,6 +110,8 @@ function estadoFila(activo, textoActivo, textoInactivo, opciones) {
 // Crea una tabla del sistema sobre una <table class="table tabla-sistema"> y devuelve su manejador de
 // DataTables (por ejemplo, para recargarla con .ajax.reload(null, false)). Opciones:
 //   url            dirección que entrega las filas (una lista en JSON)
+//   lista          function (): en vez de "url", entrega las filas cuando ya están en la pantalla
+//                  (para volver a leerlas, .ajax.reload())
 //   columnas       columnas de DataTables: data, render, className ("num", "corto", "acciones"), orderable…
 //   orden          orden inicial, por ejemplo [[0, 'asc']]
 //   buscar         texto de ayuda del buscador
@@ -192,7 +204,11 @@ function crearTabla(selector, opciones) {
     const arriba = cajaFiltros || (opciones.arriba ? document.querySelector(opciones.arriba) : null);
 
     const api = $(tabla).DataTable({
-        ajax: {
+        // Las filas llegan de una dirección del servidor o, si ya están en la pantalla, de una función
+        ajax: opciones.lista ? function (pedido, responder) {
+            const filas = opciones.lista();
+            responder({ data: Array.isArray(filas) ? filas : [] });
+        } : {
             url: opciones.url,
             // Datos que acompañan a cada pedido de la lista; sin ellos no se manda nada
             data: opciones.parametros || undefined,

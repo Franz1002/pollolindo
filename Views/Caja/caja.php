@@ -12,7 +12,7 @@ getModal('modalCaja', $data); ?>
                             <?php // El estado ("Cerrada" o "Abierta") lo pone el script cuando el servidor responde ?>
                             <h1>Caja <span class="estado" id="cajaEstado"></span></h1>
                             <?php if (!empty($data['es_admin'])) { ?>
-                                <a class="btn btn-outline-secondary" href="<?= base_url(); ?>/reportes/rventas">
+                                <a class="btn btn-outline-secondary" href="<?= base_url(); ?>/reportes/rventas#arqueos">
                                     <i class="mdi mdi-file-document-outline"></i> Arqueos anteriores
                                 </a>
                             <?php } ?>

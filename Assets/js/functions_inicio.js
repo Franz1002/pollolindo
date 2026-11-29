@@ -1,8 +1,6 @@
 // Inicio: dibuja la gráfica de lo vendido cada día con los datos que el servidor dejó en la página.
 // Los números de arriba y la tarjeta de Caja llegan ya escritos por el servidor.
 
-const DIAS_CORTOS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-const DIAS_LARGOS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 
 // El eje de la gráfica: líneas en números redondos (1, 2 o 5 por una potencia de 10) y un techo
 // con aire arriba, para que el número del mejor día no se salga del dibujo
@@ -21,9 +19,8 @@ function ejeDeLaGrafica(maximo) {
 
 // Lo que se lee de un día al pasar el mouse o al llegar con el teclado
 function textoDelDia(dia) {
-    const [anio, mes, numero] = dia.fecha.split('-').map(Number);
     const ventas = Number(dia.ventas) || 0;
-    return DIAS_LARGOS[new Date(anio, mes - 1, numero).getDay()] + ' ' + formatoFecha(dia.fecha)
+    return diaDeLaSemana(dia.fecha, true) + ' ' + formatoFecha(dia.fecha)
         + ' · ' + (ventas === 0 ? 'sin ventas' : (ventas === 1 ? '1 venta' : ventas + ' ventas'));
 }
 
@@ -84,7 +81,7 @@ function dibujarGraficaDeDias(grafica, dias) {
     dias.forEach((dia, i) => {
         const esHoy = i === dias.length - 1;
         const numero = Number(dia.fecha.slice(8, 10));
-        const [anio, mes] = dia.fecha.split('-').map(Number);
+
 
         const columna = crearPieza('div', 'grafica-dia' + (esHoy ? ' hoy' : ''));
         columna.tabIndex = 0;
@@ -106,7 +103,7 @@ function dibujarGraficaDeDias(grafica, dias) {
         });
         barras.appendChild(columna);
 
-        const rotulo = crearPieza('span', esHoy ? 'hoy' : '', esHoy ? 'Hoy' : DIAS_CORTOS[new Date(anio, mes - 1, numero).getDay()]);
+        const rotulo = crearPieza('span', esHoy ? 'hoy' : '', esHoy ? 'Hoy' : diaDeLaSemana(dia.fecha));
         rotulo.appendChild(crearPieza('b', '', String(numero)));
         pie.appendChild(rotulo);
     });

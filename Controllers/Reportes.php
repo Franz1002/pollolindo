@@ -9,6 +9,9 @@ class Reportes extends Controllers
     public $views;
     public $model;
 
+    // Un período de ventas no puede pasar de un año
+    private const MAX_DIAS = 366;
+
     public function __construct()
     {
         parent::__construct();
@@ -19,9 +22,87 @@ class Reportes extends Controllers
     public function rventas()
     {
         $data['title'] = "Reportes";
+        $data['page_functions_js'] = "functions_reportes.js";
+        // La pantalla abre con las ventas de este mes: del día 1 a hoy, según el reloj de la base
+        $hoy = $this->model->hoy();
+        $data['hoy'] = $hoy;
+        $data['ventas'] = $this->ventasDelPeriodo(substr($hoy, 0, 8) . '01', $hoy);
         // Las últimas cajas, para ver el arqueo de cada una
         $data['cajas'] = $this->model->ultimasCajas(30);
         $this->views->getView($this, "rventas", $data);
+    }
+
+    // Las ventas entre dos días, los dos incluidos (?desde=AAAA-MM-DD&hasta=AAAA-MM-DD)
+    public function getVentas()
+    {
+        $desde = $this->leerFecha($_GET['desde'] ?? '');
+        $hasta = $this->leerFecha($_GET['hasta'] ?? '');
+        if ($desde === null || $hasta === null) {
+            $this->responder(false, 'Elige las dos fechas del período.');
+        }
+        if ($hasta < $desde) {
+            $this->responder(false, 'La fecha "Desde" no puede ser posterior a la fecha "Hasta".');
+        }
+        if ($desde->diff($hasta)->days >= self::MAX_DIAS) {
+            $this->responder(false, 'Elige un período de un año como máximo.');
+        }
+        $this->responder(true, '', $this->ventasDelPeriodo($desde->format('Y-m-d'), $hasta->format('Y-m-d')));
+    }
+
+    // Todo lo que la pantalla muestra de un período: los números, lo vendido por producto y lo vendido
+    // por día. Solo datos: la pantalla les da el formato
+    private function ventasDelPeriodo(string $desde, string $hasta): array
+    {
+        $resumen = $this->model->resumenEntreFechas($desde, $hasta);
+        $productos = [];
+        foreach ($this->model->productosEntreFechas($desde, $hasta) as $fila) {
+            $productos[] = [
+                'producto' => (string) $fila['nombre_menu'],
+                'categoria' => (string) $fila['nombre_categoria'],
+                'precio' => (float) $fila['precio'],
+                'cantidad' => (int) $fila['cantidad'],
+                'total' => (float) $fila['subtotal'],
+            ];
+        }
+        $dias = [];
+        foreach ($this->model->diasEntreFechas($desde, $hasta) as $fila) {
+            $dias[] = [
+                'fecha' => (string) $fila['dia'],
+                'ventas' => (int) $fila['ventas'],
+                'efectivo' => (float) $fila['efectivo'],
+                'qr' => (float) $fila['qr'],
+                'vendido' => (float) $fila['vendido'],
+            ];
+        }
+        return [
+            'desde' => $desde,
+            'hasta' => $hasta,
+            'resumen' => [
+                'ventas' => (int) $resumen['ventas'],
+                'vendido' => (float) $resumen['vendido'],
+                'efectivo' => (float) $resumen['efectivo'],
+                'qr' => (float) $resumen['qr'],
+                'descuentos' => (float) $this->model->descuentosEntreFechas($desde, $hasta)['monto'],
+                'anuladas' => (int) $resumen['anuladas'],
+                'monto_anulado' => (float) $resumen['monto_anulado'],
+            ],
+            'productos' => $productos,
+            'dias' => $dias,
+        ];
+    }
+
+    // Una fecha escrita como AAAA-MM-DD y que exista en el calendario; si no, null
+    private function leerFecha($texto): ?DateTime
+    {
+        $fecha = is_string($texto) ? DateTime::createFromFormat('!Y-m-d', $texto) : false;
+        return ($fecha && $fecha->format('Y-m-d') === $texto) ? $fecha : null;
+    }
+
+    private function responder(bool $status, string $msg, array $extra = [])
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(array_merge(['status' => $status, 'msg' => $msg], $extra), JSON_UNESCAPED_UNICODE);
+        die();
     }
 
     // Arqueo de una caja en PDF: si sigue abierta sale como parcial; si se cerró, con su cuadre
