@@ -5,21 +5,17 @@ document.addEventListener('DOMContentLoaded', function () {
 
     formulario.addEventListener('submit', function (evento) {
         evento.preventDefault();
-        boton.disabled = true;
-
-        fetch(base_url + '/Configuracion/guardarConfiguracion', {
+        // El botón queda apagado mientras se guarda: un doble clic no guarda dos veces
+        enviarUnaVez(boton, () => fetch(base_url + '/Configuracion/guardarConfiguracion', {
             method: 'POST',
             body: new FormData(formulario)
         })
             .then((respuesta) => respuesta.json())
             .then((datos) => {
-                Swal.fire(datos.status ? 'Guardado' : 'Revisa el dato', datos.msg, datos.status ? 'success' : 'warning');
+                Swal.fire({ icon: datos.status ? 'success' : 'warning', title: datos.status ? 'Guardado' : 'Revisa el dato', text: datos.msg });
             })
             .catch(() => {
-                Swal.fire('Error', 'No se pudo guardar la configuración. Inténtalo de nuevo.', 'error');
-            })
-            .finally(() => {
-                boton.disabled = false;
-            });
+                Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo guardar la configuración. Inténtalo de nuevo.' });
+            }));
     });
 });

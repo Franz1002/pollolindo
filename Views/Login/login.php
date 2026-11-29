@@ -66,15 +66,9 @@
   </div>
 
 
-  <!-- Optional JavaScript -->
-  <!-- jQuery first, then Popper.js, then Bootstrap JS -->
-  <!-- Required Jquery -->
-
   <script>
     const baseUrl = "<?php echo BASE_URL; ?>";
   </script>
-
-  <script src="<?php echo BASE_URL; ?>/Alert/dist/sweetalert2.all.min.js"></script>
 
   <!-- funciones js (con versión: si el archivo cambia, el navegador no usa la copia vieja) -->
   <script src="<?= archivoConVersion('Assets/js/functions_login.js'); ?>"></script>

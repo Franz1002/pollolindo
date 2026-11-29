@@ -43,7 +43,7 @@ function openModalCategoria() {
     document.querySelector("#formCategoria").reset();
     document.querySelector('#idCategoria').value = "";
     document.getElementById("titleModal").innerText = "Nueva categoría";
-    document.getElementById("btnText").innerText = " Registrar";
+    document.getElementById("btnText").innerText = "Registrar";
     modalCategoria.show();
 }
 
@@ -56,7 +56,7 @@ function registrarCategoria(e) {
     const descripcionCategoria = document.getElementById("descripcion_categoria").value.trim();
 
     if (nombreCategoria === "" || descripcionCategoria === "") {
-        Swal.fire('Atención', 'Escribe el nombre y la descripción.', 'warning');
+        Swal.fire({ icon: 'warning', title: 'Atención', text: 'Escribe el nombre y la descripción.' });
         return;
     }
 
@@ -70,10 +70,7 @@ function registrarCategoria(e) {
     }
 
     // El botón queda apagado mientras se guarda: un doble clic no envía la categoría dos veces
-    const boton = document.getElementById("btnActionForm");
-    boton.disabled = true;
-
-    fetch(base_url + direccion, {
+    enviarUnaVez(document.getElementById("btnActionForm"), () => fetch(base_url + direccion, {
         method: 'POST',
         body: formData
     })
@@ -90,11 +87,8 @@ function registrarCategoria(e) {
         })
         .catch(error => {
             console.error('Error:', error);
-            Swal.fire('Error', 'No se pudo guardar la categoría. Revisa la conexión e inténtalo de nuevo.', 'error');
-        })
-        .finally(() => {
-            boton.disabled = false;
-        });
+            Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo guardar la categoría. Revisa la conexión e inténtalo de nuevo.' });
+        }));
 }
 
 function editCategory(id_categoria) {
@@ -110,7 +104,7 @@ function editCategory(id_categoria) {
             document.getElementById("descripcion_categoria").value = data.data.descripcion_categoria;
 
             document.getElementById("titleModal").innerText = "Editar categoría";
-            document.getElementById("btnText").innerText = " Actualizar";
+            document.getElementById("btnText").innerText = "Actualizar";
             modalCategoria.show();
         })
         .catch(error => console.error('Error:', error));
@@ -147,7 +141,7 @@ function deletCategory(id_categoria) {
             })
             .catch(error => {
                 console.error('Error:', error);
-                Swal.fire('Error', 'No se pudo eliminar la categoría. Revisa la conexión e inténtalo de nuevo.', 'error');
+                Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo eliminar la categoría. Revisa la conexión e inténtalo de nuevo.' });
             });
     });
 }

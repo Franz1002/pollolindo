@@ -80,10 +80,7 @@ function guardarMenu(e) {
     formData.set('categoria_id', document.getElementById("categoria_id").value);
 
     // El botón queda apagado mientras se guarda: un doble clic no envía el producto dos veces
-    const boton = document.getElementById("btnActionFormMenu");
-    boton.disabled = true;
-
-    fetch(base_url + (idMenu ? '/Menus/actualizarMenu' : '/Menus/registrarMenu'), {
+    enviarUnaVez(document.getElementById("btnActionFormMenu"), () => fetch(base_url + (idMenu ? '/Menus/actualizarMenu' : '/Menus/registrarMenu'), {
         method: 'POST',
         body: formData
     })
@@ -106,11 +103,8 @@ function guardarMenu(e) {
         })
         .catch(error => {
             console.error('Error:', error);
-            Swal.fire('Error', 'No se pudo guardar el producto. Revisa la conexión e inténtalo de nuevo.', 'error');
-        })
-        .finally(() => {
-            boton.disabled = false;
-        });
+            Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo guardar el producto. Revisa la conexión e inténtalo de nuevo.' });
+        }));
 }
 
 // Función para editar menú existente
@@ -191,7 +185,7 @@ function verHistorialPrecios(idMenu) {
         })
         .catch(error => {
             console.error('Error:', error);
-            Swal.fire('Error', 'No se pudo cargar el historial. Revisa la conexión e inténtalo de nuevo.', 'error');
+            Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo cargar el historial. Revisa la conexión e inténtalo de nuevo.' });
         });
 }
 
@@ -223,7 +217,7 @@ function deletMenu(idMenu) {
                 })
                 .catch(error => {
                     console.error('Error:', error);
-                    Swal.fire('Error', 'Hubo un problema al desactivar el producto.', 'error');
+                    Swal.fire({ icon: 'error', title: 'Error', text: 'Hubo un problema al desactivar el producto.' });
                 });
         }
     });

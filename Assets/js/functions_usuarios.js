@@ -55,7 +55,7 @@ function prepararFormulario(esEdicion) {
     document.getElementById('formUsuario').reset();
     document.getElementById('idUsuario').value = '';
     document.getElementById('modalFormUsuarioLabel').textContent = esEdicion ? 'Editar usuario' : 'Nuevo usuario';
-    document.getElementById('btnText').textContent = esEdicion ? ' Actualizar' : ' Registrar';
+    document.getElementById('btnText').textContent = esEdicion ? 'Actualizar' : 'Registrar';
 
     const password = document.getElementById('password');
     password.value = '';
@@ -98,7 +98,7 @@ async function editUser(id) {
     modalUsuario.show();
 }
 
-async function registrarUsuario(e) {
+function registrarUsuario(e) {
     e.preventDefault();
 
     const esEdicion = document.getElementById('idUsuario').value !== '';
@@ -108,28 +108,31 @@ async function registrarUsuario(e) {
     }
     const faltaAlguno = obligatorios.some(id => document.getElementById(id).value.trim() === '');
     if (faltaAlguno) {
-        Swal.fire('Atención', 'Completa todos los campos obligatorios.', 'warning');
+        Swal.fire({ icon: 'warning', title: 'Atención', text: 'Completa todos los campos obligatorios.' });
         return;
     }
 
-    try {
-        const response = await fetch(base_url + '/Usuarios/registrarUsuario', {
-            method: 'POST',
-            body: new FormData(document.getElementById('formUsuario'))
-        });
-        const result = await response.json();
+    // El botón queda apagado mientras se guarda: un doble clic no envía el usuario dos veces
+    enviarUnaVez(document.getElementById('btnActionForm'), async () => {
+        try {
+            const response = await fetch(base_url + '/Usuarios/registrarUsuario', {
+                method: 'POST',
+                body: new FormData(document.getElementById('formUsuario'))
+            });
+            const result = await response.json();
 
-        if (result.status) {
-            modalUsuario.hide();
-            tableUsuarios.ajax.reload(null, false);
-            Swal.fire({ icon: 'success', title: esEdicion ? 'Actualizado' : 'Registrado', text: result.msg, timer: 2500 });
-        } else {
-            Swal.fire({ icon: 'warning', title: 'Atención', text: result.msg });
+            if (result.status) {
+                modalUsuario.hide();
+                tableUsuarios.ajax.reload(null, false);
+                Swal.fire({ icon: 'success', title: esEdicion ? 'Actualizado' : 'Registrado', text: result.msg, timer: 2500 });
+            } else {
+                Swal.fire({ icon: 'warning', title: 'Atención', text: result.msg });
+            }
+        } catch (error) {
+            console.error('Error al guardar el usuario:', error);
+            Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo guardar el usuario. Inténtalo de nuevo.' });
         }
-    } catch (error) {
-        console.error('Error al guardar el usuario:', error);
-        Swal.fire('Error', 'No se pudo guardar el usuario. Inténtalo de nuevo.', 'error');
-    }
+    });
 }
 
 function deletUser(id) {
@@ -159,7 +162,7 @@ function deletUser(id) {
             }
         } catch (error) {
             console.error('Error al dar de baja al usuario:', error);
-            Swal.fire('Error', 'No se pudo dar de baja al usuario.', 'error');
+            Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo dar de baja al usuario.' });
         }
     });
 }

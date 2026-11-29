@@ -48,6 +48,24 @@ if (typeof Swal !== 'undefined') {
     });
 }
 
+// ---------- Envíos ----------
+// Corre un envío con su botón apagado, para que un doble clic no mande lo mismo dos veces.
+// "envio" es una función que devuelve la promesa del envío (un fetch con sus then y su catch);
+// el botón se vuelve a encender cuando el envío termina, haya salido bien o mal
+function enviarUnaVez(boton, envio) {
+    if (boton && boton.disabled) {
+        return Promise.resolve();
+    }
+    if (boton) {
+        boton.disabled = true;
+    }
+    return Promise.resolve().then(envio).finally(function () {
+        if (boton) {
+            boton.disabled = false;
+        }
+    });
+}
+
 // ---------- Tablas ----------
 // Todas las tablas del sistema se crean con crearTabla(): el mismo buscador, los mismos filtros, los
 // mismos botones de fila y el mismo aviso si la lista no carga. El aspecto está en componentes.css.

@@ -18,7 +18,7 @@
 
                     <div class="text-center">
                         <button id="btnActionForm" class="btn btn-primary" type="submit">
-                            <i class="fa fa-check-circle"></i><span id="btnText"> Registrar</span>
+                            <i class="mdi mdi-check-circle"></i> <span id="btnText">Registrar</span>
                         </button>
                     </div>
                 </form>

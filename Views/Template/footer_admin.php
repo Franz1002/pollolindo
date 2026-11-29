@@ -24,12 +24,9 @@
 <!-- Bootstrap Select -->
 <script src="<?= base_url(); ?>/Assets/js/librerias/bootstrap-select.min.js"></script>
 
-<!-- Scripts adicionales -->
+<!-- Menú lateral de la plantilla (abrirlo y cerrarlo) -->
 <script src="<?= base_url_template(); ?>/assets/js/off-canvas.js"></script>
 <script src="<?= base_url_template(); ?>/assets/js/hoverable-collapse.js"></script>
-
-<script src="<?= base_url_template(); ?>/assets/js/settings.js"></script>
-<script src="<?= base_url_template(); ?>/assets/js/todolist.js"></script>
 
 <!-- Funciones JS de la página -->
 <?php if (!empty($data['page_functions_js'])) {
@@ -37,3 +34,7 @@
   $versionJs = @filemtime('Assets/js/' . $data['page_functions_js']) ?: 1; ?>
 <script src="<?= media(); ?>/js/<?= $data['page_functions_js']; ?>?v=<?= $versionJs; ?>"></script>
 <?php } ?>
+
+</body>
+
+</html>

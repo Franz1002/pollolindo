@@ -19,8 +19,8 @@ getModal('modalCaja', $data); ?>
 
                         <div id="panelCajaCerrada" style="display:none;">
                             <p>No tienes ninguna caja abierta en este momento.</p>
-                            <button class="btn btn-primary" onclick="abrirCaja()">
-                                <i class="mdi mdi-lock-open-variant"></i> Aperturar caja
+                            <button class="btn btn-primary" onclick="abrirCaja(this)">
+                                <i class="mdi mdi-lock-open-outline"></i> Abrir caja
                             </button>
                         </div>
 

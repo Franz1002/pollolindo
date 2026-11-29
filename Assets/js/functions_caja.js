@@ -90,14 +90,15 @@ function cargarEstadoCaja() {
         })
         .catch(error => {
             console.error('No se pudo cargar el estado de caja:', error);
-            // Ante cualquier falla, mostramos el panel de "aperturar caja" en vez de dejar la pantalla en blanco
+            // Ante cualquier falla, mostramos el panel de "abrir caja" en vez de dejar la pantalla en blanco
             document.getElementById('panelCajaAbierta').style.display = 'none';
             document.getElementById('panelCajaCerrada').style.display = 'block';
         });
 }
 
-function abrirCaja() {
-    fetch(base_url + '/Caja/abrirCaja', { method: 'POST', body: new FormData() })
+// El botón queda apagado mientras se abre la caja: un doble clic no manda dos veces
+function abrirCaja(boton) {
+    enviarUnaVez(boton, () => fetch(base_url + '/Caja/abrirCaja', { method: 'POST', body: new FormData() })
         .then(response => response.json())
         .then(result => {
             if (result.status) {
@@ -105,7 +106,11 @@ function abrirCaja() {
             } else {
                 Swal.fire({ icon: 'warning', title: 'Atención', text: result.msg });
             }
-        });
+        })
+        .catch(error => {
+            console.error('Error al abrir la caja:', error);
+            Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo abrir la caja. Revisa la conexión e inténtalo de nuevo.' });
+        }));
 }
 
 // Ventana de cierre: primero se escribe lo contado y después se confirma
@@ -155,12 +160,11 @@ function corregirCierre() {
 }
 
 function confirmarCierre() {
-    const boton = document.getElementById('btnConfirmarCierre');
-    boton.disabled = true;
     const datos = new FormData();
     datos.append('efectivo_declarado', document.getElementById('efectivoDeclarado').value.trim());
 
-    fetch(base_url + '/Caja/cerrarCaja', { method: 'POST', body: datos })
+    // El botón queda apagado mientras se cierra: un doble clic no manda el cierre dos veces
+    enviarUnaVez(document.getElementById('btnConfirmarCierre'), () => fetch(base_url + '/Caja/cerrarCaja', { method: 'POST', body: datos })
         .then(response => response.json())
         .then(result => {
             if (!result.status) {
@@ -177,10 +181,7 @@ function confirmarCierre() {
             console.error('Error al cerrar caja:', error);
             mostrarPasoCierre('monto');
             document.getElementById('cierreError').textContent = 'No se pudo cerrar la caja. Revisa la conexión e inténtalo de nuevo.';
-        })
-        .finally(() => {
-            boton.disabled = false;
-        });
+        }));
 }
 
 // La cajera solo ve lo que contó; el administrador ve el resultado y puede abrir el arqueo
