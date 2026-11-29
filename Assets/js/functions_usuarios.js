@@ -16,10 +16,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 data: 'nombre',
                 render: function (nombre, modo, u) {
                     const completo = u.nombre + ' ' + u.apellido;
+                    // Lo que escriben las personas va siempre como texto, nunca como HTML (al buscar también:
+                    // la tabla interpreta como HTML todo texto que trae un "&")
                     if (modo !== 'display') {
-                        return completo + ' ' + u.email;
+                        return escaparHtml(completo + ' ' + u.email);
                     }
-                    // Lo que escriben las personas va siempre como texto, nunca como HTML
                     return '<strong>' + escaparHtml(completo) + '</strong>' + (u.soy_yo ? '<span class="etiqueta">Tú</span>' : '')
                         + '<span class="tenue">' + escaparHtml(u.email) + '</span>';
                 }

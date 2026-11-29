@@ -8,7 +8,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const resumen = document.getElementById('tk-resumen');
     const aviso = document.getElementById('tk-aviso');
 
-    // Los textos vienen de la base: se escapan antes de mostrarlos
+    // Los textos vienen de la base: se escapan antes de mostrarlos y también al buscar (la tabla interpreta
+    // como HTML todo texto que trae un "&")
     const texto = $.fn.dataTable.render.text().display;
     const esAnulada = (ticket) => ticket.estado === 'anulada';
     // Cuenta letras: un punto o unos espacios no valen como motivo
@@ -42,7 +43,7 @@ document.addEventListener('DOMContentLoaded', function () {
         vacia: 'No hay tickets en esas fechas.',
         // En cada columna, "display" es lo que se ve; para buscar y ordenar se usa el dato sin adornos
         columnas: [
-            { data: 'numero_pedido', className: 'corto', render: (n, modo) => modo === 'display' ? '<strong>#' + texto(n) + '</strong>' : n },
+            { data: 'numero_pedido', className: 'corto', render: (n, modo) => modo === 'display' ? '<strong>#' + texto(n) + '</strong>' : texto(n) },
             {
                 data: 'fecha_emision', className: 'corto',
                 render: (f, modo) => (modo === 'display' || modo === 'filter') ? texto(formatoFecha(f)) : f
@@ -51,7 +52,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 data: 'productos',
                 render: function (productos, modo, t) {
                     if (modo !== 'display') {
-                        return (productos || '') + ' ' + (t.nota_pedido || '');
+                        return texto((productos || '') + ' ' + (t.nota_pedido || ''));
                     }
                     return texto(productos || 'Sin detalle')
                         + (t.nota_pedido ? '<span class="tenue">Nota: ' + texto(t.nota_pedido) + '</span>' : '');
@@ -91,7 +92,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 data: 'estado', orderable: false, className: 'sin-tachar',
                 render: function (estado, modo, t) {
                     if (estado === 'anulada') {
-                        if (modo !== 'display') return 'Anulada ' + (t.motivo_anulacion || '');
+                        if (modo !== 'display') return 'Anulada ' + texto(t.motivo_anulacion || '');
                         return '<span class="badge badge-danger">Anulada</span>'
                             + '<span class="tenue">' + texto(t.motivo_anulacion || 'Sin motivo') + '</span>'
                             + '<span class="tenue">' + texto(t.anulada_por_nombre || '—') + ' · ' + texto(formatoFecha(t.fecha_anulacion)) + '</span>';

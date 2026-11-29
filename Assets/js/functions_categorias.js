@@ -12,9 +12,10 @@ document.addEventListener('DOMContentLoaded', function () {
         buscar: 'Buscar categoría…',
         vacia: 'Todavía no hay categorías.',
         columnas: [
-            // El nombre y la descripción se muestran como texto, nunca como HTML
-            { data: 'nombre_categoria', render: (nombre, modo) => modo === 'display' ? '<strong>' + escaparHtml(nombre) + '</strong>' : nombre },
-            { data: 'descripcion_categoria', className: 'secundaria', render: (texto, modo) => modo === 'display' ? escaparHtml(texto || '—') : (texto || '') },
+            // El nombre y la descripción van como texto, nunca como HTML (al buscar también: la tabla
+            // interpreta como HTML todo texto que trae un "&")
+            { data: 'nombre_categoria', render: (nombre, modo) => modo === 'display' ? '<strong>' + escaparHtml(nombre) + '</strong>' : escaparHtml(nombre) },
+            { data: 'descripcion_categoria', className: 'secundaria', render: (texto, modo) => escaparHtml(texto || (modo === 'display' ? '—' : '')) },
             { data: 'productos', className: 'num', render: (cantidad) => Number(cantidad) },
             {
                 data: null, className: 'acciones', orderable: false, searchable: false,

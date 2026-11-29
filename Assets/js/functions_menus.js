@@ -239,8 +239,9 @@ $(document).ready(function () {
             {
                 data: 'nombre_menu',
                 render: function (nombre, modo, p) {
+                    // Al buscar también va escapado: la tabla interpreta como HTML todo texto que trae un "&"
                     if (modo !== 'display') {
-                        return nombre + ' ' + (p.detalle_menu || '');
+                        return escaparHtml(nombre + ' ' + (p.detalle_menu || ''));
                     }
                     // Sin foto no se pide ninguna imagen: va un ícono en su lugar
                     const foto = p.img_menu
