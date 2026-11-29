@@ -88,6 +88,57 @@ ORDER BY m.id_menu";
         });
     }
 
+    // Los productos activos con su precio, por categoría y número (en el mismo orden que en Vender)
+    public function selectPrecios()
+    {
+        $sql = "SELECT m.id_menu, m.nombre_menu, m.precio_menu, c.nombre_categoria
+                FROM menu m
+                INNER JOIN categoria c ON c.id_categoria = m.categoria_id
+                WHERE m.estado = 1
+                ORDER BY c.id_categoria, m.id_menu";
+        return $this->select_all($sql);
+    }
+
+    // Cambia varios precios en una sola transacción: se guardan todos, cada uno con su historial, o ninguno.
+    // $cambios: [id_menu => ['antes' => precio que se veía, 'nuevo' => precio que se quiere]].
+    // Si un producto ya no tiene el precio que se veía (cambió mientras tanto) o ya no se vende, no se guarda
+    // nada y se devuelve cuáles son en "otros"; "cambiados" es cuántos precios se guardaron.
+    // Uno que ya tiene el precio que se quiere no es un problema: no hay nada que cambiar
+    public function cambiarPrecios(array $cambios, int $usuarioId): array
+    {
+        return $this->transaccion(function () use ($cambios, $usuarioId) {
+            // Las filas quedan bloqueadas hasta terminar, siempre en el mismo orden: si dos personas guardan
+            // a la vez, la segunda espera y ve los precios que dejó la primera
+            ksort($cambios);
+            $marcas = implode(',', array_fill(0, count($cambios), '?'));
+            $filas = $this->select_all("SELECT id_menu, nombre_menu, precio_menu, estado FROM menu WHERE id_menu IN ($marcas) ORDER BY id_menu FOR UPDATE", array_keys($cambios));
+            $actuales = array_column($filas, null, 'id_menu');
+            $centavos = fn($precio) => (int) round((float) $precio * 100);
+
+            $otros = [];
+            foreach ($cambios as $id => $cambio) {
+                $producto = $actuales[$id] ?? null;
+                $seVende = $producto !== null && (int) $producto['estado'] === 1;
+                $ahora = $seVende ? $centavos($producto['precio_menu']) : null;
+                if ($ahora === null || ($ahora !== $centavos($cambio['antes']) && $ahora !== $centavos($cambio['nuevo']))) {
+                    $otros[] = ['id_menu' => $id, 'nombre' => $producto['nombre_menu'] ?? '', 'ahora' => $seVende ? $producto['precio_menu'] : null];
+                }
+            }
+            if ($otros) {
+                return ['otros' => $otros, 'cambiados' => 0];
+            }
+
+            $cambiados = 0;
+            foreach ($cambios as $id => $cambio) {
+                if ($this->anotarCambioDePrecio($id, $actuales[$id]['precio_menu'], $cambio['nuevo'], $usuarioId)) {
+                    $this->update("UPDATE menu SET precio_menu = ? WHERE id_menu = ?", [number_format($cambio['nuevo'], 2, '.', ''), $id]);
+                    $cambiados++;
+                }
+            }
+            return ['otros' => [], 'cambiados' => $cambiados];
+        });
+    }
+
     // Anota el cambio en el historial solo si el precio de verdad cambió (se compara en centavos)
     private function anotarCambioDePrecio(int $idMenu, string $anterior, float $nuevo, int $usuarioId): bool
     {

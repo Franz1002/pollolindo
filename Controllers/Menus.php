@@ -4,6 +4,7 @@ class Menus extends Controllers
 	// Límites de los datos de un producto (el del nombre es el tamaño de su columna en la base)
 	const LARGO_NOMBRE = 30;
 	const LARGO_DETALLE = 255;
+	const PRECIO_NO_VALIDO = 'Escribe un precio mayor a 0 y menor a 100000, con dos decimales como máximo (por ejemplo 16.50).';
 
 	public function __construct()
 	{
@@ -16,6 +17,23 @@ class Menus extends Controllers
 		$data['title'] = "Productos";
 		$data['page_functions_js'] = "functions_menus.js";
 		$this->views->getView($this, "menus", $data);
+	}
+
+	// Pantalla para cambiar varios precios de una vez
+	public function precios()
+	{
+		$this->esAdmin();
+		$data['title'] = "Cambiar precios";
+		$data['page_functions_js'] = "functions_precios.js";
+		$data['productos'] = $this->model->selectPrecios();
+		$this->views->getView($this, "precios", $data);
+	}
+
+	// La carta de ahora: la pantalla la pide si al guardar no le llegó la respuesta, para saber qué quedó
+	public function getPrecios()
+	{
+		$this->esAdmin();
+		$this->responder(true, '', ['productos' => $this->model->selectPrecios()]);
 	}
 
 	public function getMenus()
@@ -147,6 +165,52 @@ class Menus extends Controllers
 		$this->responder(false, 'No se pudo guardar el producto. Inténtalo de nuevo.');
 	}
 
+	// Guarda varios precios de una vez: todos o ninguno. Cada cambio trae el precio que se veía en la
+	// pantalla ("antes"): si alguno cambió desde entonces, no se guarda nada y se responde cuál, con la
+	// carta de ahora
+	public function actualizarPrecios()
+	{
+		$this->esAdmin();
+		$data = json_decode(file_get_contents('php://input'), true);
+		$lista = is_array($data) ? ($data['cambios'] ?? null) : null;
+		if (!is_array($lista) || !$lista) {
+			$this->responder(false, 'No hay precios para guardar.');
+		}
+
+		$cambios = [];
+		foreach ($lista as $cambio) {
+			$cambio = is_array($cambio) ? $cambio : [];
+			$idMenu = $cambio['id_menu'] ?? null;
+			$antes = $this->leerPrecio($cambio['antes'] ?? null);
+			$nuevo = $this->leerPrecio($cambio['nuevo'] ?? null);
+			if (!is_int($idMenu) || $idMenu <= 0 || isset($cambios[$idMenu]) || $antes === null) {
+				$this->responder(false, 'La página está desactualizada. Recárgala (F5) e inténtalo de nuevo.');
+			}
+			if ($nuevo === null || $nuevo <= 0) {
+				$this->responder(false, self::PRECIO_NO_VALIDO);
+			}
+			$cambios[$idMenu] = ['antes' => $antes, 'nuevo' => $nuevo];
+		}
+
+		try {
+			// Quien guarda queda como autor de cada cambio
+			$resultado = $this->model->cambiarPrecios($cambios, (int) $_SESSION['idUsuario']['id']);
+		} catch (\Throwable $e) {
+			error_log('No se pudieron cambiar los precios: ' . $e->getMessage());
+			$this->responder(false, 'No se pudieron guardar los precios. No cambió ninguno: inténtalo de nuevo.');
+		}
+
+		// La carta como quedó: la pantalla se pone al día con ella
+		$carta = ['productos' => $this->model->selectPrecios()];
+		if ($resultado['otros']) {
+			$this->responder(false, 'La carta cambió desde que se abrió esta pantalla. Este envío no guardó ningún precio: revisa y vuelve a guardar.', ['otros' => $resultado['otros']] + $carta);
+		}
+		$cuantos = $resultado['cambiados'];
+		$this->responder(true, $cuantos === 0
+			? 'Esos precios ya estaban guardados.'
+			: ($cuantos === 1 ? 'Cambió 1 precio.' : 'Cambiaron ' . $cuantos . ' precios.') . ' Vender ya cobra con la carta nueva.', $carta);
+	}
+
 	public function deleteMenu()
 	{
 		$this->esAdmin();
@@ -170,8 +234,7 @@ class Menus extends Controllers
 	{
 		// Espacios repetidos fuera: "Pollo   entero" y "Pollo entero" son el mismo nombre
 		$nombre = trim((string) preg_replace('/\s+/u', ' ', $this->texto('nombre_menu')));
-		// Se acepta el precio con punto o con coma
-		$precio = str_replace(',', '.', trim($this->texto('precio_menu')));
+		$precio = $this->leerPrecio($_POST['precio_menu'] ?? null);
 		$categoria = intval($_POST['categoria_id'] ?? 0);
 		$detalle = trim($this->texto('detalle_menu'));
 		// Un producto nuevo nace activo; al editar se respeta lo elegido
@@ -186,9 +249,8 @@ class Menus extends Controllers
 		if (preg_match('/[<>]/', $nombre)) {
 			$this->responder(false, 'El nombre no puede llevar los signos < ni >.');
 		}
-		// Hasta cinco cifras y, como mucho, dos decimales: lo que no cumple no se redondea, se rechaza
-		if (!preg_match('/^\d{1,5}(\.\d{1,2})?$/', $precio) || (float) $precio <= 0) {
-			$this->responder(false, 'Escribe un precio mayor a 0 y menor a 100000, con dos decimales como máximo (por ejemplo 16.50).');
+		if ($precio === null || $precio <= 0) {
+			$this->responder(false, self::PRECIO_NO_VALIDO);
 		}
 		if ($categoria <= 0 || !$this->model->existeCategoria($categoria)) {
 			$this->responder(false, 'Elige una categoría de la lista.');
@@ -206,11 +268,19 @@ class Menus extends Controllers
 
 		return [
 			'nombre' => $nombre,
-			'precio' => (float) $precio,
+			'precio' => $precio,
 			'categoria' => $categoria,
 			'detalle' => $detalle,
 			'estado' => $estado,
 		];
+	}
+
+	// Un precio escrito con punto o con coma: hasta cinco cifras y, como mucho, dos decimales. Lo que no
+	// cumple no se redondea: null
+	private function leerPrecio($valor): ?float
+	{
+		$precio = is_string($valor) ? str_replace(',', '.', trim($valor)) : '';
+		return preg_match('/^\d{1,5}(\.\d{1,2})?$/', $precio) ? (float) $precio : null;
 	}
 
 	// Un dato del formulario como texto (si llega otra cosa, se toma como vacío)
@@ -266,9 +336,9 @@ class Menus extends Controllers
 		}
 	}
 
-	private function responder(bool $status, string $msg)
+	private function responder(bool $status, string $msg, array $extra = [])
 	{
-		echo json_encode(['status' => $status, 'msg' => $msg], JSON_UNESCAPED_UNICODE);
+		echo json_encode(['status' => $status, 'msg' => $msg] + $extra, JSON_UNESCAPED_UNICODE);
 		die();
 	}
 }

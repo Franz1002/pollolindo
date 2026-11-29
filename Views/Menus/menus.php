@@ -11,9 +11,14 @@ getModal('modalProductos', $data); ?>
             <!-- Cabecera de la pantalla: título, cuántos hay y el botón principal -->
             <div class="pantalla-cabecera">
               <h1>Productos <span class="cuantos" id="cuantosProductos"></span></h1>
-              <button type="button" class="btn-primario" onclick="openModalMenu();">
-                <i class="mdi mdi-plus" aria-hidden="true"></i>Nuevo producto
-              </button>
+              <div class="pantalla-acciones">
+                <a class="btn btn-outline-secondary" href="<?= base_url(); ?>/menus/precios">
+                  <i class="mdi mdi-tag-text-outline" aria-hidden="true"></i> Cambiar precios
+                </a>
+                <button type="button" class="btn-primario" onclick="openModalMenu();">
+                  <i class="mdi mdi-plus" aria-hidden="true"></i>Nuevo producto
+                </button>
+              </div>
             </div>
             <!-- Las filas las pone el script de la pantalla con crearTabla() -->
             <table id="tableMenus" class="table tabla-sistema">

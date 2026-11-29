@@ -8,6 +8,8 @@
     function irAlLogin(url) {
         if (!saliendo) {
             saliendo = true;
+            // Para las pantallas que preguntan antes de salir: si la sesión terminó no hay nada que preguntar
+            window.sesionTerminada = true;
             window.location.href = url;
         }
     }
@@ -18,6 +20,7 @@
             return;
         }
         saliendo = true;
+        window.sesionTerminada = true;
         if (window.Swal) {
             Swal.fire({
                 icon: 'warning',

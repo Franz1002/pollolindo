@@ -688,3 +688,36 @@ table.tabla-sistema td:not(.acciones) > .btn-fila:first-child{ margin-left:0; }
 
 /* Una parte de la pantalla mientras llegan sus datos nuevos */
 .cargando{ opacity:0.45; }
+
+/* =========================================================
+   CAMBIAR PRECIOS (Productos)
+   Todos los productos activos con su precio listo para
+   escribir encima, en dos columnas.
+   ========================================================= */
+/* La lista se desplaza dentro de la tarjeta y la cabecera queda a la vista, con su botón de guardar */
+.precios-marco{ max-height:calc(100vh - 262px); min-height:280px; overflow-y:auto; padding-right:14px; border-top:1px solid var(--carbon-borde); color-scheme:dark; }
+.precios{ columns:2; column-gap:52px; }
+.precios-grupo{
+  margin:0; padding:16px 0 6px; break-after:avoid;
+  font-family:var(--font-mono); font-size:0.72rem; font-weight:500; letter-spacing:0.08em; text-transform:uppercase; color:var(--hueso-opaco);
+}
+.precio-fila{
+  display:grid; grid-template-columns:minmax(0,1fr) auto 104px; align-items:center; gap:14px;
+  padding:2px 0; break-inside:avoid; border-bottom:1px solid rgba(66,56,48,0.5);
+}
+.precio-fila label{ margin:0; font-size:0.95rem; font-weight:600; color:var(--hueso); }
+.precio-fila .form-control{ height:34px; padding:4px 10px; text-align:right; font-family:var(--font-mono); font-size:1rem; }
+.precio-nota{ font-size:0.82rem; color:var(--hueso-tenue); white-space:nowrap; }
+/* Un precio que cambió: se ve el de antes y el campo lleva el color de la marca */
+.precio-fila.cambio .form-control{ border-color:var(--brasa-viva) !important; color:var(--brasa-viva) !important; }
+/* Uno que no se entiende */
+.precio-fila.mal .form-control{ border-color:var(--oxido-claro) !important; }
+.precio-fila.mal .precio-nota{ color:var(--oxido-claro); }
+@media (max-width:1000px){ .precios{ columns:1; } }
+
+/* Una lista de cambios dentro de un aviso: el producto a la izquierda y el dato a la derecha */
+.lista-cambios{ width:380px; max-width:100%; max-height:46vh; overflow-y:auto; text-align:left; }
+.lista-cambios p{ margin:0 0 10px; text-align:center; }
+.lista-cambios div{ display:flex; justify-content:space-between; gap:18px; padding:7px 4px; border-bottom:1px dashed var(--carbon-borde); color:var(--hueso); font-size:0.98rem; }
+.lista-cambios div:last-child{ border-bottom:0; }
+.lista-cambios b{ font-family:var(--font-mono); font-weight:500; white-space:nowrap; }
