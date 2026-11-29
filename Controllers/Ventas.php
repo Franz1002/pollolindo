@@ -79,15 +79,22 @@ class Ventas extends Controllers
 			$this->responderVenta(false, 'Debes abrir caja antes de registrar ventas.', ['requiere_caja' => true]);
 		}
 
-		// Productos: se suman las cantidades si un producto llega repetido
+		// Productos: se suman las cantidades si un producto llega repetido. "precio" es el que se veía en
+		// la pantalla: no se usa para cobrar, solo para saber si la pantalla quedó con una carta vieja
 		$cantidades = [];
+		$vistos = [];
 		foreach (($data['productos'] ?? []) as $item) {
 			$idMenu = (int) ($item['menu_id'] ?? 0);
 			$cantidad = (int) ($item['cantidad'] ?? 0);
 			if ($idMenu <= 0 || $cantidad <= 0) {
 				$this->responderVenta(false, 'Hay un producto con cantidad no válida.');
 			}
+			$visto = $item['precio'] ?? null;
+			if ((!is_int($visto) && !is_float($visto)) || !is_finite($visto)) {
+				$this->responderVenta(false, 'La página está desactualizada. Recárgala (F5) y vuelve a cobrar.');
+			}
 			$cantidades[$idMenu] = ($cantidades[$idMenu] ?? 0) + $cantidad;
+			$vistos[$idMenu][] = (float) $visto;
 		}
 		if (empty($cantidades)) {
 			$this->responderVenta(false, 'Agrega al menos un producto.');
@@ -98,12 +105,21 @@ class Ventas extends Controllers
 		foreach ($this->model->selectProductosPorIds(array_keys($cantidades)) as $fila) {
 			$productos[(int) $fila['id_menu']] = $fila;
 		}
+
+		// Si la carta cambió mientras la pantalla estaba abierta, no se cobra un total distinto del que se
+		// veía: no se guarda nada y se responde qué cambió, con la carta de ahora
+		$cambios = $this->cambiosDeLaCarta($vistos, $productos);
+		if ($cambios) {
+			$this->responderVenta(false, 'Cambió la carta: la venta no se guardó. Revisa el pedido y vuelve a cobrar.', [
+				'carta_cambio' => true,
+				'cambios' => $cambios,
+				'productos' => $this->model->selectCatalogo(),
+			]);
+		}
+
 		$lineas = [];
 		$subtotal = 0;
 		foreach ($cantidades as $idMenu => $cantidad) {
-			if (!isset($productos[$idMenu])) {
-				$this->responderVenta(false, 'Uno de los productos ya no está disponible. Recarga la página (F5).');
-			}
 			if ($cantidad > 200) {
 				$this->responderVenta(false, 'La cantidad de "' . $productos[$idMenu]['nombre_menu'] . '" es demasiado alta.');
 			}
@@ -119,7 +135,7 @@ class Ventas extends Controllers
 		if ($descuento < 0 || $descuento > 100) {
 			$this->responderVenta(false, 'El descuento debe estar entre 0 y 100 %.');
 		}
-		$total = round($subtotal * (1 - $descuento / 100), 2);
+		$total = $this->totalConDescuento($subtotal, $descuento);
 		if ($total <= 0) {
 			$this->responderVenta(false, 'El total de la venta no puede ser 0.');
 		}
@@ -291,6 +307,33 @@ class Ventas extends Controllers
 			return false;
 		}
 		return $this->model->ultimaVentaDeCaja($usuarioId, (int) $caja['id_caja']);
+	}
+
+	// Qué cambió entre lo que se veía en la pantalla y la carta de ahora, solo de los productos pedidos:
+	// el precio que se veía ("antes") y el de ahora (null si ya no se vende). Los precios se comparan en centavos
+	private function cambiosDeLaCarta(array $vistos, array $productos): array
+	{
+		$cambios = [];
+		foreach ($vistos as $idMenu => $precios) {
+			$producto = $productos[$idMenu] ?? null;
+			$seVende = $producto !== null && (int) $producto['estado'] === 1;
+			$ahora = $seVende ? (float) $producto['precio_menu'] : null;
+			$distintos = array_filter($precios, fn($antes) => $ahora === null || round($antes * 100) !== round($ahora * 100));
+			if ($distintos) {
+				$cambios[] = ['menu_id' => $idMenu, 'nombre' => $producto['nombre_menu'] ?? '', 'antes' => reset($distintos), 'ahora' => $ahora];
+			}
+		}
+		return $cambios;
+	}
+
+	// El total con el descuento, contado en centavos enteros. La pantalla hace la misma cuenta
+	// (functions_ventas.js): así el total que se ve y el que se cobra son siempre el mismo, sin diferencias
+	// de un centavo por los decimales. El medio centavo se redondea hacia arriba
+	private function totalConDescuento(float $subtotal, float $descuento): float
+	{
+		$centavos = (int) round($subtotal * 100);
+		$queda = 10000 - (int) round($descuento * 100);
+		return intdiv($centavos * $queda + 5000, 10000) / 100;
 	}
 
 	// Lo que la pantalla necesita de una venta que ya está guardada: pedido, total, cambio y forma de pago

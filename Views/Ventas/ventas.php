@@ -142,6 +142,14 @@
   .swal2-styled.swal2-deny.vn-opcion-igual{ background:var(--brasa) !important; }
   .swal2-styled.swal2-deny.vn-opcion-igual:hover{ background:var(--brasa-viva) !important; }
 
+  /* La carta cambió con la pantalla abierta: qué producto, el precio que se veía y el de ahora */
+  .vn-cambios{ width:360px; max-width:100%; text-align:left; }
+  .vn-cambios p{ margin:0 0 10px; text-align:center; }
+  .vn-cambios-fila{ display:flex; justify-content:space-between; gap:18px; padding:9px 2px; border-bottom:1px dashed var(--carbon-borde); color:var(--hueso); font-size:1rem; }
+  .vn-cambios-fila b{ font-family:var(--font-mono); font-weight:500; white-space:nowrap; }
+  .vn-cambios-fila.total{ border-bottom:none; font-weight:600; }
+  .vn-cambios-fila.total b{ font-weight:600; font-size:1.2rem; color:var(--brasa-viva); }
+
   .vn-segmento{ display:grid; gap:6px; }
   .vn-segmento.dos{ grid-template-columns:1fr 1fr; }
   .vn-segmento.tres{ grid-template-columns:1fr 1fr 1fr; }

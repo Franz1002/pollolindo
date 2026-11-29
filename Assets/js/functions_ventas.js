@@ -22,6 +22,8 @@
     conDescuento: false,
     enviando: false,            // hay un cobro en camino o sin confirmar: la pantalla está bloqueada
     clave: null,                // clave de cobro del pedido en pantalla; el pedido siguiente lleva otra
+    lectura: 0,                 // número de la última lectura de la carta: una respuesta atrasada no pisa a una más nueva
+    retomado: null,             // al retomar un cobro sin confirmar: qué cambió en la carta desde que se intentó cobrar
     reimprimiendo: false        // hay una reimpresión en curso (evita el doble clic)
   };
 
@@ -35,17 +37,22 @@
   const HORAS_PENDIENTE = 12;
 
   // ---------- Productos ----------
+  // De lo que entrega el servidor a lo que usa la pantalla
+  function leerCatalogo(productos) {
+    return productos.map((p) => ({
+      id: parseInt(p.id_menu, 10),
+      nombre: p.nombre_menu,
+      precio: parseFloat(p.precio_menu),
+      categoriaId: String(p.categoria_id),
+      categoria: p.nombre_categoria
+    }));
+  }
+
   function cargarCatalogo() {
     fetch(base_url + '/Ventas/getCatalogo')
       .then((respuesta) => respuesta.json())
       .then((datos) => {
-        catalogo = datos.productos.map((p) => ({
-          id: parseInt(p.id_menu, 10),
-          nombre: p.nombre_menu,
-          precio: parseFloat(p.precio_menu),
-          categoriaId: String(p.categoria_id),
-          categoria: p.nombre_categoria
-        }));
+        catalogo = leerCatalogo(datos.productos);
         pintarCategorias();
         pintarProductos();
         pintarMesas(parseInt(datos.mesas, 10) || 0);
@@ -54,6 +61,47 @@
       .catch(() => {
         el('vn-grilla').innerHTML = '<p class="vn-vacio">No se pudieron cargar los productos. Recarga la página (F5).</p>';
       });
+  }
+
+  // Pone en pantalla una carta más nueva. El pedido queda como está, con los precios de ahora; lo que ya
+  // no se vende sale. Devuelve qué cambió de lo que hay en el pedido: [{ nombre, antes, ahora }]
+  function actualizarCatalogo(productos) {
+    estado.lectura++;           // una lectura anterior que todavía no llegó ya no vale
+    const nuevo = leerCatalogo(productos);
+    const cambios = [];
+    Array.from(pedido.keys()).forEach((id) => {
+      const antes = catalogo.find((p) => p.id === id);
+      const ahora = nuevo.find((p) => p.id === id);
+      if (!ahora) pedido.delete(id);
+      if (!ahora || (antes && ahora.precio !== antes.precio)) {
+        cambios.push({ nombre: antes ? antes.nombre : 'Un producto', antes: antes ? antes.precio : null, ahora: ahora ? ahora.precio : null });
+      }
+    });
+    // Si nada cambió no se vuelve a dibujar: así no se pierde un clic que esté a mitad de camino
+    if (!cambios.length && JSON.stringify(nuevo) === JSON.stringify(catalogo)) return cambios;
+    catalogo = nuevo;
+    if (!catalogo.some((p) => p.categoriaId === estado.categoria)) estado.categoria = 'todas';
+    pintarCategorias();
+    pintarProductos();
+    pintarPedido();
+    return cambios;
+  }
+
+  // Al empezar cada pedido se vuelve a leer la carta, por si cambió mientras la pantalla estaba abierta:
+  // así la cajera ve el precio de ahora antes de decirle el total al cliente. Si cambió algo del pedido se
+  // dice con la ventana, que no deja cobrar sin haberla visto. Si no se puede leer no pasa nada: el
+  // servidor lo revisa igual al cobrar
+  function refrescarCatalogo() {
+    const lectura = ++estado.lectura;
+    pedir(base_url + '/Ventas/getCatalogo', {}, ESPERA_COMPROBAR)
+      .then((datos) => {
+        // Con un cobro en camino no se toca el pedido
+        if (lectura !== estado.lectura || estado.enviando) return;
+        const totalAntes = calcular().total;
+        const cambios = actualizarCatalogo(datos.productos);
+        if (cambios.length) mostrarCambios(cambios, totalAntes, 'El pedido quedó con los precios de ahora.', true);
+      })
+      .catch(() => { });
   }
 
   function pintarCategorias() {
@@ -142,6 +190,7 @@
   // ---------- Pedido ----------
   function cambiarCantidad(id, diferencia) {
     if (estado.enviando) return;
+    const empieza = !pedido.size;
     const nueva = (pedido.get(id) || 0) + diferencia;
     if (nueva <= 0) {
       pedido.delete(id);
@@ -153,6 +202,7 @@
     ocultarAviso();
     pintarProductos();
     pintarPedido();
+    if (empieza && pedido.size) refrescarCatalogo();
   }
 
   function pintarPedido() {
@@ -203,6 +253,14 @@
     pintarTotales();
   }
 
+  // El total con el descuento, contado en centavos enteros: es la misma cuenta que hace el servidor, para
+  // que el total que se ve y el que se cobra sean siempre el mismo
+  function totalConDescuento(subtotal, descuento) {
+    const centavos = Math.round(subtotal * 100);
+    const queda = 10000 - Math.round(descuento * 100);
+    return Math.floor((centavos * queda + 5000) / 10000) / 100;
+  }
+
   // Calcula lo que se muestra; el servidor repite la cuenta al cobrar
   function calcular() {
     let subtotal = 0;
@@ -211,8 +269,8 @@
       if (p) subtotal += redondear(p.precio * cantidad);
     });
     subtotal = redondear(subtotal);
-    const descuento = estado.conDescuento ? Math.min(numero(el('vn-descuento').value), 100) : 0;
-    const total = redondear(subtotal * (1 - descuento / 100));
+    const descuento = estado.conDescuento ? redondear(Math.min(numero(el('vn-descuento').value), 100)) : 0;
+    const total = totalConDescuento(subtotal, descuento);
 
     let montoQr = 0;
     let enEfectivo = total;
@@ -367,9 +425,12 @@
 
   // El cobro en curso se anota en el navegador hasta saber cómo terminó: si la página se
   // recarga a mitad del cobro, al volver se puede preguntar si la venta se guardó
-  function anotarPendiente(envio) {
+  function anotarPendiente(envio, total) {
+    // Los nombres y el total que se veían sirven para decir qué cambió en la carta, si cambió algo
+    const nombres = {};
+    catalogo.forEach((p) => { if (pedido.has(p.id)) nombres[p.id] = p.nombre; });
     try {
-      sessionStorage.setItem(CLAVE_PENDIENTE, JSON.stringify({ usuario: el('vn-layout').dataset.usuario, momento: Date.now(), envio: envio }));
+      sessionStorage.setItem(CLAVE_PENDIENTE, JSON.stringify({ usuario: el('vn-layout').dataset.usuario, momento: Date.now(), envio: envio, nombres: nombres, total: total }));
     } catch (e) { }
   }
   function leerPendiente() {
@@ -401,6 +462,7 @@
   function ventaConfirmada(datos, yaEstaba) {
     borrarPendiente();
     ocultarDuda();
+    estado.retomado = null;
     bloquearPedido(false);
     limpiarPedido();
     mostrarResultado(datos, yaEstaba);
@@ -415,6 +477,67 @@
     mostrarAviso(texto);
   }
 
+  // La ventana que dice qué cambió en la carta de lo que hay en el pedido: el precio que se veía y el de
+  // ahora, y lo mismo con el total. Mientras está abierta F8 y F9 no cobran, y solo se cierra con su botón:
+  // la cajera la ve antes de poder cobrar otro total. "armando": todavía se están eligiendo productos
+  function mostrarCambios(cambios, totalAntes, texto, armando) {
+    const aviso = document.createElement('div');
+    aviso.className = 'vn-cambios';
+    const parrafo = document.createElement('p');
+    parrafo.textContent = texto;
+    aviso.appendChild(parrafo);
+    const fila = (que, antes, ahora) => {
+      const linea = document.createElement('div');
+      linea.className = 'vn-cambios-fila';
+      const nombre = document.createElement('span');
+      nombre.textContent = que;
+      const valor = document.createElement('b');
+      valor.textContent = ahora === null ? 'Ya no se vende' : (typeof antes !== 'number' || antes === ahora ? '' : formatoBs(antes) + ' → ') + formatoBs(ahora);
+      linea.appendChild(nombre);
+      linea.appendChild(valor);
+      aviso.appendChild(linea);
+      return linea;
+    };
+    cambios.forEach((c) => fila(c.nombre, c.antes, c.ahora));
+    fila('Total', totalAntes, calcular().total).classList.add('total');
+
+    Swal.fire({
+      icon: 'warning',
+      title: 'Cambió la carta',
+      html: aviso,
+      confirmButtonText: pedido.size ? 'Revisar el pedido' : 'Aceptar',
+      allowOutsideClick: false,
+      allowEscapeKey: false,
+      // Si aparece mientras se elige con el teclado, un Enter que era para el buscador no la cierra sin leerla
+      allowEnterKey: !armando,
+      focusConfirm: !armando,
+      returnFocus: false,
+      didClose: () => (armando || estado.metodo === 'qr' || !pedido.size ? el('vn-buscar') : el('vn-recibido')).focus()
+    });
+  }
+
+  // La venta no se guardó porque la carta cambió: se dice qué cambió. El pedido ya está en pantalla con los
+  // precios de ahora y para cobrar hay que volver a pedirlo
+  function ventaNoGuardada(cambios, totalAntes) {
+    // Con el pedido vacío no queda nada que volver a cobrar
+    if (!pedido.size) ocultarAviso();
+    mostrarCambios(cambios, totalAntes, 'La venta no se guardó.'
+      + (estado.metodo === 'efectivo' ? '' : ' Si el cliente ya pagó por QR, arregla la diferencia con él antes de cobrar.'), false);
+  }
+
+  // El servidor no guardó la venta porque la carta cambió mientras la pantalla estaba abierta
+  function cartaCambio(datos, totalAntes) {
+    // El nombre lo manda el servidor; si el producto ya ni existe, se usa el que tenía la pantalla
+    const cambios = datos.cambios.map((c) => ({
+      nombre: c.nombre || (catalogo.find((p) => p.id === c.menu_id) || { nombre: 'Un producto' }).nombre,
+      antes: c.antes,
+      ahora: c.ahora
+    }));
+    cobroSinVenta(datos.msg);
+    actualizarCatalogo(datos.productos);
+    ventaNoGuardada(cambios, totalAntes);
+  }
+
   // El cobro quedó sin respuesta: se le pregunta al servidor si la venta llegó a guardarse.
   // Mientras no haya una respuesta clara, la pantalla sigue bloqueada para no cobrar dos veces
   function comprobarCobro(intento) {
@@ -426,6 +549,9 @@
           ventaConfirmada(datos, true);
         } else {
           cobroSinVenta('La venta no se guardó. Vuelve a cobrar.');
+          // Si el cobro se retomó al recargar y la carta cambió desde entonces, se dice qué cambió
+          if (estado.retomado) ventaNoGuardada(estado.retomado.cambios, estado.retomado.total);
+          estado.retomado = null;
         }
       })
       .catch(() => {
@@ -443,7 +569,8 @@
     (envio.productos || []).forEach((p) => {
       const id = parseInt(p.menu_id, 10);
       const cantidad = parseInt(p.cantidad, 10);
-      if (id > 0 && cantidad > 0) pedido.set(id, cantidad);
+      // Lo que ya no está en la carta no vuelve al pedido: no se podría ver ni quitar
+      if (id > 0 && cantidad > 0 && catalogo.some((x) => x.id === id)) pedido.set(id, cantidad);
     });
     el('vn-nota').value = envio.nota || '';
     verDescuento(Number(envio.descuento) > 0);
@@ -471,6 +598,13 @@
     }
     ponerPedido(envio);
     estado.clave = envio.clave_cobro;
+    // Qué cambió en la carta desde que se intentó cobrar: se muestra solo si la venta no se guardó
+    const cambios = (envio.productos || []).map((p) => {
+      const ahora = catalogo.find((x) => x.id === p.menu_id);
+      if (ahora && (typeof p.precio !== 'number' || p.precio === ahora.precio)) return null;
+      return { nombre: (pendiente.nombres || {})[p.menu_id] || (ahora || { nombre: 'Un producto' }).nombre, antes: p.precio, ahora: ahora ? ahora.precio : null };
+    }).filter(Boolean);
+    estado.retomado = cambios.length ? { cambios: cambios, total: pendiente.total } : null;
     bloquearPedido(true);
     comprobarCobro(1);
   }
@@ -570,7 +704,12 @@
     if (!estado.clave) estado.clave = nuevaClave();
     const envio = {
       clave_cobro: estado.clave,
-      productos: Array.from(pedido, ([id, cantidad]) => ({ menu_id: id, cantidad: cantidad })),
+      // El precio que se está viendo: el servidor no cobra con él, solo comprueba que la carta no cambió
+      productos: Array.from(pedido, ([id, cantidad]) => ({
+        menu_id: id,
+        cantidad: cantidad,
+        precio: (catalogo.find((p) => p.id === id) || { precio: 0 }).precio
+      })),
       tipo_pedido: estado.tipo,
       mesa: estado.mesa,
       nota: el('vn-nota').value.trim(),
@@ -583,7 +722,7 @@
 
     // Se bloquea la pantalla para que un doble clic no envíe el cobro dos veces
     bloquearPedido(true);
-    anotarPendiente(envio);
+    anotarPendiente(envio, c.total);
     // Si el servidor tarda, se dice qué está pasando (un cobro normal responde antes y no se llega a ver)
     const tardanza = setTimeout(() => mostrarDuda('Cobrando…', false), AVISO_TARDANZA);
 
@@ -600,6 +739,8 @@
         } else if (datos.requiere_caja) {
           borrarPendiente();
           window.location = base_url + '/caja?aviso=caja_cerrada';
+        } else if (datos.carta_cambio) {
+          cartaCambio(datos, c.total);
         } else {
           cobroSinVenta(datos.msg || 'No se pudo registrar la venta.');
         }

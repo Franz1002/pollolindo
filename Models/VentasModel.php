@@ -17,14 +17,14 @@ class VentasModel extends Mysql
         return $this->select_all($sql);
     }
 
-    // Precio y nombre actuales de los productos pedidos (solo los activos)
+    // Nombre, precio y estado actuales de los productos pedidos (1 = activo, se vende)
     public function selectProductosPorIds(array $ids)
     {
         if (empty($ids)) {
             return [];
         }
         $marcas = implode(',', array_fill(0, count($ids), '?'));
-        $sql = "SELECT id_menu, nombre_menu, precio_menu FROM menu WHERE estado = 1 AND id_menu IN ($marcas)";
+        $sql = "SELECT id_menu, nombre_menu, precio_menu, estado FROM menu WHERE id_menu IN ($marcas)";
         return $this->select_all($sql, array_values($ids));
     }
 
