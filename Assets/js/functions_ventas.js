@@ -5,7 +5,7 @@
 
   const el = (id) => document.getElementById(id);
   const redondear = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
-  const dinero = (n) => redondear(n).toFixed(2);
+  const dinero = formatoNumero;   // forma común del dinero (comunes.js)
   // Acepta "12,5" o "12.5"; lo que no sea un número cuenta como 0
   const numero = (texto) => {
     const n = parseFloat(String(texto).replace(',', '.'));
@@ -125,7 +125,7 @@
       nombre.textContent = p.nombre;
       const precio = document.createElement('span');
       precio.className = 'vn-prod-precio';
-      precio.textContent = dinero(p.precio) + ' Bs';
+      precio.textContent = formatoBs(p.precio);
       boton.appendChild(nombre);
       boton.appendChild(precio);
 
@@ -325,12 +325,12 @@
 
     const detalle = document.createElement('div');
     if (datos.metodo_pago === 'qr') {
-      detalle.textContent = 'Cobrado por QR: ' + dinero(datos.total) + ' Bs';
+      detalle.textContent = 'Cobrado por QR: ' + formatoBs(datos.total);
     } else {
       detalle.textContent = 'Cambio a entregar: ';
       const cambio = document.createElement('span');
       cambio.className = 'vn-resultado-cambio';
-      cambio.textContent = dinero(datos.cambio) + ' Bs';
+      cambio.textContent = formatoBs(datos.cambio);
       detalle.appendChild(cambio);
     }
     caja.appendChild(detalle);
@@ -338,7 +338,7 @@
     const alerta = document.createElement('div');
     alerta.className = 'vn-resultado-alerta';
     if (yaEstaba) {
-      alerta.textContent = 'Ya estaba guardada (total ' + dinero(datos.total) + ' Bs): no se cobró dos veces. Revisa si salió el ticket.';
+      alerta.textContent = 'Ya estaba guardada (total ' + formatoBs(datos.total) + '): no se cobró dos veces. Revisa si salió el ticket.';
     } else if (!datos.impreso) {
       alerta.textContent = 'La venta quedó guardada, pero no se pudo imprimir. Revisa la impresora.';
     }
@@ -486,7 +486,7 @@
         if (!venta.status || !venta.hay) {
           return Swal.fire({ icon: 'info', title: 'Nada que reimprimir', text: venta.msg || 'Todavía no hay ventas en esta caja.' });
         }
-        let detalle = dinero(venta.total) + ' Bs · ' + venta.hora;
+        let detalle = formatoBs(venta.total) + ' · ' + venta.hora;
         if (venta.tipo_pedido === 'mesa' && venta.mesa) detalle += ' · Mesa ' + venta.mesa;
         if (venta.tipo_pedido === 'llevar') detalle += ' · Para llevar';
         return Swal.fire({
@@ -561,7 +561,7 @@
       return;
     }
     if (estado.metodo !== 'qr' && c.recibido < c.enEfectivo) {
-      mostrarAviso('El efectivo recibido no alcanza: faltan ' + dinero(c.enEfectivo - c.recibido) + ' Bs.');
+      mostrarAviso('El efectivo recibido no alcanza: faltan ' + formatoBs(c.enEfectivo - c.recibido) + '.');
       el('vn-recibido').focus();
       return;
     }

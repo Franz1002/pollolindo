@@ -157,7 +157,7 @@ class Ventas extends Controllers
 			$montoEfectivo = $total;
 		}
 		if ($recibido < $montoEfectivo) {
-			$this->responderVenta(false, 'El efectivo recibido no alcanza: faltan ' . number_format($montoEfectivo - $recibido, 2) . ' Bs.');
+			$this->responderVenta(false, 'El efectivo recibido no alcanza: faltan ' . formatoBs($montoEfectivo - $recibido) . '.');
 		}
 		$cambio = round($recibido - $montoEfectivo, 2);
 

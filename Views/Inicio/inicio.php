@@ -147,14 +147,14 @@ getModal('modalUsuarios', $data); ?>
     <div class="dcl-kpis">
       <div class="dcl-kpi">
         <div class="etiqueta">Ventas de hoy</div>
-        <div class="monto">Bs. <?= number_format($data['ventaHoy'], 2); ?></div>
+        <div class="monto"><?= formatoBs($data['ventaHoy']); ?></div>
         <div class="dcl-indicador <?= $data['ventaHoy'] > 0 ? 'activo' : ''; ?>">
           <div class="relleno" style="width: <?= $data['ventaHoy'] > 0 ? '100' : '0'; ?>%;"></div>
         </div>
       </div>
       <div class="dcl-kpi">
         <div class="etiqueta">Ventas del mes</div>
-        <div class="monto">Bs. <?= number_format($data['ventaMes'], 2); ?></div>
+        <div class="monto"><?= formatoBs($data['ventaMes']); ?></div>
       </div>
     </div>
 
@@ -174,7 +174,7 @@ getModal('modalUsuarios', $data); ?>
         </div>
         <div class="dcl-etiquetas-eje">
           <?php foreach ($data['graficoDias'] as $fecha => $monto): ?>
-            <span><?= substr($fecha, 0, 6); ?></span>
+            <span><?= date('d/m', strtotime($fecha)); ?></span>
           <?php endforeach; ?>
         </div>
       <?php endif; ?>

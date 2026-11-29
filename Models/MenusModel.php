@@ -101,7 +101,7 @@ JOIN categoria c ON m.categoria_id = c.id_categoria";
     // Cambios de precio de un producto, del más reciente al más antiguo, con quién los hizo
     public function selectHistorialPrecios(int $idMenu)
     {
-        $sql = "SELECT DATE_FORMAT(h.fecha, '%d/%m/%Y %H:%i') AS fecha, h.precio_anterior, h.precio_nuevo,
+        $sql = "SELECT h.fecha, h.precio_anterior, h.precio_nuevo,
                        CONCAT(u.nombre, ' ', u.apellido) AS usuario
                 FROM historial_precio h
                 JOIN usuario u ON u.id = h.usuario_id

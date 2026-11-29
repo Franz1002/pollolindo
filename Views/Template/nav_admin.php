@@ -88,12 +88,7 @@ if ($esAdminMenu) {
       </button>
       <ul class="navbar-nav w-100">
         <li class="nav-item w-100">
-          <?php
-          $dias = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-          $meses = ['', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-          $fechaHoy = $dias[date('w')] . ' ' . date('j') . ' de ' . $meses[(int) date('n')] . ' de ' . date('Y');
-          ?>
-          <span class="fecha-navbar"><i class="mdi mdi-calendar-blank"></i> <?= $fechaHoy; ?></span>
+          <span class="fecha-navbar"><i class="mdi mdi-calendar-blank"></i> <?= formatoFechaLarga(); ?></span>
         </li>
       </ul>
       <ul class="navbar-nav navbar-nav-right">

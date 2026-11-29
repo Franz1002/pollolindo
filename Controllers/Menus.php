@@ -152,7 +152,7 @@ class Menus extends Controllers
 			}
 			$msg = 'Menú actualizado correctamente.';
 			if ($request['cambio_precio']) {
-				$msg .= ' El precio pasó de Bs ' . $request['precio_anterior'] . ' a Bs ' . number_format($datos['precio'], 2, '.', '') . ' y el cambio quedó en el historial.';
+				$msg .= ' El precio pasó de ' . formatoBs($request['precio_anterior']) . ' a ' . formatoBs($datos['precio']) . ' y el cambio quedó en el historial.';
 			}
 			$this->responder(true, $msg);
 		}

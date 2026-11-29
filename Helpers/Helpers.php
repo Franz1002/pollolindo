@@ -109,10 +109,43 @@
         $token = $r1.'-'.$r2.'-'.$r3.'-'.$r4;
         return $token;
     }
-    //Formato para valores monetarios
-    function formatMoney($cantidad){
-        $cantidad = number_format($cantidad,2,SPD,SPM);
-        return $cantidad;
+    // Dinero y fechas: una sola forma en todo el sistema, la misma que usa comunes.js en el navegador.
+    // Si el dueño quiere otro formato, se cambia aquí (y en comunes.js)
+
+    // 1234.5 → "1,234.50": solo el número, con dos decimales
+    function formatoNumero($monto): string
+    {
+        return number_format(round((float) $monto, 2), 2, SPD, SPM);
+    }
+
+    // 1234.5 → "Bs 1,234.50"
+    function formatoBs($monto): string
+    {
+        return SMONEY . ' ' . formatoNumero($monto);
+    }
+
+    // "2026-11-26 23:14:05" (como lo guarda la base) → "26/11/2026 23:14"; "2026-11-26" → "26/11/2026".
+    // Sin fecha, texto vacío; lo que no es una fecha se devuelve tal cual
+    function formatoFecha($fecha): string
+    {
+        $fecha = trim((string) $fecha);
+        if ($fecha === '') {
+            return '';
+        }
+        $momento = strtotime($fecha);
+        if ($momento === false) {
+            return $fecha;
+        }
+        return date(strlen($fecha) === 10 ? 'd/m/Y' : 'd/m/Y H:i', $momento);
+    }
+
+    // "Jueves 26 de noviembre de 2026" (hoy, si no se indica otro momento)
+    function formatoFechaLarga(?int $momento = null): string
+    {
+        $momento = $momento ?? time();
+        $dias = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+        $meses = ['', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+        return $dias[(int) date('w', $momento)] . ' ' . date('j', $momento) . ' de ' . $meses[(int) date('n', $momento)] . ' de ' . date('Y', $momento);
     }
     function convertirPalabrasAMayuscula($contenido)
 {

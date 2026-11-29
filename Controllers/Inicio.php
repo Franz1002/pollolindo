@@ -30,7 +30,7 @@ class Inicio extends Controllers
             $porDia[$fecha] += (float) $fila['VENTA'];
         }
 
-        $hoy = date('d-M-y');
+        $hoy = date('Y-m-d');
         $data['ventaHoy'] = $porDia[$hoy] ?? 0;
         $data['ventaMes'] = array_sum($porDia);
 

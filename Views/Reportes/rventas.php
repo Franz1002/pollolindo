@@ -33,15 +33,15 @@
                   $diferencia = (float) $caja['diferencia']; ?>
                   <tr>
                     <td><?= sprintf('%06d', $caja['id_caja']); ?></td>
-                    <td><?= htmlspecialchars($caja['abrio'] ?? '-'); ?></td>
-                    <td><?= date('d/m/Y H:i', strtotime($caja['fecha_apertura'])); ?></td>
-                    <td><?= $abierta ? '<span class="badge badge-outline-warning">Abierta</span>' : date('d/m/Y H:i', strtotime($caja['fecha_cierre'])); ?></td>
-                    <td class="text-right">Bs <?= number_format((float) $caja['vendido'], 2); ?></td>
+                    <td><?= escapar($caja['abrio'] ?? '-'); ?></td>
+                    <td><?= formatoFecha($caja['fecha_apertura']); ?></td>
+                    <td><?= $abierta ? '<span class="badge badge-outline-warning">Abierta</span>' : formatoFecha($caja['fecha_cierre']); ?></td>
+                    <td class="text-right"><?= formatoBs($caja['vendido']); ?></td>
                     <td class="text-right">
                       <?php if ($abierta) { ?>
                         -
                       <?php } else { ?>
-                        <span class="<?= $diferencia < 0 ? 'text-danger' : ($diferencia > 0 ? 'text-warning' : 'text-success'); ?>"><?= ($diferencia > 0 ? '+' : '') . number_format($diferencia, 2); ?></span>
+                        <span class="<?= $diferencia < 0 ? 'text-danger' : ($diferencia > 0 ? 'text-warning' : 'text-success'); ?>"><?= $diferencia == 0 ? 'Cuadra' : ($diferencia < 0 ? 'Faltan ' : 'Sobran ') . formatoBs(abs($diferencia)); ?></span>
                         <?php if ((int) $caja['es_anomalia'] === 1) { ?><span class="badge badge-outline-danger ml-1">Revisar</span><?php } ?>
                       <?php } ?>
                     </td>

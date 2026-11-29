@@ -79,10 +79,10 @@ class Tickets extends Controllers
 		$qr = (float) $resultado['monto_qr'];
 		$devolver = [];
 		if ($efectivo > 0) {
-			$devolver[] = number_format($efectivo, 2) . ' Bs en efectivo';
+			$devolver[] = formatoBs($efectivo) . ' en efectivo';
 		}
 		if ($qr > 0) {
-			$devolver[] = number_format($qr, 2) . ' Bs por QR';
+			$devolver[] = formatoBs($qr) . ' por QR';
 		}
 		$msg = 'Pedido #' . $resultado['numero_pedido'] . ' anulado.';
 		if ($devolver) {

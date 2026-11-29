@@ -9,13 +9,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Los textos vienen de la base: se escapan antes de mostrarlos
     const texto = $.fn.dataTable.render.text().display;
-    const dinero = (n) => (parseFloat(n) || 0).toFixed(2);
     const esAnulada = (ticket) => ticket.estado === 'anulada';
-    // "2026-11-15 22:10:25" se muestra como "15/11 22:10"
-    const fechaCorta = function (fecha) {
-        const partes = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(String(fecha || ''));
-        return partes ? partes[3] + '/' + partes[2] + ' ' + partes[4] + ':' + partes[5] : String(fecha || '');
-    };
     // Cuenta letras: un punto o unos espacios no valen como motivo
     const letras = (cadena) => (String(cadena).match(/\p{L}/gu) || []).length;
 
@@ -34,7 +28,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const anuladas = filas.length - vigentes.length;
                 const total = vigentes.reduce((suma, t) => suma + (parseFloat(t.total) || 0), 0);
                 resumen.textContent = vigentes.length + (vigentes.length === 1 ? ' ticket' : ' tickets')
-                    + ' · ' + dinero(total) + ' Bs'
+                    + ' · ' + formatoBs(total)
                     + (anuladas ? ' · ' + anuladas + (anuladas === 1 ? ' anulada' : ' anuladas') : '');
                 return filas;
             }
@@ -45,7 +39,7 @@ document.addEventListener('DOMContentLoaded', function () {
             {
                 data: 'fecha_emision',
                 className: 'sin-corte',
-                render: (f, modo) => (modo === 'display' || modo === 'filter') ? texto(fechaCorta(f)) : f
+                render: (f, modo) => (modo === 'display' || modo === 'filter') ? texto(formatoFecha(f)) : f
             },
             {
                 data: 'productos',
@@ -82,7 +76,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 render: function (total, modo, fila) {
                     if (modo !== 'display') return parseFloat(total) || 0;
                     const descuento = parseFloat(fila.descuento) || 0;
-                    return dinero(total)
+                    return formatoBs(total)
                         + (descuento > 0 ? '<br><small class="text-muted">desc. ' + descuento + ' %</small>' : '');
                 }
             },
@@ -97,7 +91,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         return '<span class="badge badge-danger">Anulada</span>'
                             + '<br><small>' + texto(fila.motivo_anulacion || 'Sin motivo') + '</small>'
                             + '<br><small class="text-muted">' + texto(fila.anulada_por_nombre || '—')
-                            + ' · ' + texto(fechaCorta(fila.fecha_anulacion)) + '</small>';
+                            + ' · ' + texto(formatoFecha(fila.fecha_anulacion)) + '</small>';
                     }
                     if (parseInt(fila.puede_anular, 10) === 1) {
                         return '<button type="button" class="btn btn-outline-danger btn-sm tk-anular">Anular</button>';
@@ -138,7 +132,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function pedirAnulacion(ticket) {
         Swal.fire({
             titleText: '¿Anular el pedido #' + ticket.numero_pedido + '?',
-            text: 'Total: ' + dinero(ticket.total) + ' Bs. La venta no se borra: queda registrada como anulada y deja de contar en la caja.',
+            text: 'Total: ' + formatoBs(ticket.total) + '. La venta no se borra: queda registrada como anulada y deja de contar en la caja.',
             icon: 'warning',
             input: 'textarea',
             inputPlaceholder: 'Motivo de la anulación (obligatorio)',

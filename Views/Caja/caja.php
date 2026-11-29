@@ -61,9 +61,9 @@ getModal('modalCaja', $data); ?>
                                             <th>Responsable</th>
                                             <th>Fecha apertura</th>
                                             <th>Fecha cierre</th>
-                                            <th>Esperado (Bs)</th>
-                                            <th>Declarado (Bs)</th>
-                                            <th>Diferencia (Bs)</th>
+                                            <th>Esperado</th>
+                                            <th>Declarado</th>
+                                            <th>Diferencia</th>
                                             <th>Resultado</th>
                                         </tr>
                                     </thead>

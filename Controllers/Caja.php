@@ -37,7 +37,7 @@ class Caja extends Controllers
         echo json_encode([
             'abierta' => true,
             'id_caja' => (int) $cajaAbierta['id_caja'],
-            'fecha_apertura' => date('d/m/Y H:i', strtotime($cajaAbierta['fecha_apertura'])),
+            'fecha_apertura' => formatoFecha($cajaAbierta['fecha_apertura']),
             'ventas' => (int) $resumen['cantidad_tickets'],
             // El QR no entra al cajón: mostrarlo ayuda a no sumarlo al contar el efectivo
             'cobrado_qr' => round((float) $resumen['total_qr'], 2),

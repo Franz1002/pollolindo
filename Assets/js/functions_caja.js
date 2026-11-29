@@ -24,11 +24,12 @@ document.addEventListener('DOMContentLoaded', function () {
         "columns": [
             { data: "id_caja" },
             { data: "responsable", render: $.fn.dataTable.render.text() },
-            { data: "fecha_apertura" },
-            { data: "fecha_cierre" },
-            { data: "efectivo_esperado" },
-            { data: "efectivo_declarado" },
-            { data: "diferencia" },
+            // Se ve con el formato común; para ordenar se usa el dato sin formato
+            { data: "fecha_apertura", render: (f, modo) => modo === 'display' ? formatoFecha(f) : f },
+            { data: "fecha_cierre", render: (f, modo) => modo === 'display' ? (formatoFecha(f) || '—') : f },
+            { data: "efectivo_esperado", render: (m, modo) => modo === 'display' ? formatoBs(m) : Number(m) },
+            { data: "efectivo_declarado", render: (m, modo) => modo === 'display' ? formatoBs(m) : Number(m) },
+            { data: "diferencia", render: (d, modo) => modo === 'display' ? textoDiferencia(d) : Number(d) },
             { data: "estado_texto" }
         ],
         "responsive": true,
@@ -48,8 +49,10 @@ if (params.get('aviso') === 'caja_cerrada') {
     window.history.replaceState({}, document.title, window.location.pathname);
 }
 
-function bs(monto) {
-    return 'Bs ' + Number(monto).toFixed(2);
+// "Sobran Bs 28.00", "Faltan Bs 5.00" o "Cuadra", como en el arqueo
+function textoDiferencia(diferencia) {
+    const d = Number(diferencia) || 0;
+    return d === 0 ? 'Cuadra' : (d < 0 ? 'Faltan ' : 'Sobran ') + formatoBs(Math.abs(d));
 }
 
 function cargarEstadoCaja() {
@@ -65,7 +68,7 @@ function cargarEstadoCaja() {
                 document.getElementById('panelCajaAbierta').style.display = 'block';
                 document.getElementById('cajaFechaApertura').textContent = data.fecha_apertura;
                 document.getElementById('cajaVentas').textContent = data.ventas;
-                document.getElementById('cajaCobradoQr').textContent = bs(data.cobrado_qr);
+                document.getElementById('cajaCobradoQr').textContent = formatoBs(data.cobrado_qr);
                 const enlace = document.getElementById('enlaceArqueoParcial');
                 if (enlace) {
                     enlace.href = base_url + '/Reportes/arqueoCaja/' + data.id_caja;
@@ -102,7 +105,7 @@ function abrirModalCierreCaja() {
     mostrarPasoCierre('monto');
     // Recordar lo que entró por QR evita sumarlo al efectivo
     const qr = estadoCaja ? Number(estadoCaja.cobrado_qr) : 0;
-    document.getElementById('cierreQr').textContent = qr > 0 ? 'No sumes los ' + bs(qr) + ' que entraron por QR.' : '';
+    document.getElementById('cierreQr').textContent = qr > 0 ? 'No sumes los ' + formatoBs(qr) + ' que entraron por QR.' : '';
 
     if (!modalCierreCaja) {
         modalCierreCaja = new bootstrap.Modal(document.getElementById('modalCierreCaja'));
@@ -131,7 +134,7 @@ function revisarCierre(e) {
         return;
     }
     document.getElementById('cierreError').textContent = '';
-    document.getElementById('cierreMonto').textContent = bs(monto);
+    document.getElementById('cierreMonto').textContent = formatoBs(monto);
     mostrarPasoCierre('confirmar');
     document.getElementById('btnConfirmarCierre').focus();
 }
@@ -173,12 +176,11 @@ function confirmarCierre() {
 // La cajera solo ve lo que contó; el administrador ve el resultado y puede abrir el arqueo
 function avisarCierre(result) {
     if (result.diferencia === undefined) {
-        Swal.fire({ icon: 'success', title: 'Caja cerrada', text: 'Efectivo contado: ' + bs(result.contado) })
+        Swal.fire({ icon: 'success', title: 'Caja cerrada', text: 'Efectivo contado: ' + formatoBs(result.contado) })
             .then(() => location.reload());
         return;
     }
-    const diferencia = Number(result.diferencia);
-    const resultado = diferencia === 0 ? 'Cuadra' : (diferencia < 0 ? 'Faltan ' : 'Sobran ') + bs(Math.abs(diferencia));
+    const resultado = textoDiferencia(result.diferencia);
     Swal.fire({
         icon: result.es_anomalia ? 'warning' : 'success',
         title: 'Caja cerrada',

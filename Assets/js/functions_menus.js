@@ -156,7 +156,7 @@ function viewMenu(idMenu) {
             if (response.status) {
                 const menu = response.data[0];
                 $('#verNombre').text(menu.nombre_menu);
-                $('#verPrecio').text(menu.precio_menu);
+                $('#verPrecio').text(formatoBs(menu.precio_menu));
                 $('#verDescripcion').text(menu.detalle_menu);
                 $('#verImagen').attr('src', base_url + "/Assets/images/imgMenu/" + menu.img_menu);
 
@@ -183,8 +183,8 @@ function verHistorialPrecios(idMenu) {
             const cambios = res.data;
             document.getElementById('tituloHistorial').textContent = 'Historial de precios: ' + res.producto.nombre_menu;
             document.getElementById('historialResumen').textContent = cambios.length > 0
-                ? 'Precio actual: Bs ' + res.producto.precio_menu + '. ' + (cambios.length === 1 ? '1 cambio' : cambios.length + ' cambios') + ', del más reciente al más antiguo.'
-                : 'Precio actual: Bs ' + res.producto.precio_menu + '. Todavía no tiene cambios de precio: se anotan desde esta versión del sistema.';
+                ? 'Precio actual: ' + formatoBs(res.producto.precio_menu) + '. ' + (cambios.length === 1 ? '1 cambio' : cambios.length + ' cambios') + ', del más reciente al más antiguo.'
+                : 'Precio actual: ' + formatoBs(res.producto.precio_menu) + '. Todavía no tiene cambios de precio: se anotan desde esta versión del sistema.';
             document.getElementById('historialTabla').style.display = cambios.length > 0 ? '' : 'none';
 
             // Cada dato se pone como texto, nunca como HTML
@@ -193,8 +193,8 @@ function verHistorialPrecios(idMenu) {
             cambios.forEach(cambio => {
                 const diferencia = parseFloat(cambio.precio_nuevo) - parseFloat(cambio.precio_anterior);
                 const fila = document.createElement('tr');
-                [cambio.fecha, 'Bs ' + cambio.precio_anterior, 'Bs ' + cambio.precio_nuevo,
-                    (diferencia > 0 ? '+' : '') + diferencia.toFixed(2), cambio.usuario].forEach((texto, i) => {
+                [formatoFecha(cambio.fecha), formatoBs(cambio.precio_anterior), formatoBs(cambio.precio_nuevo),
+                    (diferencia > 0 ? 'Sube ' : 'Baja ') + formatoBs(Math.abs(diferencia)), cambio.usuario].forEach((texto, i) => {
                     const celda = document.createElement('td');
                     celda.textContent = texto;
                     if (i === 3) {
@@ -266,7 +266,7 @@ $(document).ready(function () {
             { "data": "id_menu" },
             // Los textos que escribe el usuario se muestran como texto, nunca como HTML
             { "data": "nombre_menu", "render": $.fn.dataTable.render.text() },
-            { "data": "precio_menu" },
+            { "data": "precio_menu", "render": (precio, modo) => modo === 'display' ? formatoBs(precio) : Number(precio) },
             { "data": "nombre_categoria", "render": $.fn.dataTable.render.text() },
             { "data": "detalle_menu", "render": $.fn.dataTable.render.text() },
             {
