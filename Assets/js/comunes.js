@@ -28,6 +28,11 @@ function formatoBs(monto) {
     return 'Bs ' + formatoNumero(monto);
 }
 
+// 1234.5 → "1,235": un monto sin centavos, para los rótulos de una gráfica
+function formatoEntero(monto) {
+    return formatoNumero(Math.round(Number(monto) || 0)).slice(0, -3);
+}
+
 // "2026-11-26 23:14:05" (como lo guarda la base) → "26/11/2026 23:14"; "2026-11-26" → "26/11/2026".
 // Sin fecha, texto vacío; lo que no es una fecha se devuelve tal cual
 function formatoFecha(fecha) {

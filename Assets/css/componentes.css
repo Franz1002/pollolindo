@@ -558,7 +558,7 @@ table.tabla-sistema td:not(.acciones) > .btn-fila:first-child{ margin-left:0; }
 .rango-fechas .btn{ display:inline-flex; align-items:center; gap:6px; height:44px; }
 
 /* =========================================================
-   PANTALLAS CON UN PANEL (Caja)
+   PANTALLAS CON UN PANEL (Caja, Inicio)
    Debajo de la cabecera: a la izquierda los datos en grande
    y a la derecha el botón principal de la pantalla.
    ========================================================= */
@@ -573,6 +573,9 @@ table.tabla-sistema td:not(.acciones) > .btn-fila:first-child{ margin-left:0; }
 .pantalla-panel{ display:flex; flex-wrap:wrap; align-items:center; gap:18px 40px; }
 .pantalla-panel[hidden]{ display:none; }
 .pantalla-panel .frase{ margin:0; font-size:1.05rem; color:var(--hueso-tenue); }
+/* La misma frase, más chica, donde todavía no hay datos que mostrar */
+.datos-en-columna .frase,
+.grafica .frase{ margin:0; color:var(--hueso-tenue); }
 
 /* Un dato en grande: el rótulo arriba, el número y, si hace falta, una nota debajo */
 .datos-grandes{ display:flex; flex-wrap:wrap; gap:18px 52px; }
@@ -590,3 +593,70 @@ table.tabla-sistema td:not(.acciones) > .btn-fila:first-child{ margin-left:0; }
 .pantalla-acciones .btn{ display:inline-flex; align-items:center; gap:8px; white-space:nowrap; }
 .pantalla-acciones .btn-lg{ padding:13px 26px; font-size:1.05rem; }
 .pantalla-acciones .mdi{ font-size:1.25rem; line-height:1; }
+
+/* Fila con un dato principal (Inicio: "Vendido hoy"): el principal va más grande, y la nota vacía
+   conserva su renglón para que todos los números queden a la misma altura */
+.datos-grandes.con-principal{ align-items:flex-end; }
+.dato-grande.principal .numero{ font-size:3rem; line-height:1.05; }
+.datos-grandes.con-principal .nota:empty{ display:block; }
+.datos-grandes.con-principal .nota:empty::before{ content:"\00a0"; }
+
+/* Datos uno debajo del otro, cada uno con su pie: una nota, un estado y un botón (la tarjeta "Caja" de Inicio) */
+.datos-en-columna{ display:flex; flex-direction:column; gap:22px; }
+.dato-grande .pie{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin-top:8px; }
+.dato-grande .pie .btn-fila{ margin-left:0; }
+.dato-grande.alerta .pie .nota{ color:var(--hueso-opaco); }
+
+/* Título de una parte con un dato a su derecha ("Últimos 14 días" y "Este mes Bs 47,473.00") */
+.seccion-con-dato{ display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 12px; margin-bottom:16px; }
+.seccion-con-dato .pantalla-seccion{ margin:0; }
+.seccion-con-dato .dato{ font-size:0.9rem; color:var(--hueso-tenue); }
+.seccion-con-dato .dato b{ margin-left:6px; font-family:var(--font-display); font-size:1.2rem; font-weight:600; color:var(--hueso); }
+
+/* =========================================================
+   GRÁFICA DE BARRAS (Inicio: lo vendido cada día)
+   La dibuja el script de la pantalla con los datos del servidor.
+   Es una sola serie: las barras van en gris y la de hoy en
+   color, porque es un día sin terminar. Los textos no llevan
+   el color del dato. El valor exacto de cada día sale en un
+   recuadro al pasar el mouse o al llegar con el teclado.
+   ========================================================= */
+.grafica{ position:relative; }
+.grafica-plano{ position:relative; height:190px; margin-left:46px; }
+/* Líneas de referencia, con su número a la izquierda */
+.grafica-linea{ position:absolute; left:0; right:0; height:1px; background:var(--carbon-borde); }
+.grafica-linea span{
+  position:absolute; right:calc(100% + 8px); top:-0.6em;
+  font-family:var(--font-mono); font-size:0.68rem; line-height:1.2; color:var(--hueso-opaco); white-space:nowrap;
+}
+/* Cada día es una columna de alto completo: toda la columna responde al mouse, no solo la barra */
+.grafica-barras{ position:absolute; top:0; right:0; bottom:0; left:0; display:flex; align-items:flex-end; }
+.grafica-dia{
+  flex:1; height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:5px;
+  border-radius:4px 4px 0 0; outline:0;
+}
+.grafica-dia:hover,
+.grafica-dia:focus-visible{ background:rgba(241,233,221,0.05); }
+.grafica-dia:focus-visible{ box-shadow:inset 0 0 0 2px var(--brasa-viva); }
+.grafica-barra{ width:22px; max-width:70%; border-radius:4px 4px 0 0; background:var(--hueso-opaco); }
+.grafica-dia.hoy .grafica-barra{ background:var(--brasa-viva); }
+.grafica-valor{ font-family:var(--font-mono); font-size:0.74rem; line-height:1; color:var(--hueso-tenue); }
+.grafica-dia.hoy .grafica-valor{ font-weight:600; color:var(--hueso); }
+/* Debajo: el día de la semana y el número del día */
+.grafica-pie{ display:flex; margin:8px 0 0 46px; }
+.grafica-pie span{
+  flex:1; display:flex; flex-direction:column; align-items:center;
+  font-family:var(--font-mono); font-size:0.66rem; line-height:1.4; color:var(--hueso-opaco);
+}
+.grafica-pie span b{ font-size:0.78rem; font-weight:500; color:var(--hueso-tenue); }
+.grafica-pie span.hoy,
+.grafica-pie span.hoy b{ font-weight:600; color:var(--hueso); }
+/* El recuadro con el valor exacto: primero el monto y debajo el día */
+.grafica-recuadro{
+  position:absolute; z-index:2; display:flex; flex-direction:column; gap:1px; padding:7px 10px;
+  background:var(--carbon-mas-alto); border:1px solid var(--carbon-borde); border-radius:var(--radius);
+  box-shadow:0 6px 18px rgba(0,0,0,0.35); white-space:nowrap; pointer-events:none;
+}
+.grafica-recuadro[hidden]{ display:none; }
+.grafica-recuadro strong{ font-family:var(--font-display); font-size:1.05rem; font-weight:600; color:var(--hueso); }
+.grafica-recuadro span{ font-size:0.78rem; color:var(--hueso-tenue); }
