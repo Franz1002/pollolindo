@@ -366,6 +366,9 @@ select.form-control option, .form-select option{ background:var(--carbon-alto); 
 }
 
 /* Ventanas de SweetAlert2 */
+/* La plantilla trae estilos de una versión vieja de SweetAlert2 que pisan a los de la instalada: el ícono
+   quedaba pegado al borde de arriba. Aquí recupera su espacio, sin tocar los archivos de template/ */
+.swal2-popup:not(.swal2-toast) .swal2-icon{ margin:2em auto 0.4em !important; }
 .swal2-popup{
   background:var(--carbon-alto) !important;
   border:1px solid var(--carbon-borde);

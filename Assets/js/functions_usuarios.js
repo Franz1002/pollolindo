@@ -134,14 +134,14 @@ async function registrarUsuario(e) {
 
 function deletUser(id) {
     Swal.fire({
-        title: 'Dar de baja al usuario',
+        title: '¿Dar de baja a este usuario?',
         text: 'Ya no podrá entrar al sistema. Sus ventas y cierres de caja se conservan, y lo puedes reactivar desde "De baja".',
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#5B77F5',
         cancelButtonColor: '#FF7272',
         confirmButtonText: 'Sí, dar de baja',
-        cancelButtonText: 'No, cancelar'
+        cancelButtonText: 'Cancelar'
     }).then(async (respuesta) => {
         if (!respuesta.isConfirmed) {
             return;

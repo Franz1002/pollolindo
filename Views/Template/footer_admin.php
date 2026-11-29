@@ -12,6 +12,8 @@
 
 <!-- Cierre de sesión por inactividad -->
 <script src="<?= media(); ?>/js/sesion.js"></script>
+<!-- SweetAlert2 (los avisos): va antes que comunes.js, que le pone los valores comunes -->
+<script src="<?= base_url(); ?>/Assets/js/librerias/sweetalert2.min.js"></script>
 <!-- Piezas comunes a todas las pantallas (por ejemplo, escaparHtml) -->
 <script src="<?= archivoConVersion('Assets/js/comunes.js'); ?>"></script>
 
@@ -21,9 +23,6 @@
 <script src="<?= base_url(); ?>/Assets/js/librerias/bootstrap.min.js"></script>
 <!-- Bootstrap Select -->
 <script src="<?= base_url(); ?>/Assets/js/librerias/bootstrap-select.min.js"></script>
-
-<!-- SweetAlert2 -->
-<script src="<?= base_url(); ?>/Assets/js/librerias/sweetalert2.min.js"></script>
 
 <!-- Scripts adicionales -->
 <script src="<?= base_url_template(); ?>/assets/js/off-canvas.js"></script>

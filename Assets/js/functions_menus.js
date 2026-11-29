@@ -93,7 +93,7 @@ function guardarMenu(e) {
                 ventanaMenu().hide();
                 Swal.fire({
                     icon: 'success',
-                    title: idMenu ? '¡Menú actualizado!' : '¡Menú registrado!',
+                    title: idMenu ? 'Producto actualizado' : 'Producto registrado',
                     text: result.msg,
                 }).then(() => {
                     // Recargar la tabla sin cambiar la página

@@ -36,6 +36,18 @@ function formatoFecha(fecha) {
     return partes[3] + '/' + partes[2] + '/' + partes[1] + (partes[4] ? ' ' + partes[4] + ':' + partes[5] : '');
 }
 
+// ---------- Avisos ----------
+// Todos los avisos del sistema (SweetAlert2) se configuran aquí, una sola vez: botones en español y,
+// al abrirse, la pantalla de atrás no se mueve (por defecto la librería le cambia el alto a la página).
+// Cada aviso puede seguir poniendo sus propios textos ("Sí, anular", "No anular"…)
+if (typeof Swal !== 'undefined') {
+    window.Swal = Swal.mixin({
+        confirmButtonText: 'Aceptar',
+        cancelButtonText: 'Cancelar',
+        heightAuto: false
+    });
+}
+
 // ---------- Tablas ----------
 // Todas las tablas del sistema se crean con crearTabla(): el mismo buscador, los mismos filtros, los
 // mismos botones de fila y el mismo aviso si la lista no carga. El aspecto está en componentes.css.

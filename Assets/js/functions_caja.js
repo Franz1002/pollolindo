@@ -47,7 +47,7 @@ if (params.get('aviso') === 'caja_cerrada') {
     Swal.fire({
         icon: 'info',
         title: 'Primero abre la caja',
-        text: 'Para registrar ventas necesitas aperturar caja.'
+        text: 'Para vender necesitas una caja abierta.'
     });
     // Limpia el parámetro para que no vuelva a salir la alerta si refrescas la página
     window.history.replaceState({}, document.title, window.location.pathname);
@@ -101,9 +101,9 @@ function abrirCaja() {
         .then(response => response.json())
         .then(result => {
             if (result.status) {
-                Swal.fire({ icon: 'success', title: '¡Listo!', text: result.msg }).then(() => location.reload());
+                Swal.fire({ icon: 'success', title: 'Caja abierta', text: result.msg }).then(() => location.reload());
             } else {
-                Swal.fire({ icon: 'warning', title: 'Aviso', text: result.msg });
+                Swal.fire({ icon: 'warning', title: 'Atención', text: result.msg });
             }
         });
 }

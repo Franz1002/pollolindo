@@ -53,7 +53,7 @@ class Caja extends Controllers
             die();
         }
         $this->model->abrirCaja($usuarioId);
-        echo json_encode(['status' => true, 'msg' => 'Caja aperturada correctamente.']);
+        echo json_encode(['status' => true, 'msg' => 'Ya puedes vender.']);
         die();
     }
 
