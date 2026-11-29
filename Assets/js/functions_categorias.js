@@ -1,40 +1,40 @@
 var tableCategorias;
 var modalCategoria;
-var modalVerCategoria;
 
 document.addEventListener('DOMContentLoaded', function () {
-    // Una sola instancia de cada ventana: así se pueden abrir y cerrar sin recargar la página
+    // Una sola instancia de la ventana: así se puede abrir y cerrar sin recargar la página
     modalCategoria = new bootstrap.Modal(document.getElementById('modalFormCategoria'));
-    modalVerCategoria = new bootstrap.Modal(document.getElementById('modalVerCategoria'));
 
-    tableCategorias = $('#tableCategorias').dataTable({
-        "aProcessing": true,
-        "aServerSide": true,
-        "ajax": {
-            "url": base_url + "/Categorias/getCategorias",
-            "dataSrc": "",
-            "error": function (xhr, error, thrown) {
-                console.log('Error cargando datos:', xhr.responseText);
-            }
-        },
-
-        "colReorder": true,
-        "headerCallback": function (thead) {
-            $(thead).find('th').css({
-                'color': '#c1c3ce'
-            });
-        },
-
-        "columns": [
-            { data: "id_categoria" },
+    // Tabla de categorías: el servidor manda solo datos y aquí se decide cómo se ve cada fila
+    tableCategorias = crearTabla('#tableCategorias', {
+        url: base_url + '/Categorias/getCategorias',
+        cuantos: '#cuantasCategorias',
+        buscar: 'Buscar categoría…',
+        vacia: 'Todavía no hay categorías.',
+        columnas: [
             // El nombre y la descripción se muestran como texto, nunca como HTML
-            { data: "nombre_categoria", render: $.fn.dataTable.render.text() },
-            { data: "descripcion_categoria", render: $.fn.dataTable.render.text() },
-            { data: "options" }
+            { data: 'nombre_categoria', render: (nombre, modo) => modo === 'display' ? '<strong>' + escaparHtml(nombre) + '</strong>' : nombre },
+            { data: 'descripcion_categoria', className: 'secundaria', render: (texto, modo) => modo === 'display' ? escaparHtml(texto || '—') : (texto || '') },
+            { data: 'productos', className: 'num', render: (cantidad) => Number(cantidad) },
+            {
+                data: null, className: 'acciones', orderable: false, searchable: false,
+                render: function (dato, modo, c) {
+                    const n = Number(c.productos);
+                    // Con productos adentro no se puede eliminar: el botón se ve apagado y explica por qué
+                    return botonFila('pencil', 'Editar', 'editar') + botonFila('delete-outline', 'Eliminar', 'eliminar', {
+                        quitar: true,
+                        motivoApagado: n > 0
+                            ? 'Tiene ' + (n === 1 ? '1 producto' : n + ' productos') + ' (cuentan los inactivos). Primero '
+                                + (n === 1 ? 'pásalo' : 'pásalos') + ' a otra categoría desde Productos, con el botón Editar.'
+                            : ''
+                    });
+                }
+            }
         ],
-        "responsive": true,
-        "bDestroy": true,
-        "order": [[0, "asc"]]
+        acciones: {
+            editar: (c) => editCategory(c.id_categoria),
+            eliminar: (c) => deletCategory(c.id_categoria)
+        }
     });
 });
 
@@ -42,7 +42,7 @@ function openModalCategoria() {
     // Formulario vacío y con los textos de "nueva", por si antes se abrió para editar
     document.querySelector("#formCategoria").reset();
     document.querySelector('#idCategoria').value = "";
-    document.getElementById("titleModal").innerText = "Nueva Categoría";
+    document.getElementById("titleModal").innerText = "Nueva categoría";
     document.getElementById("btnText").innerText = " Registrar";
     modalCategoria.show();
 }
@@ -81,7 +81,7 @@ function registrarCategoria(e) {
         .then(result => {
             if (result.status) {
                 modalCategoria.hide();
-                tableCategorias.api().ajax.reload();
+                tableCategorias.ajax.reload(null, false);
                 Swal.fire({ icon: 'success', title: idCategoria ? 'Actualizada' : 'Registrada', text: result.msg, timer: 2500 });
             } else {
                 // El servidor dice por qué no se guardó (nombre repetido, demasiado largo...)
@@ -109,24 +109,9 @@ function editCategory(id_categoria) {
             document.getElementById("nombre_categoria").value = data.data.nombre_categoria;
             document.getElementById("descripcion_categoria").value = data.data.descripcion_categoria;
 
-            document.getElementById("titleModal").innerText = "Editar Categoría";
+            document.getElementById("titleModal").innerText = "Editar categoría";
             document.getElementById("btnText").innerText = " Actualizar";
             modalCategoria.show();
-        })
-        .catch(error => console.error('Error:', error));
-}
-
-function viewCategory(id_categoria) {
-    fetch(base_url + '/Categorias/getCategoria/' + id_categoria)
-        .then(response => response.json())
-        .then(data => {
-            if (!data.status) {
-                Swal.fire({ icon: 'warning', title: 'Atención', text: data.msg || 'No se pudo cargar la categoría.' });
-                return;
-            }
-            document.getElementById("verCategoria").textContent = data.data.nombre_categoria;
-            document.getElementById("verDescripcion").textContent = data.data.descripcion_categoria;
-            modalVerCategoria.show();
         })
         .catch(error => console.error('Error:', error));
 }
@@ -134,7 +119,7 @@ function viewCategory(id_categoria) {
 function deletCategory(id_categoria) {
     Swal.fire({
         title: '¿Eliminar esta categoría?',
-        text: 'Solo se puede eliminar una categoría que no tiene productos.',
+        text: 'No tiene productos. Después no se puede deshacer.',
         icon: 'warning',
         showCancelButton: true,
         confirmButtonText: 'Sí, eliminar',
@@ -153,7 +138,7 @@ function deletCategory(id_categoria) {
             .then(response => response.json())
             .then(result => {
                 if (result.status) {
-                    tableCategorias.api().ajax.reload();
+                    tableCategorias.ajax.reload(null, false);
                     Swal.fire({ icon: 'success', title: 'Eliminada', text: result.msg });
                 } else {
                     // Por ejemplo: la categoría todavía tiene productos

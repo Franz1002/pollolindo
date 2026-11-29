@@ -1,47 +1,60 @@
 var tableUsuarios;
 var modalUsuario;
-var modalVerUsuario;
 
 document.addEventListener('DOMContentLoaded', function () {
-    // Una sola instancia de cada ventana: así se pueden abrir y cerrar sin recargar la página
+    // Una sola instancia de la ventana: así se puede abrir y cerrar sin recargar la página
     modalUsuario = new bootstrap.Modal(document.getElementById('modalFormUsuario'));
-    modalVerUsuario = new bootstrap.Modal(document.getElementById('modalVerUsuario'));
 
-    tableUsuarios = $('#tableUsuarios').dataTable({
-        "aProcessing": true,
-        "aServerSide": true,
-        "ajax": {
-            "url": base_url + "/Usuarios/getUsuarios",
-            "dataSrc": "",
-            "error": function (xhr) {
-                console.log('Error cargando datos:', xhr.responseText);
+    // Tabla de usuarios: el servidor manda solo datos y aquí se decide cómo se ve cada fila
+    tableUsuarios = crearTabla('#tableUsuarios', {
+        url: base_url + '/Usuarios/getUsuarios',
+        cuantos: '#cuantosUsuarios',
+        buscar: 'Buscar por nombre o cédula…',
+        vacia: 'Todavía no hay usuarios.',
+        columnas: [
+            {
+                data: 'nombre',
+                render: function (nombre, modo, u) {
+                    const completo = u.nombre + ' ' + u.apellido;
+                    if (modo !== 'display') {
+                        return completo + ' ' + u.email;
+                    }
+                    // Lo que escriben las personas va siempre como texto, nunca como HTML
+                    return '<strong>' + escaparHtml(completo) + '</strong>' + (u.soy_yo ? '<span class="etiqueta">Tú</span>' : '')
+                        + '<span class="tenue">' + escaparHtml(u.email) + '</span>';
+                }
+            },
+            { data: 'cedula', className: 'corto', render: $.fn.dataTable.render.text() },
+            { data: 'celular', className: 'corto', render: (celular, modo) => Number(celular) ? celular : (modo === 'display' ? '—' : '') },
+            { data: 'cargo', className: 'corto', render: $.fn.dataTable.render.text() },
+            {
+                data: 'activo', className: 'corto',
+                render: (activo, modo) => modo === 'display' ? estadoFila(activo, 'Activo', 'De baja') : (activo ? 'Activo' : 'De baja')
+            },
+            {
+                data: null, className: 'acciones', orderable: false, searchable: false,
+                // Un usuario de baja se reactiva desde Editar; nadie se da de baja a sí mismo
+                render: (dato, modo, u) => botonFila('pencil', 'Editar', 'editar')
+                    + (u.activo && !u.soy_yo ? botonFila('account-off-outline', 'Dar de baja', 'baja', { quitar: true }) : '')
             }
-        },
-        "headerCallback": function (thead) {
-            $(thead).find('th').css({ 'color': '#c1c3ce' });
-        },
-        "columns": [
-            { "data": "id" },
-            { "data": "nombre", "render": $.fn.dataTable.render.text() },
-            { "data": "apellido", "render": $.fn.dataTable.render.text() },
-            { "data": "cedula", "render": $.fn.dataTable.render.text() },
-            { "data": "email", "render": $.fn.dataTable.render.text() },
-            { "data": "celular", "render": $.fn.dataTable.render.text() },
-            { "data": "tipo", "render": $.fn.dataTable.render.text() },
-            { "data": "estado" },
-            { "data": "options" }
         ],
-        "responsive": true,
-        "bDestroy": true,
-        "order": [[0, "asc"]]
+        filtros: {
+            activos: { texto: 'Activos', prueba: (u) => u.activo },
+            baja: { texto: 'De baja', prueba: (u) => !u.activo }
+        },
+        filtroInicial: 'activos',
+        fila: (tr, u) => tr.classList.toggle('apagada', !u.activo),
+        acciones: {
+            editar: (u) => editUser(u.id),
+            baja: (u) => deletUser(u.id)
+        }
     });
 });
-
 // Prepara el formulario en modo "nuevo" o "editar"
 function prepararFormulario(esEdicion) {
     document.getElementById('formUsuario').reset();
     document.getElementById('idUsuario').value = '';
-    document.getElementById('modalFormUsuarioLabel').textContent = esEdicion ? 'Actualizar usuario' : 'Nuevo usuario';
+    document.getElementById('modalFormUsuarioLabel').textContent = esEdicion ? 'Editar usuario' : 'Nuevo usuario';
     document.getElementById('btnText').textContent = esEdicion ? ' Actualizar' : ' Registrar';
 
     const password = document.getElementById('password');
@@ -80,7 +93,8 @@ async function editUser(id) {
     document.getElementById('celular').value = u.celular;
     document.getElementById('email').value = u.email;
     document.getElementById('listCargo').value = String(u.tipo);
-    document.getElementById('estado').value = String(u.estado);
+    // En la base, 1 es activo y cualquier otro valor es una baja
+    document.getElementById('estado').value = Number(u.estado) === 1 ? '1' : '0';
     modalUsuario.show();
 }
 
@@ -107,7 +121,7 @@ async function registrarUsuario(e) {
 
         if (result.status) {
             modalUsuario.hide();
-            tableUsuarios.api().ajax.reload();
+            tableUsuarios.ajax.reload(null, false);
             Swal.fire({ icon: 'success', title: esEdicion ? 'Actualizado' : 'Registrado', text: result.msg, timer: 2500 });
         } else {
             Swal.fire({ icon: 'warning', title: 'Atención', text: result.msg });
@@ -118,29 +132,10 @@ async function registrarUsuario(e) {
     }
 }
 
-async function viewUser(id) {
-    const response = await fetch(base_url + '/Usuarios/getUsuario/' + id);
-    const result = await response.json();
-    if (!result.status) {
-        Swal.fire({ icon: 'error', title: 'Error', text: result.msg });
-        return;
-    }
-
-    const u = result.data;
-    // textContent muestra el texto tal cual, sin interpretarlo como HTML
-    document.getElementById('verNombre').textContent = u.nombre;
-    document.getElementById('verApellido').textContent = u.apellido;
-    document.getElementById('verEmail').textContent = u.email;
-    document.getElementById('verCedula').textContent = u.cedula;
-    document.getElementById('verCelular').textContent = u.celular;
-    document.getElementById('verUsuario').textContent = u.nombre_tipo;
-    modalVerUsuario.show();
-}
-
 function deletUser(id) {
     Swal.fire({
         title: 'Dar de baja al usuario',
-        text: 'Ya no podrá entrar al sistema, pero sus ventas y cierres de caja se conservan.',
+        text: 'Ya no podrá entrar al sistema. Sus ventas y cierres de caja se conservan, y lo puedes reactivar desde "De baja".',
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#5B77F5',
@@ -157,7 +152,7 @@ function deletUser(id) {
             const response = await fetch(base_url + '/Usuarios/deleteUsuario', { method: 'POST', body: datos });
             const result = await response.json();
             if (result.status) {
-                tableUsuarios.api().ajax.reload();
+                tableUsuarios.ajax.reload(null, false);
                 Swal.fire({ icon: 'success', title: 'Listo', text: result.msg, timer: 2500 });
             } else {
                 Swal.fire({ icon: 'error', title: 'Error', text: result.msg });

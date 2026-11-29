@@ -1,8 +1,6 @@
 <?php headerAdmin($data);
 getModal('modalProductos', $data); ?>
 
-
-
 <!-- partial -->
 <div class="main-panel">
   <div class="content-wrapper">
@@ -10,30 +8,27 @@ getModal('modalProductos', $data); ?>
       <div class="col-12 grid-margin">
         <div class="card">
           <div class="card-body">
-            <h4 class="card-title text-center">LISTA DE MENU</h4>
-            <button style="width: 30%; height:57px;  display: flex; align-items: center; justify-content: center;" type="button" class="btn btn-dark btn-lg btn-block" onclick=" openModalMenu();">
-              <i class="mdi mdi-account-multiple-plus icon-md" style="margin-right: 8px;"></i>
-              REGISTRAR NUEVO MENU
-            </button>
-            <div class="table-responsive">
-              <table id="tableMenus" class="table table-hover">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>Menu</th>
-                    <th>Precio</th>
-                    <th>Categoria</th>
-                    <th>Descripción</th>
-                    <th>Imagen</th>
-                    <th>Estado</th>
-                    <th>Opciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-
-                </tbody>
-              </table>
+            <!-- Cabecera de la pantalla: título, cuántos hay y el botón principal -->
+            <div class="pantalla-cabecera">
+              <h1>Productos <span class="cuantos" id="cuantosProductos"></span></h1>
+              <button type="button" class="btn-primario" onclick="openModalMenu();">
+                <i class="mdi mdi-plus" aria-hidden="true"></i>Nuevo producto
+              </button>
             </div>
+            <!-- Las filas las pone el script de la pantalla con crearTabla() -->
+            <table id="tableMenus" class="table tabla-sistema">
+              <thead>
+                <tr>
+                  <th>N°</th>
+                  <th>Producto</th>
+                  <th>Categoría</th>
+                  <th class="num">Precio</th>
+                  <th>Estado</th>
+                  <th class="acciones"><span class="sr-only">Acciones</span></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
           </div>
         </div>
       </div>

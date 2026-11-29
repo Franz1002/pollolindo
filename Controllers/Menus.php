@@ -23,31 +23,14 @@ class Menus extends Controllers
 		$this->esAdmin();
 		$arrData = $this->model->selectMenus();
 
-		// Ruta base de las imágenes
-		$baseImageUrl = base_url() . "/Assets/images/imgMenu/";
-
-		for ($i = 0; $i < count($arrData); $i++) {
-			// Agregar la URL completa de la imagen
-			$arrData[$i]['img_menu'] = $baseImageUrl . $arrData[$i]['img_menu'];
-
-			// Construcción de botones
-			$btnView = '<button class="btn btn-outline-info btn-rounded btn-icon" onClick="viewMenu(' . $arrData[$i]['id_menu'] . ')" title="Ver"><i class="mdi mdi-eye"></i></button>';
-			$btnEdit = '<button class="btn btn-outline-success btn-rounded btn-icon" onClick="editMenu(' . $arrData[$i]['id_menu'] . ')" title="Editar"><i class="mdi mdi-pencil"></i></button>';
-			$btnHistorial = '<button class="btn btn-outline-warning btn-rounded btn-icon" onClick="verHistorialPrecios(' . $arrData[$i]['id_menu'] . ')" title="Historial de precios"><i class="mdi mdi-history"></i></button>';
-			// Solo los productos activos se pueden desactivar; un inactivo se reactiva desde Editar
-			$btnDelete = '';
-			if ($arrData[$i]['estado_menu'] == 1) {
-				$btnDelete = '<button class="btn btn-outline-danger btn-rounded btn-icon" onClick="deletMenu(' . $arrData[$i]['id_menu'] . ')" title="Desactivar"><i class="mdi mdi-eye-off"></i></button>';
-			}
-
-			// Agrega las opciones al array
-			$arrData[$i]['options'] = '<div class="text-center">' . $btnView . ' ' . $btnEdit . ' ' . $btnHistorial . ' ' . $btnDelete . '</div>';
+		// Solo datos: los botones y los colores de cada fila los dibuja la pantalla
+		foreach ($arrData as $i => $producto) {
+			$arrData[$i]['img_menu'] = $this->urlDeLaFoto($producto['img_menu']);
 		}
 
 		echo json_encode($arrData, JSON_UNESCAPED_UNICODE);
 		die();
 	}
-
 
 	public function getMenu($id_menu)
 	{
@@ -56,6 +39,8 @@ class Menus extends Controllers
 		if ($id_menu > 0) {
 			$arrData = $this->model->selectMenuById($id_menu);
 			if ($arrData) {
+				// Dirección de la foto, para que el formulario la muestre solo si el producto tiene una
+				$arrData[0]['foto'] = $this->urlDeLaFoto($arrData[0]['img_menu']);
 				$arrResponse = array("status" => true, "data" => $arrData);
 			} else {
 				$arrResponse = array("status" => false, "msg" => "Datos no encontrados");
@@ -233,6 +218,16 @@ class Menus extends Controllers
 	{
 		$valor = $_POST[$campo] ?? '';
 		return is_string($valor) ? $valor : '';
+	}
+
+	// Dirección de la foto de un producto, o texto vacío si no tiene (así ninguna pantalla muestra una imagen rota)
+	private function urlDeLaFoto($archivo): string
+	{
+		$archivo = basename((string) $archivo);
+		if ($archivo === '' || $archivo === 'defect.png' || !is_file(__DIR__ . '/../Assets/images/imgMenu/' . $archivo)) {
+			return '';
+		}
+		return base_url() . '/Assets/images/imgMenu/' . rawurlencode($archivo);
 	}
 
 	private function seEnvioImagen()

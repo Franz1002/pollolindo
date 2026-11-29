@@ -1,8 +1,6 @@
 <?php headerAdmin($data);
 getModal('modalUsuarios', $data); ?>
 
-
-
 <!-- partial -->
 <div class="main-panel">
   <div class="content-wrapper">
@@ -10,30 +8,27 @@ getModal('modalUsuarios', $data); ?>
       <div class="col-12 grid-margin">
         <div class="card">
           <div class="card-body">
-            <h4 class="card-title text-center">LISTA DE USUARIOS</h4>
-            <button style="width: 30%; height:57px;  display: flex; align-items: center; justify-content: center;" type="button" class="btn btn-dark btn-lg btn-block" onclick="openModalUsuario();">
-              <i class="mdi mdi-account-multiple-plus icon-md" style="margin-right: 8px;"></i>
-              REGISTRAR NUEVO USUARIO
-            </button>
-            <br><br>
-            <div class="table-responsive">
-              <table id="tableUsuarios" class="table table-hover">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>Nombres</th>
-                    <th>Apellidos</th>
-                    <th>Cédula</th>
-                    <th>Email</th>
-                    <th>Celular</th>
-                    <th>Cargo</th>
-                    <th>Estado</th>
-                    <th>Opciones</th>
-                  </tr>
-                </thead>
-                <tbody></tbody>
-              </table>
+            <!-- Cabecera de la pantalla: título, cuántos hay y el botón principal -->
+            <div class="pantalla-cabecera">
+              <h1>Usuarios <span class="cuantos" id="cuantosUsuarios"></span></h1>
+              <button type="button" class="btn-primario" onclick="openModalUsuario();">
+                <i class="mdi mdi-plus" aria-hidden="true"></i>Nuevo usuario
+              </button>
             </div>
+            <!-- Las filas las pone el script de la pantalla con crearTabla() -->
+            <table id="tableUsuarios" class="table tabla-sistema">
+              <thead>
+                <tr>
+                  <th>Nombre</th>
+                  <th>Cédula</th>
+                  <th>Celular</th>
+                  <th>Cargo</th>
+                  <th>Estado</th>
+                  <th class="acciones"><span class="sr-only">Acciones</span></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
           </div>
         </div>
       </div>

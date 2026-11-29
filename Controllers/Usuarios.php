@@ -49,26 +49,27 @@ class Usuarios extends Controllers
 	public function getUsuarios()
 	{
 		$this->esAdmin();
-		$arrData = $this->model->selectUsuarios();
+		$yo = (int) $_SESSION['idUsuario']['id'];
 
-		for ($i = 0; $i < count($arrData); $i++) {
-			if ($arrData[$i]['estado'] == 1) {
-				$arrData[$i]['estado'] = '<span class="badge badge-outline-success">Activo</span>';
-			} else {
-				$arrData[$i]['estado'] = '<span class="badge badge-outline-danger">Inactivo</span>';
-			}
-
-			$cargo = $this->model->selectCargosTipo($arrData[$i]['tipo']);
-			$arrData[$i]['tipo'] = $cargo['nombre_tipo'] ?? '';
-
-			$id = intval($arrData[$i]['id']);
-			$btnView = '<button class="btn btn-outline-info btn-rounded btn-icon" onClick="viewUser(' . $id . ')" title="Ver"><i class="mdi mdi-eye"></i></button>';
-			$btnEdit = '<button class="btn btn-outline-success btn-rounded btn-icon" onClick="editUser(' . $id . ')" title="Editar"><i class="mdi mdi-pencil"></i></button>';
-			$btnDelete = '<button class="btn btn-outline-danger btn-rounded btn-icon" onClick="deletUser(' . $id . ')" title="Eliminar"><i class="mdi mdi-delete"></i></button>';
-			$arrData[$i]['options'] = '<div class="text-center">' . $btnView . ' ' . $btnEdit . ' ' . $btnDelete . '</div>';
+		// Solo datos: los botones y los colores de cada fila los dibuja la pantalla
+		$usuarios = [];
+		foreach ($this->model->selectUsuarios() as $fila) {
+			$usuarios[] = [
+				'id' => (int) $fila['id'],
+				'nombre' => $fila['nombre'],
+				'apellido' => $fila['apellido'],
+				'email' => $fila['email'],
+				'cedula' => $fila['cedula'],
+				'celular' => (int) $fila['celular'],
+				'cargo' => $fila['cargo'],
+				// Solo el estado 1 puede entrar al sistema: cualquier otro valor es una baja
+				'activo' => (int) $fila['estado'] === 1,
+				// Nadie se da de baja a sí mismo: la pantalla no muestra ese botón en la fila propia
+				'soy_yo' => (int) $fila['id'] === $yo,
+			];
 		}
 
-		echo json_encode($arrData, JSON_UNESCAPED_UNICODE);
+		echo json_encode($usuarios, JSON_UNESCAPED_UNICODE);
 		die();
 	}
 
@@ -88,7 +89,8 @@ class Usuarios extends Controllers
 		$strCedula = trim($_POST['ci'] ?? '');
 		$intCelular = intval($_POST['celular'] ?? 0);
 		$intTipo = intval($_POST['cargo'] ?? 0);
-		$intEstado = intval($_POST['estado'] ?? 1);
+		// Solo hay dos estados: 1 = activo (puede entrar); cualquier otro valor se guarda como baja (0)
+		$intEstado = intval($_POST['estado'] ?? 1) === 1 ? 1 : 0;
 
 		$error = '';
 		if ($strNombres === '' || $strApellidos === '' || $strCedula === '' || $strEmail === '' || $intTipo <= 0) {
@@ -123,7 +125,7 @@ class Usuarios extends Controllers
 		if ($request) {
 			$arrResponse = array('status' => true, 'msg' => $msgOk);
 		} else {
-			$arrResponse = array('status' => false, 'msg' => 'Ya existe otro usuario con esa cédula o ese correo.');
+			$arrResponse = array('status' => false, 'msg' => 'Ya existe otro usuario con esa cédula o ese correo. Si está dado de baja, búscalo en "De baja" y reactívalo con Editar.');
 		}
 		echo json_encode($arrResponse, JSON_UNESCAPED_UNICODE);
 		die();

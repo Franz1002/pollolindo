@@ -6,12 +6,15 @@ class UsuariosModel extends Mysql
         parent::__construct();
     }
 
-    // Lista de usuarios activos (nunca se envía la contraseña al navegador)
+    // Todos los usuarios con el nombre de su cargo, también los dados de baja: así se pueden
+    // volver a activar desde Editar (nunca se envía la contraseña al navegador)
     public function selectUsuarios()
     {
-        $sql = "SELECT id, nombre, apellido, email, cedula, celular, tipo, estado
-                FROM usuario
-                WHERE estado != 0";
+        $sql = "SELECT u.id, u.nombre, u.apellido, u.email, u.cedula, u.celular, u.estado,
+                       COALESCE(t.nombre_tipo, '') AS cargo
+                FROM usuario u
+                LEFT JOIN tipo t ON t.id_tipo = u.tipo
+                ORDER BY u.id";
         return $this->select_all($sql);
     }
 
@@ -19,12 +22,6 @@ class UsuariosModel extends Mysql
     {
         $sql = "SELECT id_tipo, nombre_tipo FROM tipo";
         return $this->select_all($sql);
-    }
-
-    public function selectCargosTipo($idTipo)
-    {
-        $sql = "SELECT nombre_tipo FROM tipo WHERE id_tipo = ?";
-        return $this->select($sql, [intval($idTipo)]);
     }
 
     public function getSelectUsuario($id)

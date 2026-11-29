@@ -24,14 +24,9 @@ class Categorias extends Controllers
 		$this->esAdmin();
 		$arrData = $this->model->selectCategorias();
 
-		for ($i = 0; $i < count($arrData); $i++) {
-			// Construcción de botones
-			$btnView = '<button class="btn btn-outline-info btn-rounded btn-icon" onClick="viewCategory(' . $arrData[$i]['id_categoria'] . ')" title="Ver"><i class="mdi mdi-eye"></i></button>';
-			$btnEdit = '<button class="btn btn-outline-success btn-rounded btn-icon" onClick="editCategory(' . $arrData[$i]['id_categoria'] . ')" title="Editar"><i class="mdi mdi-pencil"></i></button>';
-			$btnDelete = '<button class="btn btn-outline-danger btn-rounded btn-icon" onClick="deletCategory(' . $arrData[$i]['id_categoria'] . ')" title="Eliminar"><i class="mdi mdi-delete"></i></button>';
-
-			// Agrega las opciones al array
-			$arrData[$i]['options'] = '<div class="text-center">' . $btnView . ' ' . $btnEdit . ' ' . $btnDelete . '</div>';
+		// Solo datos: los botones de cada fila los dibuja la pantalla
+		foreach ($arrData as $i => $categoria) {
+			$arrData[$i]['productos'] = (int) $categoria['productos'];
 		}
 
 		echo json_encode($arrData, JSON_UNESCAPED_UNICODE);

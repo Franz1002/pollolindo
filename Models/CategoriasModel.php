@@ -6,9 +6,13 @@ class CategoriasModel extends Mysql
         parent::__construct();
     }
 
+    // Todas las categorías, cada una con cuántos productos tiene (cuentan también los inactivos)
     public function selectCategorias()
     {
-        $sql = "SELECT * FROM categoria";
+        $sql = "SELECT c.id_categoria, c.nombre_categoria, c.descripcion_categoria,
+                       (SELECT COUNT(*) FROM menu m WHERE m.categoria_id = c.id_categoria) AS productos
+                FROM categoria c
+                ORDER BY c.id_categoria";
         return $this->select_all($sql);
     }
 

@@ -4,7 +4,7 @@
         <div class="modal-content" style="background-color: #13161c;">
             <div class="modal-header">
                 <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
-                <h5 class="modal-title text-center" id="modalFormUsuarioLabel">Nuevo Usuario</h5>
+                <h5 class="modal-title text-center" id="modalFormUsuarioLabel">Nuevo usuario</h5>
             </div>
             <div class="modal-body">
                 <form id="formUsuario" name="formUsuario">
@@ -62,7 +62,7 @@
                                 <label for="estado" class="">Estado</label>
                                 <select class="form-control" id="estado" name="estado" required>
                                     <option value="1">Activo</option>
-                                    <option value="2">Inactivo</option>
+                                    <option value="0">De baja</option>
                                 </select>
                             </div>
                         </div>
@@ -73,71 +73,6 @@
                         </button>&nbsp;&nbsp;&nbsp;
                     </div>
                 </form>
-            </div>
-        </div>
-    </div>
-</div>
-
-
-<!-- Modal Ver Usuario -->
-<div class="modal fade" id="modalVerUsuario" tabindex="-1" aria-labelledby="modalVerUsuarioLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header" style="background: #337ab7;">
-                <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
-                <h5 class="modal-title text-center text-white" id="modalVerUsuarioLabel" style="font-weight: bold; font-size: 20px;">Detalle del usuario</h5>
-            </div>
-            <div class="modal-body">
-                <div class="row">
-                    <div class="col-md-6">
-                        <div class="card mb-2" style="border: 4px solid #007bff; background: #bed8f4;">
-                            <div class="card-body">
-                                <h5 class="card-title font-weight-bold" style="font-size: 20px;">Nombre</h5>
-                                <p class="card-text" id="verNombre"></p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="card mb-2" style="border: 4px solid #007bff; background: #bed8f4;">
-                            <div class="card-body">
-                                <h5 class="card-title font-weight-bold" style="font-size: 20px;">Apellido</h5>
-                                <p class="card-text" id="verApellido"></p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="card mb-2" style="border: 4px solid #007bff; background: #bed8f4;">
-                            <div class="card-body">
-                                <h5 class="card-title font-weight-bold" style="font-size: 20px;">Correo</h5>
-                                <p class="card-text" id="verEmail"></p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="card mb-2" style="border: 4px solid #007bff; background: #bed8f4;">
-                            <div class="card-body">
-                                <h5 class="card-title font-weight-bold" style="font-size: 20px;">Cédula</h5>
-                                <p class="card-text" id="verCedula"></p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="card mb-2" style="border: 4px solid #007bff; background: #bed8f4;">
-                            <div class="card-body">
-                                <h5 class="card-title font-weight-bold" style="font-size: 20px;">Celular</h5>
-                                <p class="card-text" id="verCelular"></p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="card mb-2" style="border: 4px solid #007bff; background: #bed8f4;">
-                            <div class="card-body">
-                                <h5 class="card-title font-weight-bold" style="font-size: 20px;">Tipo</h5>
-                                <p class="card-text" id="verUsuario"></p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
             </div>
         </div>
     </div>

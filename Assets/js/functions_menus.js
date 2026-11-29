@@ -37,6 +37,7 @@ function cargarCategorias(elegida) {
 function openModalMenu() {
     document.getElementById("formMenu").reset();
     document.getElementById("idMenu").value = "";
+    document.getElementById("modalFormMenuLabel").textContent = "Nuevo producto";
     document.getElementById("btnText").textContent = "Registrar";
 
     // Limpiar vista previa de imagen
@@ -129,39 +130,17 @@ function editMenu(idMenu) {
                 $('#estado').val(menu.estado);
                 $('#imgActual').val(menu.img_menu); // Guarda nombre original
 
-                // Mostrar imagen
+                // La foto se muestra solo si el producto tiene una (el servidor manda su dirección, o nada)
                 const imgPreview = document.getElementById("imgPreview");
-                imgPreview.src = base_url + "/Assets/images/imgMenu/" + menu.img_menu;
-                imgPreview.style.display = "block";
+                imgPreview.src = menu.foto || "";
+                imgPreview.style.display = menu.foto ? "block" : "none";
 
                 cargarCategorias(menu.categoria_id);
 
+                document.getElementById("modalFormMenuLabel").textContent = "Editar producto";
                 document.getElementById("btnText").textContent = "Actualizar";
 
                 ventanaMenu().show();
-            }
-        },
-        error: function () {
-            console.log("Error al obtener los datos del menú.");
-        }
-    });
-}
-
-function viewMenu(idMenu) {
-    $.ajax({
-        url: base_url + "/Menus/getMenu/" + idMenu,
-        type: "GET",
-        dataType: "json",
-        success: function (response) {
-            if (response.status) {
-                const menu = response.data[0];
-                $('#verNombre').text(menu.nombre_menu);
-                $('#verPrecio').text(formatoBs(menu.precio_menu));
-                $('#verDescripcion').text(menu.detalle_menu);
-                $('#verImagen').attr('src', base_url + "/Assets/images/imgMenu/" + menu.img_menu);
-
-                const modal = new bootstrap.Modal(document.getElementById("modalVerProducto"));
-                modal.show();
             }
         },
         error: function () {
@@ -250,44 +229,60 @@ function deletMenu(idMenu) {
     });
 }
 
-// Inicialización del DataTable para mostrar los menús
+// Tabla de productos: el servidor manda solo datos y aquí se decide cómo se ve cada fila
+var tableMenus;
 $(document).ready(function () {
-    tableMenus = $('#tableMenus').DataTable({
-        "processing": true,
-        "serverSide": true,
-        "ajax": {
-            "url": base_url + "/Menus/getMenus",
-            "dataSrc": "",
-            "error": function (xhr, error, thrown) {
-                console.log('Error cargando datos:', xhr.responseText);
+    const activo = (p) => Number(p.estado_menu) === 1;
+
+    tableMenus = crearTabla('#tableMenus', {
+        url: base_url + '/Menus/getMenus',
+        cuantos: '#cuantosProductos',
+        buscar: 'Buscar producto o categoría…',
+        vacia: 'Todavía no hay productos.',
+        // En cada columna, "display" es lo que se ve; para buscar y ordenar se usa el dato sin adornos
+        columnas: [
+            { data: 'id_menu', className: 'corto', render: (n, modo) => modo === 'display' ? '<span class="codigo">' + escaparHtml(n) + '</span>' : Number(n) },
+            {
+                data: 'nombre_menu',
+                render: function (nombre, modo, p) {
+                    if (modo !== 'display') {
+                        return nombre + ' ' + (p.detalle_menu || '');
+                    }
+                    // Sin foto no se pide ninguna imagen: va un ícono en su lugar
+                    const foto = p.img_menu
+                        ? '<img src="' + escaparHtml(p.img_menu) + '" alt="" loading="lazy">'
+                        : '<span class="sin-foto"><i class="mdi mdi-food" aria-hidden="true"></i></span>';
+                    return '<div class="celda-producto">' + foto + '<div><strong>' + escaparHtml(nombre) + '</strong>'
+                        + (p.detalle_menu ? '<span class="tenue" title="' + escaparHtml(p.detalle_menu) + '">' + escaparHtml(p.detalle_menu) + '</span>' : '') + '</div></div>';
+                }
+            },
+            { data: 'nombre_categoria', className: 'corto', render: $.fn.dataTable.render.text() },
+            {
+                data: 'precio_menu', className: 'num',
+                render: (precio, modo) => modo === 'display' ? formatoBs(precio) : (modo === 'filter' ? formatoNumero(precio) : Number(precio))
+            },
+            {
+                data: 'estado_menu', className: 'corto',
+                render: (estado, modo, p) => modo === 'display' ? estadoFila(activo(p), 'Activo', 'Inactivo') : (activo(p) ? 'Activo' : 'Inactivo')
+            },
+            {
+                data: null, className: 'acciones', orderable: false, searchable: false,
+                // Solo los activos se pueden desactivar; un inactivo se reactiva desde Editar
+                render: (dato, modo, p) => botonFila('pencil', 'Editar', 'editar') + botonFila('history', 'Precios', 'precios')
+                    + (activo(p) ? botonFila('eye-off-outline', 'Desactivar', 'desactivar', { quitar: true }) : '')
             }
-        },
-        "columns": [
-            { "data": "id_menu" },
-            // Los textos que escribe el usuario se muestran como texto, nunca como HTML
-            { "data": "nombre_menu", "render": $.fn.dataTable.render.text() },
-            { "data": "precio_menu", "render": (precio, modo) => modo === 'display' ? formatoBs(precio) : Number(precio) },
-            { "data": "nombre_categoria", "render": $.fn.dataTable.render.text() },
-            { "data": "detalle_menu", "render": $.fn.dataTable.render.text() },
-            {
-                "data": "img_menu",
-                "render": function (data) {
-                    return `<div style="max-width: 120px; overflow: hidden; display: flex; justify-content: center;">
-                                <img src="${data}" style="width: 100%; height: auto; border-radius: 10px;">
-                            </div>`;
-                }
-            },
-            {
-                "data": "estado_menu",
-                "render": function (data) {
-                    return data == 1 ? '<span class="badge bg-success">Activo</span>'
-                        : '<span class="badge bg-danger">Inactivo</span>';
-                }
-            },
-            { "data": "options" }
         ],
-        "responsive": true,
-        "destroy": true,
-        "order": [[0, "desc"]]
+        filtros: {
+            activos: { texto: 'Activos', prueba: activo },
+            inactivos: { texto: 'Inactivos', prueba: (p) => !activo(p) },
+            todos: { texto: 'Todos', prueba: () => true }
+        },
+        filtroInicial: 'activos',
+        fila: (tr, p) => tr.classList.toggle('apagada', !activo(p)),
+        acciones: {
+            editar: (p) => editMenu(p.id_menu),
+            precios: (p) => verHistorialPrecios(p.id_menu),
+            desactivar: (p) => deletMenu(p.id_menu)
+        }
     });
 });

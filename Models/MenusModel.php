@@ -20,7 +20,8 @@ class MenusModel extends Mysql
     c.nombre_categoria,
     c.descripcion_categoria
 FROM menu m
-JOIN categoria c ON m.categoria_id = c.id_categoria";
+JOIN categoria c ON m.categoria_id = c.id_categoria
+ORDER BY m.id_menu";
         $request = $this->select_all($sql);
         return $request;
     }
