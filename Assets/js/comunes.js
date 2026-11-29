@@ -53,9 +53,12 @@ function botonFila(icono, texto, accion, opciones) {
 }
 
 // Estado de una fila: un punto de color y una palabra ("Activo" en oliva; "Inactivo" o "De baja" en gris,
-// porque no es un error)
-function estadoFila(activo, textoActivo, textoInactivo) {
-    return '<span class="estado ' + (activo ? 'activo' : 'inactivo') + '">'
+// porque no es un error). Con { alerta: true } el segundo estado pide atención (color brasa) y, con
+// "motivo", lo explica al pasar el mouse: por ejemplo, un cierre de caja para revisar
+function estadoFila(activo, textoActivo, textoInactivo, opciones) {
+    const o = opciones || {};
+    return '<span class="estado ' + (activo ? 'activo' : (o.alerta ? 'alerta' : 'inactivo')) + '"'
+        + (!activo && o.motivo ? ' title="' + escaparHtml(o.motivo) + '"' : '') + '>'
         + escaparHtml(activo ? textoActivo : textoInactivo) + '</span>';
 }
 
@@ -71,6 +74,9 @@ function estadoFila(activo, textoActivo, textoInactivo) {
 //   acciones       { nombre: function (fila) }: qué hace cada botón de fila (ver botonFila)
 //   fila           function (tr, fila): para marcar una fila al dibujarla (por ejemplo, apagada)
 //   cuantos        selector del elemento de la cabecera que muestra cuántos hay en total
+//   parametros     function (p): agrega datos a cada pedido de la lista (por ejemplo, las fechas elegidas)
+//   alRecibir      function (respuesta): devuelve la lista cuando el servidor responde algo más que la lista
+//   arriba         selector de la pieza que va a la derecha del buscador cuando no hay filtros (las fechas)
 function crearTabla(selector, opciones) {
     const tabla = document.querySelector(selector);
     const filtros = opciones.filtros || null;
@@ -147,12 +153,18 @@ function crearTabla(selector, opciones) {
         }
     }
 
+    // A la derecha del buscador van los filtros o, si la pantalla lo pide, otra pieza suya (las fechas)
+    const arriba = cajaFiltros || (opciones.arriba ? document.querySelector(opciones.arriba) : null);
+
     const api = $(tabla).DataTable({
         ajax: {
             url: opciones.url,
+            // Datos que acompañan a cada pedido de la lista; sin ellos no se manda nada
+            data: opciones.parametros || undefined,
             // Si llega algo que no es una lista, la tabla queda vacía en vez de fallar
             dataSrc: function (respuesta) {
-                return Array.isArray(respuesta) ? respuesta : [];
+                const filas = opciones.alRecibir ? opciones.alRecibir(respuesta) : respuesta;
+                return Array.isArray(filas) ? filas : [];
             },
             error: function (xhr) {
                 // Con la sesión vencida ya se está volviendo al login; una carga cancelada tampoco es un error
@@ -171,7 +183,7 @@ function crearTabla(selector, opciones) {
         // con pocas páginas sobran)
         layout: {
             topStart: 'search',
-            topEnd: cajaFiltros ? function () { return cajaFiltros; } : null,
+            topEnd: arriba ? function () { return arriba; } : null,
             bottomStart: 'info',
             bottomEnd: { paging: { firstLast: false } }
         },

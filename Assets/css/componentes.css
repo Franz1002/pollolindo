@@ -530,3 +530,26 @@ table.tabla-sistema td .celda-producto .tenue{ display:-webkit-box; -webkit-box-
 
 /* Abajo: cuántas filas se ven (las páginas se esconden si hay una sola) */
 div.dt-container.dt-sistema .dt-info{ font-family:var(--font-mono); font-size:0.8rem; color:var(--hueso-opaco) !important; }
+
+/* Título de una parte de la pantalla, debajo de la cabecera (por ejemplo, "Historial de cierres") */
+.pantalla-seccion{
+  margin:0 0 14px; font-family:var(--font-display); font-size:1.1rem; font-weight:600; line-height:1.3;
+  color:var(--hueso);
+}
+
+/* Estado que pide atención (un cierre de caja para revisar); si trae el motivo, se lee al pasar el mouse */
+.estado.alerta{ color:var(--brasa-viva); }
+.estado[title]{ cursor:help; }
+
+/* Un enlace también puede ser botón de fila (por ejemplo, el que abre un PDF) */
+a.btn-fila,
+a.btn-fila:hover{ text-decoration:none; }
+/* Fuera de la columna de botones, el primero queda alineado con el texto de su columna */
+table.tabla-sistema td:not(.acciones) > .btn-fila:first-child{ margin-left:0; }
+
+/* Rango de fechas: a la derecha del buscador de una tabla (crearTabla, opción "arriba") o en un formulario */
+.rango-fechas{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.rango-fechas label{ margin:0; font-size:0.85rem; font-weight:600; color:var(--hueso-tenue); }
+/* Las fechas y el botón del formulario, a la misma altura que el buscador */
+.rango-fechas input[type="date"]{ width:auto; height:44px; }
+.rango-fechas .btn{ display:inline-flex; align-items:center; gap:6px; height:44px; }

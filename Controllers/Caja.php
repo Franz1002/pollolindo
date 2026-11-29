@@ -148,19 +148,27 @@ class Caja extends Controllers
         return (int) ($_SESSION['idUsuario']['tipo'] ?? 0) === 1;
     }
 
+    // Cierres de caja para el historial: solo datos; cómo se ven lo decide la pantalla
     public function getHistorialCaja()
     {
         $this->esAdmin();
-        $arrData = $this->model->historialCierres(100);
 
-        for ($i = 0; $i < count($arrData); $i++) {
-            $arrData[$i]['estado_texto'] = $arrData[$i]['es_anomalia']
-                ? '<span class="badge badge-outline-danger" title="' . htmlspecialchars($arrData[$i]['motivo_anomalia'] ?? '') . '"><i class="mdi mdi-alert"></i> Revisar</span>'
-                : '<span class="badge badge-outline-success">Normal</span>';
-            $arrData[$i]['responsable'] = trim(($arrData[$i]['nombre'] ?? '') . ' ' . ($arrData[$i]['apellido'] ?? ''));
+        $cierres = [];
+        foreach ($this->model->historialCierres(100) as $caja) {
+            $cierres[] = [
+                'id_caja' => (int) $caja['id_caja'],
+                'cerro' => trim(($caja['nombre'] ?? '') . ' ' . ($caja['apellido'] ?? '')),
+                'fecha_apertura' => $caja['fecha_apertura'],
+                'fecha_cierre' => $caja['fecha_cierre'],
+                'efectivo_esperado' => $caja['efectivo_esperado'],
+                'efectivo_declarado' => $caja['efectivo_declarado'],
+                'diferencia' => $caja['diferencia'],
+                'revisar' => (int) $caja['es_anomalia'] === 1,
+                'motivo' => (string) ($caja['motivo_anomalia'] ?? ''),
+            ];
         }
 
-        echo json_encode($arrData, JSON_UNESCAPED_UNICODE);
+        echo json_encode($cierres, JSON_UNESCAPED_UNICODE);
         die();
     }
 

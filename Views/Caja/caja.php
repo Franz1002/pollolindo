@@ -8,8 +8,8 @@ getModal('modalCaja', $data); ?>
             <div class="col-12 grid-margin">
                 <div class="card">
                     <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-center mb-3">
-                            <h4 class="card-title mb-0">CONTROL DE CAJA</h4>
+                        <div class="pantalla-cabecera">
+                            <h1>Caja</h1>
                             <?php if (!empty($data['es_admin'])) { ?>
                                 <button class="btn btn-outline-secondary" onclick="reentrenarModelo()">
                                     <i class="mdi mdi-brain"></i> Reentrenar modelo IA
@@ -52,24 +52,23 @@ getModal('modalCaja', $data); ?>
                 <div class="col-12 grid-margin">
                     <div class="card">
                         <div class="card-body">
-                            <h4 class="card-title">HISTORIAL DE CIERRES</h4>
-                            <div class="table-responsive">
-                                <table id="tableCaja" class="table table-hover">
-                                    <thead>
-                                        <tr>
-                                            <th>ID</th>
-                                            <th>Responsable</th>
-                                            <th>Fecha apertura</th>
-                                            <th>Fecha cierre</th>
-                                            <th>Esperado</th>
-                                            <th>Declarado</th>
-                                            <th>Diferencia</th>
-                                            <th>Resultado</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody></tbody>
-                                </table>
-                            </div>
+                            <h2 class="pantalla-seccion">Historial de cierres</h2>
+                            <!-- Las filas las pone el script de la pantalla con crearTabla() -->
+                            <table id="tableCaja" class="table tabla-sistema">
+                                <thead>
+                                    <tr>
+                                        <th>N.º</th>
+                                        <th>Cerró</th>
+                                        <th>Apertura</th>
+                                        <th>Cierre</th>
+                                        <th class="num">Esperado</th>
+                                        <th class="num">Contado</th>
+                                        <th class="num">Diferencia</th>
+                                        <th>Resultado</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
                         </div>
                     </div>
                 </div>

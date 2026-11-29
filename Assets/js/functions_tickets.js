@@ -4,6 +4,7 @@ var tableTickets;
 document.addEventListener('DOMContentLoaded', function () {
     const desde = document.getElementById('tk-desde');
     const hasta = document.getElementById('tk-hasta');
+    const hoy = document.getElementById('tk-hoy');
     const resumen = document.getElementById('tk-resumen');
     const aviso = document.getElementById('tk-aviso');
 
@@ -13,122 +14,121 @@ document.addEventListener('DOMContentLoaded', function () {
     // Cuenta letras: un punto o unos espacios no valen como motivo
     const letras = (cadena) => (String(cadena).match(/\p{L}/gu) || []).length;
 
-    tableTickets = $('#tableTickets').DataTable({
-        ajax: {
-            url: base_url + '/Tickets/getTickets',
-            data: function (parametros) {
-                parametros.desde = desde.value;
-                parametros.hasta = hasta.value;
-            },
-            dataSrc: function (respuesta) {
-                aviso.textContent = respuesta.status ? '' : respuesta.msg;
-                const filas = respuesta.status ? respuesta.data : [];
-                // Las ventas anuladas se muestran, pero no suman en el total
-                const vigentes = filas.filter((t) => !esAnulada(t));
-                const anuladas = filas.length - vigentes.length;
-                const total = vigentes.reduce((suma, t) => suma + (parseFloat(t.total) || 0), 0);
-                resumen.textContent = vigentes.length + (vigentes.length === 1 ? ' ticket' : ' tickets')
-                    + ' · ' + formatoBs(total)
-                    + (anuladas ? ' · ' + anuladas + (anuladas === 1 ? ' anulada' : ' anuladas') : '');
-                return filas;
-            }
+    tableTickets = crearTabla('#tableTickets', {
+        url: base_url + '/Tickets/getTickets',
+        // Cada pedido de la lista lleva las fechas elegidas
+        parametros: function (p) {
+            p.desde = desde.value;
+            p.hasta = hasta.value;
         },
-        // En cada columna, "display" es lo que se ve; para ordenar se usa el dato sin formato
-        columns: [
-            { data: 'numero_pedido', className: 'sin-corte', render: (n, modo) => modo === 'display' ? '#' + texto(n) : n },
+        // El servidor responde { status, msg, data }: de ahí salen la lista y el resumen de la cabecera
+        alRecibir: function (respuesta) {
+            const r = respuesta || {};
+            aviso.textContent = r.status ? '' : (r.msg || 'No se pudo leer la lista.');
+            const filas = r.status && Array.isArray(r.data) ? r.data : [];
+            // Las ventas anuladas se muestran, pero no suman en el total
+            const vigentes = filas.filter((t) => !esAnulada(t));
+            const anuladas = filas.length - vigentes.length;
+            const total = vigentes.reduce((suma, t) => suma + (parseFloat(t.total) || 0), 0);
+            resumen.textContent = vigentes.length + (vigentes.length === 1 ? ' ticket' : ' tickets')
+                + ' · ' + formatoBs(total)
+                + (anuladas ? ' · ' + anuladas + (anuladas === 1 ? ' anulada' : ' anuladas') : '');
+            return filas;
+        },
+        // Las fechas van a la derecha del buscador
+        arriba: '#tk-fechas',
+        orden: [],          // se respeta el orden del servidor: lo más reciente primero
+        buscar: 'Buscar pedido o producto…',
+        vacia: 'No hay tickets en esas fechas.',
+        // En cada columna, "display" es lo que se ve; para buscar y ordenar se usa el dato sin adornos
+        columnas: [
+            { data: 'numero_pedido', className: 'corto', render: (n, modo) => modo === 'display' ? '<strong>#' + texto(n) + '</strong>' : n },
             {
-                data: 'fecha_emision',
-                className: 'sin-corte',
+                data: 'fecha_emision', className: 'corto',
                 render: (f, modo) => (modo === 'display' || modo === 'filter') ? texto(formatoFecha(f)) : f
             },
             {
                 data: 'productos',
-                render: function (productos, tipo, fila) {
-                    let salida = texto(productos || 'Sin detalle');
-                    if (fila.nota_pedido) {
-                        salida += '<br><small class="text-muted">Nota: ' + texto(fila.nota_pedido) + '</small>';
+                render: function (productos, modo, t) {
+                    if (modo !== 'display') {
+                        return (productos || '') + ' ' + (t.nota_pedido || '');
                     }
-                    return salida;
+                    return texto(productos || 'Sin detalle')
+                        + (t.nota_pedido ? '<span class="tenue">Nota: ' + texto(t.nota_pedido) + '</span>' : '');
                 }
             },
             {
-                data: 'tipo_pedido',
-                render: function (tipo, modo, fila) {
+                data: 'tipo_pedido', className: 'corto',
+                render: function (tipo, modo, t) {
                     if (tipo === 'llevar') return 'Para llevar';
-                    if (tipo === 'mesa' && fila.mesa) return 'Mesa ' + texto(fila.mesa);
+                    if (tipo === 'mesa' && t.mesa) return 'Mesa ' + texto(t.mesa);
                     // Tickets antiguos: se anotaba un nombre en lugar de la mesa
-                    return fila.nombre_cliente ? texto(fila.nombre_cliente) : '—';
+                    return t.nombre_cliente ? texto(t.nombre_cliente) : '—';
                 }
             },
             {
-                data: 'metodo_pago',
-                className: 'sin-corte',
-                render: function (metodo) {
-                    if (metodo === 'qr') return '<span class="badge badge-warning">QR</span>';
-                    if (metodo === 'mixto') return '<span class="badge badge-warning">Mixto</span>';
-                    return '<span class="badge badge-info">Efectivo</span>';
+                // El QR y el mixto se resaltan: esa plata no entra completa al cajón
+                data: 'metodo_pago', className: 'corto',
+                render: function (metodo, modo) {
+                    const nombre = metodo === 'qr' ? 'QR' : (metodo === 'mixto' ? 'Mixto' : 'Efectivo');
+                    return modo !== 'display' ? nombre
+                        : '<span class="badge ' + (nombre === 'Efectivo' ? 'badge-info' : 'badge-warning') + '">' + nombre + '</span>';
                 }
             },
             {
                 // El descuento es poco frecuente: va en pequeño bajo el total, sin columna propia
-                data: 'total',
-                className: 'text-right sin-corte',
-                render: function (total, modo, fila) {
+                data: 'total', className: 'num',
+                render: function (total, modo, t) {
+                    if (modo === 'filter') return formatoNumero(total);
                     if (modo !== 'display') return parseFloat(total) || 0;
-                    const descuento = parseFloat(fila.descuento) || 0;
-                    return formatoBs(total)
-                        + (descuento > 0 ? '<br><small class="text-muted">desc. ' + descuento + ' %</small>' : '');
+                    const descuento = parseFloat(t.descuento) || 0;
+                    return formatoBs(total) + (descuento > 0 ? '<span class="tenue">desc. ' + descuento + ' %</span>' : '');
                 }
             },
-            { data: 'cajero', render: (c) => texto(c || '—') },
+            { data: 'cajero', className: 'corto', render: (c) => texto(c || '—') },
             {
-                // Estado de la venta: anulada (con su motivo), o el botón para anularla
-                data: 'estado',
-                orderable: false,
-                className: 'sin-tachar',
-                render: function (estado, modo, fila) {
+                // Estado de la venta: anulada (con su motivo, quién y cuándo), o el botón para anularla
+                data: 'estado', orderable: false, className: 'sin-tachar',
+                render: function (estado, modo, t) {
                     if (estado === 'anulada') {
+                        if (modo !== 'display') return 'Anulada ' + (t.motivo_anulacion || '');
                         return '<span class="badge badge-danger">Anulada</span>'
-                            + '<br><small>' + texto(fila.motivo_anulacion || 'Sin motivo') + '</small>'
-                            + '<br><small class="text-muted">' + texto(fila.anulada_por_nombre || '—')
-                            + ' · ' + texto(formatoFecha(fila.fecha_anulacion)) + '</small>';
+                            + '<span class="tenue">' + texto(t.motivo_anulacion || 'Sin motivo') + '</span>'
+                            + '<span class="tenue">' + texto(t.anulada_por_nombre || '—') + ' · ' + texto(formatoFecha(t.fecha_anulacion)) + '</span>';
                     }
-                    if (parseInt(fila.puede_anular, 10) === 1) {
-                        return '<button type="button" class="btn btn-outline-danger btn-sm tk-anular">Anular</button>';
-                    }
-                    return '';
+                    return modo === 'display' && parseInt(t.puede_anular, 10) === 1
+                        ? botonFila('close-circle-outline', 'Anular', 'anular', { quitar: true })
+                        : '';
                 }
             }
         ],
         // Las ventas anuladas se ven tachadas
-        createdRow: function (fila, datos) {
-            if (esAnulada(datos)) fila.classList.add('fila-anulada');
+        fila: function (tr, t) {
+            if (esAnulada(t)) tr.classList.add('fila-anulada');
         },
-        order: [],          // se respeta el orden del servidor: lo más reciente primero
-        autoWidth: false,   // el ancho lo reparte el navegador: Productos se queda con el espacio libre
-        pageLength: 25,
-        destroy: true
+        acciones: { anular: pedirAnulacion }
     });
+
+    // "Hoy" queda marcado mientras la lista muestra solo el día de hoy
+    function marcarHoy() {
+        hoy.classList.toggle('activo', desde.value === hoy.dataset.hoy && hasta.value === hoy.dataset.hoy);
+    }
 
     function recargar() {
         // Si "hasta" quedó antes que "desde", se igualan
         if (hasta.value < desde.value) hasta.value = desde.value;
+        marcarHoy();
         tableTickets.ajax.reload();
     }
     desde.addEventListener('change', recargar);
     hasta.addEventListener('change', recargar);
-    document.getElementById('tk-hoy').addEventListener('click', function () {
-        desde.value = this.dataset.hoy;
-        hasta.value = this.dataset.hoy;
+    hoy.addEventListener('click', function () {
+        desde.value = hoy.dataset.hoy;
+        hasta.value = hoy.dataset.hoy;
         recargar();
     });
 
     // ---------- Anular una venta ----------
-    $('#tableTickets tbody').on('click', '.tk-anular', function () {
-        const ticket = tableTickets.row(this.closest('tr')).data();
-        if (ticket) pedirAnulacion(ticket);
-    });
-
     function pedirAnulacion(ticket) {
         Swal.fire({
             titleText: '¿Anular el pedido #' + ticket.numero_pedido + '?',
@@ -153,14 +153,14 @@ document.addEventListener('DOMContentLoaded', function () {
             fetch(base_url + '/Tickets/anularVenta', { method: 'POST', body: datos })
                 .then((respuesta) => respuesta.json())
                 .then(function (respuesta) {
-                    Swal.fire(
-                        respuesta.status ? 'Venta anulada' : 'No se anuló',
-                        respuesta.msg,
-                        respuesta.status ? 'success' : 'warning'
-                    );
+                    Swal.fire({
+                        icon: respuesta.status ? 'success' : 'warning',
+                        title: respuesta.status ? 'Venta anulada' : 'No se anuló',
+                        text: respuesta.msg
+                    });
                 })
                 .catch(function () {
-                    Swal.fire('Error', 'No hubo respuesta del sistema. Revisa en la lista si la venta quedó anulada.', 'error');
+                    Swal.fire({ icon: 'error', title: 'Error', text: 'No hubo respuesta del sistema. Revisa en la lista si la venta quedó anulada.' });
                 })
                 .finally(function () {
                     // Se vuelve a leer la lista sin cambiar de página

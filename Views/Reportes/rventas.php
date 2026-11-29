@@ -1,30 +1,30 @@
 <?php headerAdmin($data); ?>
-<?php getModal('modalUsuarios', $data); ?>
-
 
 <!-- partial -->
 <div class="main-panel">
   <div class="content-wrapper">
     <div class="card">
       <div class="card-body">
-        <h4 class="card-title text-center">REPORTE DE VENTAS</h4>
+        <div class="pantalla-cabecera">
+          <h1>Reportes</h1>
+        </div>
 
         <!-- Arqueo de cada caja: la que sigue abierta sale como parcial -->
-        <h5 class="mb-3">Arqueos de caja</h5>
+        <h2 class="pantalla-seccion">Arqueos de caja</h2>
         <?php if (empty($data['cajas'])) { ?>
           <p class="text-muted">Todavía no hay cajas.</p>
         <?php } else { ?>
           <div class="table-responsive mb-4">
-            <table class="table table-hover tabla-fluida">
+            <table class="table tabla-sistema">
               <thead>
                 <tr>
                   <th>N.º</th>
                   <th>Abrió</th>
                   <th>Apertura</th>
                   <th>Cierre</th>
-                  <th class="text-right">Vendido</th>
-                  <th class="text-right">Diferencia</th>
-                  <th></th>
+                  <th class="num">Vendido</th>
+                  <th class="num">Diferencia</th>
+                  <th class="acciones"><span class="sr-only">Arqueo</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -32,22 +32,22 @@
                   $abierta = $caja['estado'] !== 'cerrada';
                   $diferencia = (float) $caja['diferencia']; ?>
                   <tr>
-                    <td><?= sprintf('%06d', $caja['id_caja']); ?></td>
+                    <td class="corto"><span class="codigo"><?= sprintf('%06d', $caja['id_caja']); ?></span></td>
                     <td><?= escapar($caja['abrio'] ?? '-'); ?></td>
-                    <td><?= formatoFecha($caja['fecha_apertura']); ?></td>
-                    <td><?= $abierta ? '<span class="badge badge-outline-warning">Abierta</span>' : formatoFecha($caja['fecha_cierre']); ?></td>
-                    <td class="text-right"><?= formatoBs($caja['vendido']); ?></td>
-                    <td class="text-right">
+                    <td class="corto"><?= formatoFecha($caja['fecha_apertura']); ?></td>
+                    <td class="corto"><?= $abierta ? '<span class="estado activo">Abierta</span>' : formatoFecha($caja['fecha_cierre']); ?></td>
+                    <td class="num"><?= formatoBs($caja['vendido']); ?></td>
+                    <td class="num">
                       <?php if ($abierta) { ?>
-                        -
+                        —
                       <?php } else { ?>
                         <span class="<?= $diferencia < 0 ? 'text-danger' : ($diferencia > 0 ? 'text-warning' : 'text-success'); ?>"><?= $diferencia == 0 ? 'Cuadra' : ($diferencia < 0 ? 'Faltan ' : 'Sobran ') . formatoBs(abs($diferencia)); ?></span>
-                        <?php if ((int) $caja['es_anomalia'] === 1) { ?><span class="badge badge-outline-danger ml-1">Revisar</span><?php } ?>
+                        <?php if ((int) $caja['es_anomalia'] === 1) { ?><span class="estado alerta ml-2">Revisar</span><?php } ?>
                       <?php } ?>
                     </td>
-                    <td class="text-right">
-                      <a class="btn btn-sm btn-outline-primary" href="<?= base_url(); ?>/Reportes/arqueoCaja/<?= (int) $caja['id_caja']; ?>" target="_blank" rel="noopener">
-                        <i class="mdi mdi-file-pdf"></i> <?= $abierta ? 'Ver parcial' : 'Ver arqueo'; ?>
+                    <td class="acciones">
+                      <a class="btn-fila" href="<?= base_url(); ?>/Reportes/arqueoCaja/<?= (int) $caja['id_caja']; ?>" target="_blank" rel="noopener">
+                        <i class="mdi mdi-file-pdf" aria-hidden="true"></i><?= $abierta ? 'Ver parcial' : 'Ver arqueo'; ?>
                       </a>
                     </td>
                   </tr>
@@ -57,31 +57,18 @@
           </div>
         <?php } ?>
 
-        <div class="row">
-          <div class="form-group col-md-12">
-            <form action="<?php echo BASE_URL; ?>/Reportes/reporteArqueoMensual" method="POST" target="_blank" class="col-md-12">
-              <input type="hidden" name="csrf_token" value="<?= csrfToken(); ?>">
-              <div class="form-row form-default">
-                <div class="form-group col-md-4">
-                  <label class="float-label control-label" style="font-size: 17px;">Desde:</label>
-                  <input type="date" name="fechaInicio" class="form-control" required>
-                </div>
-                <div class="form-group col-md-4">
-                  <label class="float-label control-label" style="font-size: 17px;">Hasta:</label>
-                  <input type="date" name="fechaFin" class="form-control" required>
-                </div>
-                <div class="form-group col-md-4 d-flex align-items-end">
-                  <button type="submit" class="btn btn-primary">Generar Reporte Mensual</button>
-                </div>
-              </div>
-            </form>
-
-          </div>
-        </div>
-
-
-
-
+        <!-- Ventas entre dos fechas, en PDF -->
+        <h2 class="pantalla-seccion">Ventas por fechas</h2>
+        <form action="<?= base_url(); ?>/Reportes/reporteArqueoMensual" method="POST" target="_blank" class="rango-fechas">
+          <input type="hidden" name="csrf_token" value="<?= csrfToken(); ?>">
+          <label for="rp-desde">Desde</label>
+          <input type="date" name="fechaInicio" id="rp-desde" class="form-control" required>
+          <label for="rp-hasta">Hasta</label>
+          <input type="date" name="fechaFin" id="rp-hasta" class="form-control" required>
+          <button type="submit" class="btn btn-primary">
+            <i class="mdi mdi-file-pdf" aria-hidden="true"></i> Generar PDF
+          </button>
+        </form>
       </div>
     </div>
   </div>

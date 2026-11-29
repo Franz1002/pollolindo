@@ -9,32 +9,36 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!document.getElementById('tableCaja')) {
         return;
     }
-    tableCaja = $('#tableCaja').dataTable({
-        "aProcessing": true,
-        "aServerSide": true,
-        "ajax": {
-            "url": base_url + "/Caja/getHistorialCaja",
-            "dataSrc": "",
-            "error": function (xhr) {
-                console.log('Error cargando historial de caja:', xhr.responseText);
-                document.querySelector('#tableCaja tbody').innerHTML =
-                    '<tr><td colspan="8" class="text-center">No se pudo cargar el historial. Intenta recargar la página.</td></tr>';
+    // "display" es lo que se ve; para buscar se usa el mismo texto y para ordenar, el dato sin formato
+    const monto = (m, modo) => modo === 'display' ? formatoBs(m) : (modo === 'filter' ? formatoNumero(m) : Number(m));
+    const fecha = (f, modo) => (modo === 'display' || modo === 'filter') ? (formatoFecha(f) || '—') : f;
+    const numero = (n) => String(n).padStart(6, '0');
+    tableCaja = crearTabla('#tableCaja', {
+        url: base_url + '/Caja/getHistorialCaja',
+        orden: [[0, 'desc']],
+        buscar: 'Buscar por persona o fecha…',
+        vacia: 'Todavía no hay cierres de caja.',
+        columnas: [
+            // El número va con seis cifras, como en el arqueo
+            { data: 'id_caja', className: 'corto', render: (n, modo) => modo === 'display' ? '<span class="codigo">' + numero(n) + '</span>' : (modo === 'filter' ? numero(n) : Number(n)) },
+            { data: 'cerro', render: $.fn.dataTable.render.text() },
+            { data: 'fecha_apertura', className: 'corto', render: fecha },
+            { data: 'fecha_cierre', className: 'corto', render: fecha },
+            { data: 'efectivo_esperado', className: 'num', render: monto },
+            { data: 'efectivo_declarado', className: 'num', render: monto },
+            {
+                data: 'diferencia', className: 'num',
+                render: (d, modo) => modo === 'display' ? '<span class="' + claseDiferencia(d) + '">' + textoDiferencia(d) + '</span>'
+                    : (modo === 'filter' ? textoDiferencia(d) : Number(d))
+            },
+            {
+                // "Revisar" explica su motivo al pasar el mouse
+                data: 'revisar', className: 'corto',
+                render: (revisar, modo, caja) => modo === 'display'
+                    ? estadoFila(!revisar, 'Normal', 'Revisar', { alerta: true, motivo: caja.motivo })
+                    : (revisar ? 'Revisar' : 'Normal')
             }
-        },
-        "columns": [
-            { data: "id_caja" },
-            { data: "responsable", render: $.fn.dataTable.render.text() },
-            // Se ve con el formato común; para ordenar se usa el dato sin formato
-            { data: "fecha_apertura", render: (f, modo) => modo === 'display' ? formatoFecha(f) : f },
-            { data: "fecha_cierre", render: (f, modo) => modo === 'display' ? (formatoFecha(f) || '—') : f },
-            { data: "efectivo_esperado", render: (m, modo) => modo === 'display' ? formatoBs(m) : Number(m) },
-            { data: "efectivo_declarado", render: (m, modo) => modo === 'display' ? formatoBs(m) : Number(m) },
-            { data: "diferencia", render: (d, modo) => modo === 'display' ? textoDiferencia(d) : Number(d) },
-            { data: "estado_texto" }
-        ],
-        "responsive": true,
-        "bDestroy": true,
-        "order": [[0, "desc"]]
+        ]
     });
 });
 
@@ -53,6 +57,12 @@ if (params.get('aviso') === 'caja_cerrada') {
 function textoDiferencia(diferencia) {
     const d = Number(diferencia) || 0;
     return d === 0 ? 'Cuadra' : (d < 0 ? 'Faltan ' : 'Sobran ') + formatoBs(Math.abs(d));
+}
+
+// El color de la diferencia: oliva si cuadra, brasa si sobra y óxido si falta
+function claseDiferencia(diferencia) {
+    const d = Number(diferencia) || 0;
+    return d === 0 ? 'text-success' : (d < 0 ? 'text-danger' : 'text-warning');
 }
 
 function cargarEstadoCaja() {
