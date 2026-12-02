@@ -1,79 +1,59 @@
 <!-- Ventana para registrar o editar un producto -->
 <div class="modal fade" id="modalFormMenu" tabindex="-1" aria-labelledby="modalFormMenuLabel" aria-hidden="true">
     <div class="modal-dialog" role="document">
-        <div class="modal-content" style="background-color: #13161c;">
+        <div class="modal-content">
             <div class="modal-header">
                 <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
-                <h5 class="modal-title text-center" id="modalFormMenuLabel">Nuevo producto</h5>
+                <h5 class="modal-title" id="modalFormMenuLabel">Nuevo producto</h5>
             </div>
             <div class="modal-body">
                 <form id="formMenu" name="formMenu" enctype="multipart/form-data">
 
                     <input type="hidden" id="idMenu" name="idMenu" value="">
-                    <input type="hidden" id="imgActual" name="imgActual" value="">
+                    <!-- Huella del producto al abrir Editar: si cambia antes de guardar, el servidor no guarda nada -->
+                    <input type="hidden" id="versionMenu" name="version" value="">
 
                     <div class="row">
-                        <!-- Nombre -->
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="nombre_menu">Nombre del Menú</label>
-                                <input type="text" class="form-control" id="nombre_menu" name="nombre_menu" placeholder="Ingrese el nombre del menú" maxlength="30" required>
-                            </div>
+                        <div class="col-8 form-group">
+                            <label for="nombre_menu">Nombre</label>
+                            <input type="text" class="form-control" id="nombre_menu" name="nombre_menu" placeholder="Como sale en el ticket" maxlength="30" autocomplete="off" required>
                         </div>
 
-                        <!-- Precio -->
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="precio_menu">Precio del Menú</label>
-                                <input type="number" class="form-control" id="precio_menu" name="precio_menu" placeholder="Ingrese el precio" step="0.01" min="0.01" max="99999.99" required>
-                            </div>
+                        <!-- Texto y no número: así la rueda del mouse no cambia el precio sin querer, y acepta coma -->
+                        <div class="col-4 form-group">
+                            <label for="precio_menu">Precio (Bs)</label>
+                            <input type="text" inputmode="decimal" class="form-control campo-precio" id="precio_menu" name="precio_menu" placeholder="16.50" maxlength="8" autocomplete="off" required>
                         </div>
 
-                        <!-- Categoría -->
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="categoria_id" class="form-label">Categoría</label>
-                                <select id="categoria_id" name="categoria_id" class="form-select" required></select>
-                            </div>
+                        <div class="col-6 form-group">
+                            <label for="categoria_id">Categoría</label>
+                            <select id="categoria_id" name="categoria_id" class="form-control" required></select>
                         </div>
 
-                        <!-- Detalle -->
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="detalle_menu">Detalle del Menú</label>
-                                <textarea class="form-control" id="detalle_menu" name="detalle_menu" placeholder="Ingrese el detalle del menú (opcional)" maxlength="255"></textarea>
-                            </div>
+                        <!-- Solo al editar: un producto nuevo siempre nace activo -->
+                        <div class="col-6 form-group" id="grupoEstado">
+                            <label for="estado">Estado</label>
+                            <select class="form-control" id="estado" name="estado">
+                                <option value="1">Activo</option>
+                                <option value="2">Inactivo</option>
+                            </select>
                         </div>
 
-                        <!-- Imagen -->
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="img_menu">Imagen del Menú</label>
-                                <input type="file" class="form-control" id="img_menu" name="img_menu" accept="image/jpeg,image/png,image/webp">
-                            </div>
-                            <div class="form-group mt-2 text-center">
-                                <img id="imgPreview" src="" alt="Vista previa de imagen" style="max-width: 100%; height: auto; display: none; border-radius: 10px;">
-                            </div>
-
-
-
+                        <div class="col-12 form-group">
+                            <label for="detalle_menu">Descripción <span class="opcional">(opcional)</span></label>
+                            <textarea class="form-control" id="detalle_menu" name="detalle_menu" rows="2" maxlength="255"></textarea>
                         </div>
 
-                        <!-- Estado -->
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="estado">Estado</label>
-                                <select class="form-control" id="estado" name="estado" required>
-                                    <option value="1">Activo</option>
-                                    <option value="2">Inactivo</option>
-                                </select>
-                            </div>
+                        <div class="col-12 form-group">
+                            <label for="img_menu">Foto <span class="opcional">(opcional: JPG, PNG o WEBP, hasta 2 MB)</span></label>
+                            <input type="file" class="form-control" id="img_menu" name="img_menu" accept="image/jpeg,image/png,image/webp">
+                            <img id="imgPreview" class="foto-previa" src="" alt="Foto del producto" hidden>
                         </div>
                     </div>
 
-                    <div class="text-center mt-3">
+                    <div class="text-center">
                         <button id="btnActionFormMenu" onclick="guardarMenu(event);" class="btn btn-primary" type="button">
-                            <i class="mdi mdi-check-circle"></i> <span id="btnText">Registrar</span>
+                            <i class="mdi mdi-check-circle" aria-hidden="true"></i> Guardar
                         </button>
                     </div>
 
@@ -84,10 +64,6 @@
 </div>
 
 <!-- Historial de precios de un producto: se llena desde functions_menus.js -->
-<style>
-    .historial-sube{ color:var(--oxido-claro); }
-    .historial-baja{ color:var(--oliva-claro); }
-</style>
 <div class="modal fade" id="modalHistorialPrecios" tabindex="-1" aria-labelledby="tituloHistorial" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">

@@ -44,26 +44,18 @@ function openModalCategoria() {
     document.querySelector("#formCategoria").reset();
     document.querySelector('#idCategoria').value = "";
     document.getElementById("titleModal").innerText = "Nueva categoría";
-    document.getElementById("btnText").innerText = "Registrar";
     modalCategoria.show();
 }
 
-// Guarda la categoría del formulario: la crea, o la actualiza si se abrió con Editar
-function registrarCategoria(e) {
+// Guarda la categoría del formulario: la crea, o la actualiza si se abrió con Editar.
+// Las reglas (nombre obligatorio, sin repetir...) las revisa el servidor, que responde con el motivo
+function guardarCategoria(e) {
     e.preventDefault();
 
     const idCategoria = document.getElementById("idCategoria").value;
-    const nombreCategoria = document.getElementById("nombre_categoria").value.trim();
-    const descripcionCategoria = document.getElementById("descripcion_categoria").value.trim();
-
-    if (nombreCategoria === "" || descripcionCategoria === "") {
-        Swal.fire({ icon: 'warning', title: 'Atención', text: 'Escribe el nombre y la descripción.' });
-        return;
-    }
-
     const formData = new FormData();
-    formData.append("nombre", nombreCategoria);
-    formData.append("descripcion", descripcionCategoria);
+    formData.append("nombre", document.getElementById("nombre_categoria").value.trim());
+    formData.append("descripcion", document.getElementById("descripcion_categoria").value.trim());
     let direccion = '/Categorias/registrarCategoria';
     if (idCategoria) {
         formData.append("id_categoria", idCategoria);
@@ -80,7 +72,7 @@ function registrarCategoria(e) {
             if (result.status) {
                 modalCategoria.hide();
                 tableCategorias.ajax.reload(null, false);
-                Swal.fire({ icon: 'success', title: idCategoria ? 'Actualizada' : 'Registrada', text: result.msg, timer: 2500 });
+                Swal.fire({ icon: 'success', title: idCategoria ? 'Categoría actualizada' : 'Categoría registrada', text: result.msg });
             } else {
                 // El servidor dice por qué no se guardó (nombre repetido, demasiado largo...)
                 Swal.fire({ icon: 'warning', title: 'Atención', text: result.msg });
@@ -102,13 +94,15 @@ function editCategory(id_categoria) {
             }
             document.getElementById("idCategoria").value = data.data.id_categoria;
             document.getElementById("nombre_categoria").value = data.data.nombre_categoria;
-            document.getElementById("descripcion_categoria").value = data.data.descripcion_categoria;
+            document.getElementById("descripcion_categoria").value = data.data.descripcion_categoria || "";
 
             document.getElementById("titleModal").innerText = "Editar categoría";
-            document.getElementById("btnText").innerText = "Actualizar";
             modalCategoria.show();
         })
-        .catch(error => console.error('Error:', error));
+        .catch(error => {
+            console.error('Error:', error);
+            Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo abrir la categoría. Revisa la conexión e inténtalo de nuevo.' });
+        });
 }
 
 function deletCategory(id_categoria) {
@@ -134,7 +128,7 @@ function deletCategory(id_categoria) {
             .then(result => {
                 if (result.status) {
                     tableCategorias.ajax.reload(null, false);
-                    Swal.fire({ icon: 'success', title: 'Eliminada', text: result.msg });
+                    Swal.fire({ icon: 'success', title: 'Categoría eliminada', text: result.msg });
                 } else {
                     // Por ejemplo: la categoría todavía tiene productos
                     Swal.fire({ icon: 'warning', title: 'No se puede eliminar', text: result.msg });

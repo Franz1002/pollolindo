@@ -39,7 +39,7 @@ class Categorias extends Controllers
 		$idCategoria = intval($id_categoria);
 		$arrData = $idCategoria > 0 ? $this->model->getSelectCategoria($idCategoria) : false;
 		if (empty($arrData)) {
-			$this->responder(false, 'Datos no encontrados.');
+			$this->responder(false, 'La categoría no existe.');
 		}
 		echo json_encode(['status' => true, 'data' => $arrData], JSON_UNESCAPED_UNICODE);
 		die();
@@ -53,8 +53,6 @@ class Categorias extends Controllers
 		}
 
 		[$nombre, $descripcion] = $this->datosDeLaCategoria();
-		// Cada palabra empieza con mayúscula, como se venía guardando
-		$nombre = convertirPalabrasAMayuscula($nombre);
 
 		try {
 			$idNueva = $this->model->registerCategoria($nombre, $descripcion);
@@ -63,7 +61,7 @@ class Categorias extends Controllers
 			$this->responder(false, 'No se pudo guardar la categoría. Inténtalo de nuevo.');
 		}
 		if ($idNueva > 0) {
-			$this->responder(true, 'Categoría registrada correctamente.');
+			$this->responder(true, 'Ya se puede elegir en Productos.');
 		}
 		// El modelo devuelve 0 cuando el nombre ya está usado
 		$this->responder(false, 'Ya existe una categoría con ese nombre.');
@@ -92,7 +90,7 @@ class Categorias extends Controllers
 			$actualizada = false;
 		}
 		if ($actualizada) {
-			$this->responder(true, 'Categoría actualizada correctamente.');
+			$this->responder(true, 'Se guardaron los cambios.');
 		}
 		$this->responder(false, 'No se pudo guardar la categoría. Inténtalo de nuevo.');
 	}
@@ -151,6 +149,8 @@ class Categorias extends Controllers
 			$this->responder(false, 'La descripción puede tener hasta ' . self::LARGO_DESCRIPCION . ' letras y tiene ' . mb_strlen($descripcion) . '.');
 		}
 
+		// La primera letra va en mayúscula, al crear y al editar ("platos de fondo" queda "Platos de fondo")
+		$nombre = mb_strtoupper(mb_substr($nombre, 0, 1)) . mb_substr($nombre, 1);
 		return [$nombre, $descripcion];
 	}
 

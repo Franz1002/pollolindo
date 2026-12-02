@@ -276,6 +276,25 @@ textarea.form-control,
 }
 .form-select{ width:100%; padding:8px 12px; }
 select.form-control option, .form-select option{ background:var(--carbon-alto); color:var(--hueso); }
+/* Lo opcional se dice en la etiqueta, en letra más suave */
+.form-group label .opcional{ color:var(--hueso-opaco); }
+/* Un precio se escribe con números parejos y alineados a la derecha, como en las tablas */
+.form-control.campo-precio{ font-family:var(--font-mono); text-align:right; }
+/* Elegir un archivo: el botón del navegador con los colores del sistema */
+input[type="file"].form-control{ height:auto; padding:6px; }
+input[type="file"].form-control::file-selector-button{
+  background:var(--carbon-mas-alto);
+  color:var(--hueso);
+  border:1px solid var(--carbon-borde);
+  border-radius:var(--radius);
+  padding:4px 12px;
+  margin-right:10px;
+  cursor:pointer;
+  font-family:var(--font-body);
+}
+/* Vista previa de la foto de un producto */
+.foto-previa{ display:block; max-width:100%; max-height:150px; margin-top:10px; border-radius:var(--radius); }
+.foto-previa[hidden]{ display:none; }
 
 /* Listas desplegables (selectores y menú del usuario) */
 .dropdown-menu{
@@ -346,6 +365,9 @@ select.form-control option, .form-select option{ background:var(--carbon-alto); 
 }
 .modal .close:hover{ color:var(--hueso) !important; }
 .modal-backdrop{ background:#120f0d; }
+/* Historial de precios: la diferencia en color (sube / baja) */
+.historial-sube{ color:var(--oxido-claro); }
+.historial-baja{ color:var(--oliva-claro); }
 
 /* ---------- Avisos ---------- */
 .alert{ border-radius:var(--radius); font-family:var(--font-body); }

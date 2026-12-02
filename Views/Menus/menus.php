@@ -16,7 +16,7 @@ getModal('modalProductos', $data); ?>
                   <i class="mdi mdi-tag-text-outline" aria-hidden="true"></i> Cambiar precios
                 </a>
                 <button type="button" class="btn-primario" onclick="openModalMenu();">
-                  <i class="mdi mdi-plus" aria-hidden="true"></i>Nuevo producto
+                  <i class="mdi mdi-plus" aria-hidden="true"></i> Nuevo producto
                 </button>
               </div>
             </div>

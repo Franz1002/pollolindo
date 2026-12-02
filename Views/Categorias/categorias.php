@@ -12,7 +12,7 @@ getModal('modalCategorias', $data); ?>
             <div class="pantalla-cabecera">
               <h1>Categorías <span class="cuantos" id="cuantasCategorias"></span></h1>
               <button type="button" class="btn-primario" onclick="openModalCategoria();">
-                <i class="mdi mdi-plus" aria-hidden="true"></i>Nueva categoría
+                <i class="mdi mdi-plus" aria-hidden="true"></i> Nueva categoría
               </button>
             </div>
             <!-- Las filas las pone el script de la pantalla con crearTabla() -->

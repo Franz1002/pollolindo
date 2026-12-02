@@ -5,6 +5,7 @@ class Menus extends Controllers
 	const LARGO_NOMBRE = 30;
 	const LARGO_DETALLE = 255;
 	const PRECIO_NO_VALIDO = 'Escribe un precio mayor a 0 y menor a 100000, con dos decimales como máximo (por ejemplo 16.50).';
+	const PAGINA_VIEJA = 'La página está desactualizada. Recárgala (F5) e inténtalo de nuevo.';
 
 	public function __construct()
 	{
@@ -54,17 +55,15 @@ class Menus extends Controllers
 	{
 		$this->esAdmin();
 		$id_menu = intval($id_menu);
-		if ($id_menu > 0) {
-			$arrData = $this->model->selectMenuById($id_menu);
-			if ($arrData) {
-				// Dirección de la foto, para que el formulario la muestre solo si el producto tiene una
-				$arrData[0]['foto'] = $this->urlDeLaFoto($arrData[0]['img_menu']);
-				$arrResponse = array("status" => true, "data" => $arrData);
-			} else {
-				$arrResponse = array("status" => false, "msg" => "Datos no encontrados");
-			}
-			echo json_encode($arrResponse, JSON_UNESCAPED_UNICODE);
+		$arrData = $id_menu > 0 ? $this->model->selectMenuById($id_menu) : [];
+		if (empty($arrData)) {
+			$this->responder(false, 'El producto no existe.');
 		}
+		// Dirección de la foto, para que el formulario la muestre solo si el producto tiene una
+		$arrData[0]['foto'] = $this->urlDeLaFoto($arrData[0]['img_menu']);
+		// Huella del producto tal como se abre: al guardar vuelve, y si ya no coincide no se guarda nada
+		$arrData[0]['version'] = $this->model->huella($arrData[0]);
+		echo json_encode(['status' => true, 'data' => $arrData], JSON_UNESCAPED_UNICODE);
 		die();
 	}
 
@@ -110,7 +109,7 @@ class Menus extends Controllers
 			$request_menu = 0;
 		}
 		if ($request_menu > 0) {
-			$this->responder(true, 'Menú registrado correctamente.');
+			$this->responder(true, 'Ya aparece en Vender.');
 		}
 		$this->borrarImagen($img_menu);
 		$this->responder(false, 'No se pudo guardar el producto. Inténtalo de nuevo.');
@@ -130,6 +129,11 @@ class Menus extends Controllers
 		if (empty($actual)) {
 			$this->responder(false, 'El producto no existe.');
 		}
+		// La huella con la que se abrió la ventana: sin ella, la página es de antes de este cambio
+		$huella = $this->texto('version');
+		if (!preg_match('/\A[0-9a-f]{16}\z/', $huella)) {
+			$this->responder(false, self::PAGINA_VIEJA);
+		}
 		$datos = $this->datosDelProducto($intIdMenu);
 
 		$imgAnterior = $actual[0]['img_menu'];
@@ -143,17 +147,24 @@ class Menus extends Controllers
 
 		try {
 			// Quien guarda queda como autor del cambio de precio, si lo hubo
-			$request = $this->model->updateMenu($intIdMenu, $datos['nombre'], $datos['precio'], $datos['categoria'], $datos['detalle'], $img_menu, $datos['estado'], (int) $_SESSION['idUsuario']['id']);
+			$request = $this->model->updateMenu($intIdMenu, $datos['nombre'], $datos['precio'], $datos['categoria'], $datos['detalle'], $img_menu, $datos['estado'], (int) $_SESSION['idUsuario']['id'], $huella);
 		} catch (\Throwable $e) {
 			error_log('No se pudo actualizar el producto ' . $intIdMenu . ': ' . $e->getMessage());
 			$request = null;
+		}
+		// Alguien cambió el producto mientras la ventana estaba abierta: no se guardó nada
+		if ($request && $request['otro_cambio']) {
+			if ($img_menu !== $imgAnterior) {
+				$this->borrarImagen($img_menu);
+			}
+			$this->responder(false, 'Mientras la ventana estaba abierta, este producto cambió (en Cambiar precios, en otra pestaña o por otra persona). No se guardó nada: la ventana ya muestra cómo quedó; vuelve a hacer tu cambio.', ['cambio' => true]);
 		}
 		if ($request) {
 			// Si se cambió la imagen, la anterior ya no sirve
 			if ($img_menu !== $imgAnterior) {
 				$this->borrarImagen($imgAnterior);
 			}
-			$msg = 'Menú actualizado correctamente.';
+			$msg = 'Se guardaron los cambios.';
 			if ($request['cambio_precio']) {
 				$msg .= ' El precio pasó de ' . formatoBs($request['precio_anterior']) . ' a ' . formatoBs($datos['precio']) . ' y el cambio quedó en el historial.';
 			}
@@ -184,7 +195,7 @@ class Menus extends Controllers
 			$antes = $this->leerPrecio($cambio['antes'] ?? null);
 			$nuevo = $this->leerPrecio($cambio['nuevo'] ?? null);
 			if (!is_int($idMenu) || $idMenu <= 0 || isset($cambios[$idMenu]) || $antes === null) {
-				$this->responder(false, 'La página está desactualizada. Recárgala (F5) e inténtalo de nuevo.');
+				$this->responder(false, self::PAGINA_VIEJA);
 			}
 			if ($nuevo === null || $nuevo <= 0) {
 				$this->responder(false, self::PRECIO_NO_VALIDO);
@@ -216,8 +227,11 @@ class Menus extends Controllers
 		$this->esAdmin();
 		if ($_POST) {
 			$intIdMenu = intval($_POST['id_menu'] ?? 0);
+			if ($intIdMenu <= 0 || empty($this->model->selectMenuById($intIdMenu))) {
+				$this->responder(false, 'El producto no existe.');
+			}
 			// No se borra la fila: el producto queda inactivo y deja de salir en Vender
-			$requestDel = $intIdMenu > 0 && $this->model->desactivarMenu($intIdMenu);
+			$requestDel = $this->model->desactivarMenu($intIdMenu);
 			if ($requestDel) {
 				$arrResponse = array('status' => true, 'msg' => 'Producto desactivado. Ya no aparece en Vender.');
 			} else {

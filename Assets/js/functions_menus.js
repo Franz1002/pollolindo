@@ -7,66 +7,65 @@ function ventanaMenu() {
     return modalMenu;
 }
 
+// Cada vez que se abre la ventana (Nuevo o Editar) se cuenta un pedido: una respuesta que llega tarde, de una
+// ventana anterior, no toca la que está abierta ahora
+var pedidoVentana = 0;
+
 // Llena la lista de categorías del formulario y, si se indica, deja elegida una
-function cargarCategorias(elegida) {
-    $.ajax({
-        url: base_url + "/Categorias/getCategorias",
-        type: "GET",
-        dataType: "json",
-        success: function (data) {
-            const select = document.getElementById("categoria_id");
-            select.innerHTML = '<option value="" disabled selected>Seleccione</option>';
-            data.forEach(categoria => {
-                const option = document.createElement("option");
-                option.value = categoria.id_categoria;
-                option.textContent = categoria.nombre_categoria;
-                select.appendChild(option);
-            });
+function cargarCategorias(elegida, pedido) {
+    const select = document.getElementById("categoria_id");
+    return fetch(base_url + "/Categorias/getCategorias")
+        .then(response => response.json())
+        .then(categorias => {
+            if (pedido !== pedidoVentana) {
+                return;
+            }
+            const primera = new Option("Elige una categoría", "", true, true);
+            primera.disabled = true;
+            // new Option pone el nombre como texto, nunca como HTML
+            select.replaceChildren(primera, ...categorias.map(c => new Option(c.nombre_categoria, c.id_categoria)));
             // Al editar, la categoría del producto se elige cuando la lista ya llegó
             if (elegida) {
                 select.value = elegida;
             }
-        },
-        error: function () {
-            console.error("Error al cargar categorías.");
-        }
-    });
+        })
+        .catch(error => {
+            console.error("No se pudieron cargar las categorías:", error);
+            if (pedido === pedidoVentana) {
+                select.replaceChildren(new Option("No se pudo cargar la lista: cierra y vuelve a abrir", "", true, true));
+            }
+        });
 }
 
-// Abrir modal para registrar nuevo menú
+// La foto del formulario se ve solo si hay una
+function mostrarFoto(direccion) {
+    const foto = document.getElementById("imgPreview");
+    foto.src = direccion || "";
+    foto.hidden = !direccion;
+}
+
+// Abre la ventana vacía para registrar un producto nuevo
 function openModalMenu() {
     document.getElementById("formMenu").reset();
     document.getElementById("idMenu").value = "";
+    document.getElementById("versionMenu").value = "";
     document.getElementById("modalFormMenuLabel").textContent = "Nuevo producto";
-    document.getElementById("btnText").textContent = "Registrar";
-
-    // Limpiar vista previa de imagen
-    const imgPreview = document.getElementById("imgPreview");
-    imgPreview.src = "";
-    imgPreview.style.display = "none";
-
-    cargarCategorias();
-
+    // Un producto nuevo siempre nace activo: el estado solo se elige al editar
+    document.getElementById("grupoEstado").hidden = true;
+    mostrarFoto("");
+    cargarCategorias(undefined, ++pedidoVentana);
     ventanaMenu().show();
 }
 
-// Llamar a la función para cargar las categorías
-$(document).ready(function () {
-    cargarCategorias();
-});
-
-// Vista previa cuando se selecciona imagen nueva
+// Vista previa cuando se elige una foto nueva
 document.getElementById("img_menu").addEventListener("change", function () {
-    const file = this.files[0];
-    if (file) {
-        const reader = new FileReader();
-        reader.onload = function (e) {
-            const imgPreview = document.getElementById("imgPreview");
-            imgPreview.src = e.target.result;
-            imgPreview.style.display = "block";
-        };
-        reader.readAsDataURL(file);
+    const archivo = this.files[0];
+    if (!archivo) {
+        return;
     }
+    const lector = new FileReader();
+    lector.onload = (e) => mostrarFoto(e.target.result);
+    lector.readAsDataURL(archivo);
 });
 
 // Guarda el producto del formulario: lo registra, o lo actualiza si se abrió con Editar.
@@ -96,6 +95,17 @@ function guardarMenu(e) {
                     // Recargar la tabla sin cambiar la página
                     tableMenus.ajax.reload(null, false);
                 });
+            } else if (result.cambio) {
+                // Alguien lo cambió mientras la ventana estaba abierta: no se guardó nada. Primero la ventana se
+                // pone al día con lo que quedó (el botón sigue apagado mientras tanto) y después sale el aviso
+                tableMenus.ajax.reload(null, false);
+                return editMenu(idMenu, true).then(alDia => {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'El producto cambió',
+                        text: alDia ? result.msg : 'Mientras la ventana estaba abierta, este producto cambió y no se guardó nada. No se pudo mostrar cómo quedó: cierra la ventana y vuelve a abrir el producto con Editar.'
+                    });
+                });
             } else {
                 // El servidor dice por qué no se guardó (nombre repetido, precio mal escrito...)
                 Swal.fire({ icon: 'warning', title: 'Atención', text: result.msg });
@@ -107,41 +117,51 @@ function guardarMenu(e) {
         }));
 }
 
-// Función para editar menú existente
-function editMenu(idMenu) {
-    $.ajax({
-        url: base_url + "/Menus/getMenu/" + idMenu,
-        type: "GET",
-        dataType: "json",
-        success: function (response) {
-            if (response.status) {
-                const menu = response.data[0];
-
-                $('#idMenu').val(menu.id_menu);
-                $('#nombre_menu').val(menu.nombre_menu);
-                $('#precio_menu').val(menu.precio_menu);
-                $('#detalle_menu').val(menu.detalle_menu);
-                $('#estado').val(menu.estado);
-                $('#imgActual').val(menu.img_menu); // Guarda nombre original
-
-                // La foto se muestra solo si el producto tiene una (el servidor manda su dirección, o nada)
-                const imgPreview = document.getElementById("imgPreview");
-                imgPreview.src = menu.foto || "";
-                imgPreview.style.display = menu.foto ? "block" : "none";
-
-                cargarCategorias(menu.categoria_id);
-
-                document.getElementById("modalFormMenuLabel").textContent = "Editar producto";
-                document.getElementById("btnText").textContent = "Actualizar";
-
-                ventanaMenu().show();
+// Abre la ventana con los datos del producto, tal como están ahora, para editarlo. Devuelve si se pudo.
+// Con "callado" no avisa si falla: lo dice quien la llamó (el aviso del conflicto)
+function editMenu(idMenu, callado) {
+    const pedido = ++pedidoVentana;
+    return fetch(base_url + "/Menus/getMenu/" + idMenu)
+        .then(response => response.json())
+        .then(respuesta => {
+            // Si mientras tanto se abrió otra ventana (Nuevo u otro producto), esta respuesta ya no sirve
+            if (pedido !== pedidoVentana) {
+                return false;
             }
-        },
-        error: function () {
-            console.log("Error al obtener los datos del menú.");
-        }
-    });
+            if (!respuesta.status) {
+                if (!callado) {
+                    Swal.fire({ icon: 'warning', title: 'Atención', text: respuesta.msg || 'No se pudo abrir el producto.' });
+                }
+                return false;
+            }
+            const producto = respuesta.data[0];
+            // Desde cero: si había una foto nueva elegida, no se guardó y se descarta
+            document.getElementById("formMenu").reset();
+            document.getElementById("idMenu").value = producto.id_menu;
+            // La huella vuelve al servidor al guardar: si el producto cambió mientras tanto, no se guarda nada
+            document.getElementById("versionMenu").value = producto.version;
+            document.getElementById("nombre_menu").value = producto.nombre_menu;
+            document.getElementById("precio_menu").value = producto.precio_menu;
+            document.getElementById("detalle_menu").value = producto.detalle_menu || "";
+            document.getElementById("estado").value = producto.estado;
+            document.getElementById("grupoEstado").hidden = false;
+            // La foto se muestra solo si el producto tiene una (el servidor manda su dirección, o nada)
+            mostrarFoto(producto.foto);
+            cargarCategorias(producto.categoria_id, pedido);
+
+            document.getElementById("modalFormMenuLabel").textContent = "Editar producto";
+            ventanaMenu().show();
+            return true;
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            if (!callado && pedido === pedidoVentana) {
+                Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo abrir el producto. Revisa la conexión e inténtalo de nuevo.' });
+            }
+            return false;
+        });
 }
+
 
 // Muestra los cambios de precio del producto, del más reciente al más antiguo
 var modalHistorial = null;
@@ -212,7 +232,7 @@ function deletMenu(idMenu) {
                         Swal.fire({ icon: 'success', title: 'Desactivado', text: result.msg })
                             .then(() => tableMenus.ajax.reload(null, false));
                     } else {
-                        Swal.fire({ icon: 'error', title: 'Error', text: result.msg });
+                        Swal.fire({ icon: 'warning', title: 'Atención', text: result.msg });
                     }
                 })
                 .catch(error => {

@@ -1,6 +1,9 @@
 <?php
 class MenusModel extends Mysql
 {
+    // Lo que se puede cambiar desde Editar: si algo de esto cambia, cambia la huella del producto
+    private const CAMPOS_EDITABLES = ['nombre_menu', 'precio_menu', 'categoria_id', 'detalle_menu', 'img_menu', 'estado'];
+
     public function __construct()
     {
         parent::__construct();
@@ -65,16 +68,36 @@ ORDER BY m.id_menu";
         return $request;
     }
 
+    // Huella de un producto: cambia si cambia cualquiera de sus datos editables. La ventana Editar la recibe
+    // al abrirse y la devuelve al guardar, así el servidor sabe si el producto cambió mientras tanto
+    public function huella(array $producto): string
+    {
+        $valores = array_map(fn($campo) => (string) ($producto[$campo] ?? ''), self::CAMPOS_EDITABLES);
+        return substr(hash('sha256', implode("\x1f", $valores)), 0, 16);
+    }
+
     // Guarda los cambios del producto y, si cambió el precio, deja el cambio en el historial.
     // Las dos cosas van en una sola transacción: o se guardan ambas o ninguna.
+    // $huella es la del producto cuando se abrió la ventana: si ya no coincide (alguien lo cambió mientras
+    // tanto, por ejemplo desde Cambiar precios), no se guarda nada y se devuelve ['otro_cambio' => true].
+    // Si no coincide pero el producto ya tiene justo lo que se quiere guardar (el mismo guardado enviado otra
+    // vez porque no llegó la respuesta), no hay nada que pisar: se responde como guardado, sin tocar nada.
     // Devuelve el precio anterior y si cambió, o null si el producto no existe.
-    public function updateMenu(int $id, string $nombre, float $precio, int $categoria, string $detalle, string $img, int $estado, int $usuarioId)
+    public function updateMenu(int $id, string $nombre, float $precio, int $categoria, string $detalle, string $img, int $estado, int $usuarioId, string $huella)
     {
-        return $this->transaccion(function () use ($id, $nombre, $precio, $categoria, $detalle, $img, $estado, $usuarioId) {
-            // La fila queda bloqueada hasta terminar: si dos personas guardan a la vez, la segunda ve el precio que dejó la primera
-            $actual = $this->select("SELECT precio_menu FROM menu WHERE id_menu = ? FOR UPDATE", [$id]);
+        return $this->transaccion(function () use ($id, $nombre, $precio, $categoria, $detalle, $img, $estado, $usuarioId, $huella) {
+            // La fila queda bloqueada hasta terminar: si dos personas guardan a la vez, la segunda ve lo que dejó la primera
+            $actual = $this->select("SELECT " . implode(', ', self::CAMPOS_EDITABLES) . " FROM menu WHERE id_menu = ? FOR UPDATE", [$id]);
             if (!$actual) {
                 return null;
+            }
+            if (!hash_equals($this->huella($actual), $huella)) {
+                $yaEsta = [$nombre, (int) round($precio * 100), $categoria, $detalle, $img, $estado]
+                    === [(string) $actual['nombre_menu'], (int) round((float) $actual['precio_menu'] * 100), (int) $actual['categoria_id'],
+                        (string) $actual['detalle_menu'], (string) $actual['img_menu'], (int) $actual['estado']];
+                return $yaEsta
+                    ? ['otro_cambio' => false, 'precio_anterior' => $actual['precio_menu'], 'cambio_precio' => false]
+                    : ['otro_cambio' => true];
             }
 
             $sql = "UPDATE menu SET nombre_menu = ?, precio_menu = ?, categoria_id = ?, detalle_menu = ?, img_menu = ?, estado = ?
@@ -82,6 +105,7 @@ ORDER BY m.id_menu";
             $this->update($sql, [$nombre, $precio, $categoria, $detalle, $img, $estado, $id]);
 
             return [
+                'otro_cambio' => false,
                 'precio_anterior' => $actual['precio_menu'],
                 'cambio_precio' => $this->anotarCambioDePrecio($id, $actual['precio_menu'], $precio, $usuarioId),
             ];
