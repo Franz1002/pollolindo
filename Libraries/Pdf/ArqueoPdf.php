@@ -27,6 +27,7 @@ class ArqueoPdf extends DocumentoPdf
         $this->tarjetasDeVentas(48, $datos['ventas'], $datos['total'], $datos['efectivo'], $datos['qr']);
         $y = $this->cuadre(73);
         $y = $this->anuladas($y + 7);
+        $y = $this->salidas($y + 7);
         $this->seccionDeProductos($y + 7, $datos['productos'], $datos['descuentos']['monto'], $datos['total']);
     }
 
@@ -168,7 +169,13 @@ class ArqueoPdf extends DocumentoPdf
         if (!$lista) {
             return $y - 7;
         }
-        $anchos = [16, 16, 20, 101.9, 32];
+        // El título va con su cabecera y al menos una fila: si no entran, la sección empieza en otra hoja
+        if ($y + 7 + 5.6 + 5.4 > self::LIMITE) {
+            $this->hojaNueva();
+            $y = 27;
+        }
+        // La hora lleva también el día si no fue el día en que se abrió la caja ("30/11 23:59")
+        $anchos = [16, 20, 20, 97.9, 32];
         $alin = ['L', 'L', 'R', 'L', 'L'];
         $cabecera = ['Pedido', 'Hora', 'Bs', 'Motivo', 'Autorizó'];
         $this->seccion(self::IZQ, $y, 'Ventas anuladas');
@@ -184,6 +191,58 @@ class ArqueoPdf extends DocumentoPdf
                 $a['motivo_anulacion'] ?? '', $a['autorizo'] ?? '-'], $anchos, $alin, 5.4);
             $this->lineaBajo(self::IZQ, self::ANCHO);
         }
+        return $this->GetY();
+    }
+
+    // Detalle de las salidas del cajón: cuándo, para qué, quién la anotó y cuánto. Las anuladas van tachadas, con
+    // quién las anuló y por qué, y no suman: el total es el mismo que resta el cuadre. Devuelve dónde terminó
+    private function salidas(float $y): float
+    {
+        $lista = $this->d['detalle_salidas'] ?? [];
+        if (!$lista) {
+            return $y - 7;
+        }
+        // El título va con su cabecera, al menos una fila y el total: si no entran, la sección empieza en otra hoja
+        if ($y + 7 + 5.6 + 9.4 + 6 > self::LIMITE) {
+            $this->hojaNueva();
+            $y = 27;
+        }
+        $anchos = [20, 88.9, 45, 32];
+        $alin = ['L', 'L', 'L', 'R'];
+        $cabecera = ['Hora', 'Para qué', 'Anotó', 'Bs'];
+        $this->seccion(self::IZQ, $y, 'Salidas del cajón');
+        $this->SetY($y + 7);
+        $this->fila(self::IZQ, $cabecera, $anchos, $alin, 5.6, 'B', self::CABECERA);
+        $total = 0.0;
+        $hayAnuladas = false;
+        foreach ($lista as $s) {
+            $anulada = $s['estado'] === 'anulada';
+            if ($this->GetY() + ($anulada ? 9.4 : 5.4) + 6 > self::LIMITE) {
+                $this->hojaNueva();
+                $this->SetY(27);
+                $this->fila(self::IZQ, $cabecera, $anchos, $alin, 5.6, 'B', self::CABECERA);
+            }
+            $detalle = trim((string) ($s['detalle'] ?? ''));
+            $this->fila(self::IZQ, [$this->hora($s['fecha']), $s['motivo'] . ($detalle !== '' ? ' · ' . $detalle : ''), $s['quien'] ?? '-',
+                self::bs((float) $s['monto'])], $anchos, $alin, 5.4, '', null, $anulada ? self::GRIS : null);
+            if ($anulada) {
+                $hayAnuladas = true;
+                // Tachada (no se resta del cajón) y, debajo, quién la anuló y por qué
+                $this->dc(self::GRIS);
+                $this->SetLineWidth(0.2);
+                $this->Line(self::IZQ + 20, $this->GetY() - 2.7, self::IZQ + self::ANCHO, $this->GetY() - 2.7);
+                $this->SetX(self::IZQ + 20);
+                $this->SetFont('Helvetica', '', 7.4);
+                $this->tc(self::ROJO);
+                $nota = 'Anulada por ' . ($s['anulo'] ?? '-') . ': ' . trim((string) ($s['motivo_anulacion'] ?? ''));
+                $this->Cell(self::ANCHO - 20, 4, $this->ajustar(self::texto($nota), self::ANCHO - 20));
+                $this->Ln(4);
+            } else {
+                $total += (float) $s['monto'];
+            }
+            $this->lineaBajo(self::IZQ, self::ANCHO);
+        }
+        $this->fila(self::IZQ, ['', 'Total de salidas' . ($hayAnuladas ? ' (sin las anuladas)' : ''), '', self::bs($total)], $anchos, $alin, 6, 'B');
         return $this->GetY();
     }
 }

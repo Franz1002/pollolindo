@@ -73,6 +73,21 @@ class ReportesModel extends Mysql
         return $this->select_all($sql, [$idCaja]);
     }
 
+    // Las salidas de dinero de una caja, en el orden en que se anotaron: cuándo, para qué, quién y cuánto,
+    // y las anuladas con quién las anuló y por qué
+    public function salidasDeCaja(int $idCaja)
+    {
+        $sql = "SELECT s.fecha, s.motivo, s.detalle, s.monto, s.estado, s.motivo_anulacion,
+                       CONCAT(u.nombre, ' ', u.apellido) AS quien,
+                       CONCAT(ua.nombre, ' ', ua.apellido) AS anulo
+                FROM salida_caja s
+                INNER JOIN usuario u ON u.id = s.usuario_id
+                LEFT JOIN usuario ua ON ua.id = s.anulada_por
+                WHERE s.caja_id = ?
+                ORDER BY s.fecha, s.id_salida";
+        return $this->select_all($sql, [$idCaja]);
+    }
+
     // Descuentos de una caja en bolivianos: lo que sumaban los productos menos lo que se cobró
     public function descuentosDeCaja(int $idCaja)
     {

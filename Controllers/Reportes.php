@@ -194,8 +194,12 @@ class Reportes extends Controllers
         $anuladas = $this->model->anuladasDeCaja($idCaja);
         $productos = $this->model->productosDeCaja($idCaja);
         $abierta = $caja['estado'] !== 'cerrada';
-        // Las salidas: las que guardó el cierre, o las de ahora si la caja sigue abierta
-        $salidas = $abierta ? (new CajaModel())->salidasDeCaja($idCaja)['total'] : (float) $caja['total_salidas'];
+        // Las salidas se leen una sola vez: la lista del papel y, con la caja abierta, el total que resta el cuadre
+        // salen de las mismas filas (una salida anotada en ese instante no deja dos totales distintos).
+        // Con la caja cerrada, el total es el que guardó el cierre
+        $detalleSalidas = $this->model->salidasDeCaja($idCaja);
+        $centavosVigentes = array_sum(array_map(fn(array $s) => $s['estado'] === 'vigente' ? (int) round((float) $s['monto'] * 100) : 0, $detalleSalidas));
+        $salidas = $abierta ? $centavosVigentes / 100 : (float) $caja['total_salidas'];
         $fondo = (float) $caja['fondo_inicial'];
 
         $pdf = new ArqueoPdf('P', 'mm', 'Letter');
@@ -221,6 +225,11 @@ class Reportes extends Controllers
             'revisar' => !$abierta && (int) $caja['es_anomalia'] === 1,
             'motivo' => $abierta ? '' : (string) $caja['motivo_anomalia'],
             'anuladas' => $anuladas,
+            // Cada salida del cajón, con su motivo como se dice en las pantallas (gasto, retiro del dueño u otro)
+            'detalle_salidas' => array_map(function (array $salida) {
+                $salida['motivo'] = motivosDeSalida()[$salida['motivo']] ?? $salida['motivo'];
+                return $salida;
+            }, $detalleSalidas),
             'descuentos' => $this->model->descuentosDeCaja($idCaja),
             'productos' => $productos,
             'codigo' => $abierta ? '' : $this->codigoDeVerificacion($caja, $resumen, $anuladas, $productos, $fondo, $salidas),

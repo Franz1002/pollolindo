@@ -44,7 +44,12 @@ class DocumentoPdf extends Fpdf
     public static function texto(string $s): string
     {
         $convertido = @iconv('UTF-8', 'windows-1252//TRANSLIT', $s);
-        return $convertido === false ? '' : $convertido;
+        if ($convertido !== false) {
+            return $convertido;
+        }
+        // Un carácter que esa letra no tiene (un emoji, por ejemplo) sale como "?" y no borra el resto del texto
+        $convertido = @mb_convert_encoding($s, 'Windows-1252', 'UTF-8');
+        return is_string($convertido) ? $convertido : '';
     }
 
     public static function bs(float $monto): string
