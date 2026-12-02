@@ -51,6 +51,9 @@ class Reportes extends Controllers
                 'diferencia' => $abierta ? null : $monto($caja['diferencia']),
                 'revisar' => !$abierta && (int) $caja['es_anomalia'] === 1,
                 'motivo' => $abierta ? '' : (string) $caja['motivo_anomalia'],
+                // Lo que explica el "debe haber": el cambio inicial y las salidas del cajón
+                'fondo' => (float) $caja['fondo_inicial'],
+                'salidas' => (float) $caja['salidas'],
             ];
         }
         header('Content-Type: application/json; charset=utf-8');
@@ -191,6 +194,9 @@ class Reportes extends Controllers
         $anuladas = $this->model->anuladasDeCaja($idCaja);
         $productos = $this->model->productosDeCaja($idCaja);
         $abierta = $caja['estado'] !== 'cerrada';
+        // Las salidas: las que guardó el cierre, o las de ahora si la caja sigue abierta
+        $salidas = $abierta ? (new CajaModel())->salidasDeCaja($idCaja)['total'] : (float) $caja['total_salidas'];
+        $fondo = (float) $caja['fondo_inicial'];
 
         $pdf = new ArqueoPdf('P', 'mm', 'Letter');
         $pdf->generar(array_merge($this->datosDelDocumento(), [
@@ -204,22 +210,27 @@ class Reportes extends Controllers
             'total' => (float) $resumen['total_ventas'],
             'efectivo' => (float) $resumen['total_efectivo'],
             'qr' => (float) $resumen['total_qr'],
-            // Lo esperado, lo contado y la diferencia son los que quedaron guardados al cerrar
-            'esperado' => $abierta ? null : (float) $caja['efectivo_esperado'],
+            'fondo' => $fondo,
+            'salidas' => $salidas,
+            // Lo esperado, lo contado y la diferencia son los que quedaron guardados al cerrar; con la caja
+            // abierta, lo que debería haber ahora
+            'esperado' => $abierta ? round($fondo + (float) $resumen['total_efectivo'] - $salidas, 2) : (float) $caja['efectivo_esperado'],
+            'tolerancia' => $abierta || $caja['tolerancia'] === null ? null : (float) $caja['tolerancia'],
             'contado' => $abierta ? null : (float) $caja['efectivo_declarado'],
             'diferencia' => $abierta ? null : (float) $caja['diferencia'],
             'revisar' => !$abierta && (int) $caja['es_anomalia'] === 1,
+            'motivo' => $abierta ? '' : (string) $caja['motivo_anomalia'],
             'anuladas' => $anuladas,
             'descuentos' => $this->model->descuentosDeCaja($idCaja),
             'productos' => $productos,
-            'codigo' => $abierta ? '' : $this->codigoDeVerificacion($caja, $resumen, $anuladas, $productos),
+            'codigo' => $abierta ? '' : $this->codigoDeVerificacion($caja, $resumen, $anuladas, $productos, $fondo, $salidas),
         ]));
         $pdf->Output('I', sprintf('arqueo_caja_%06d.pdf', $idCaja));
         die();
     }
 
     // Huella de una caja cerrada: si después cambia algún dato de esa caja, el código del papel ya no coincide
-    private function codigoDeVerificacion(array $caja, array $resumen, array $anuladas, array $productos): string
+    private function codigoDeVerificacion(array $caja, array $resumen, array $anuladas, array $productos, float $fondo, float $salidas): string
     {
         $partes = [
             $caja['id_caja'], $caja['fecha_apertura'], $caja['fecha_cierre'],
@@ -228,6 +239,11 @@ class Reportes extends Controllers
             count($anuladas), number_format(array_sum(array_column($anuladas, 'total_venta')), 2, '.', ''),
             number_format(array_sum(array_column($productos, 'subtotal')), 2, '.', ''),
         ];
+        // El cambio inicial y las salidas entran solo si hubo: las cajas de antes conservan el código de su papel
+        if (round($fondo, 2) != 0 || round($salidas, 2) != 0) {
+            $partes[] = number_format($fondo, 2, '.', '');
+            $partes[] = number_format($salidas, 2, '.', '');
+        }
         return strtoupper(implode('-', str_split(substr(hash('sha256', implode('|', $partes)), 0, 12), 4)));
     }
 

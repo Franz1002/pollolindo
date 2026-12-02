@@ -19,7 +19,18 @@ getModal('modalCaja', $data); ?>
                         </div>
 
                         <div class="pantalla-panel" id="panelCajaCerrada" hidden>
-                            <p class="frase">Para vender, primero abre la caja.</p>
+                            <div class="cambio-inicial">
+                                <p class="frase">Para vender, primero abre la caja.</p>
+                                <label for="fondoInicial" class="pregunta">¿Con cuánto cambio empiezas?</label>
+                                <div class="fila-cambio">
+                                    <div class="input-group input-group-lg campo-cambio">
+                                        <div class="input-group-prepend"><span class="input-group-text">Bs</span></div>
+                                        <input type="text" inputmode="decimal" id="fondoInicial" class="form-control campo-precio" maxlength="9" placeholder="0.00" autocomplete="off">
+                                    </div>
+                                    <button type="button" class="btn btn-outline-secondary" onclick="sinCambio()">Sin cambio</button>
+                                </div>
+                                <p class="texto-error" id="fondoError" role="alert"></p>
+                            </div>
                             <div class="pantalla-acciones">
                                 <button type="button" class="btn btn-primary btn-lg" onclick="abrirCaja(this)">
                                     <i class="mdi mdi-lock-open-outline"></i> Abrir caja
@@ -43,6 +54,10 @@ getModal('modalCaja', $data); ?>
                                     <span class="rotulo">Cobrado por QR</span>
                                     <span class="numero" id="cajaCobradoQr"></span>
                                     <span class="nota">No entra al cajón</span>
+                                </div>
+                                <div class="dato-grande">
+                                    <span class="rotulo">Cambio inicial</span>
+                                    <span class="numero" id="cajaFondo"></span>
                                 </div>
                             </div>
                             <div class="pantalla-acciones">

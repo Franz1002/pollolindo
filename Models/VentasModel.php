@@ -67,6 +67,13 @@ class VentasModel extends Mysql
     public function guardarVentaCompleta(array $venta, array $lineas)
     {
         return $this->transaccion(function () use ($venta, $lineas) {
+            // La caja se revisa dentro de la transacción y con bloqueo (compartido, como el que ya pone la llave
+            // foránea al guardar la venta): si se está cerrando en este mismo instante, el cobro espera y, cuando
+            // le toca, la ve cerrada y no guarda nada. Así un cierre nunca deja afuera una venta
+            $caja = $this->select("SELECT estado FROM caja WHERE id_caja = ? LOCK IN SHARE MODE", [$venta['caja_id']]);
+            if (!$caja || $caja['estado'] !== 'abierta') {
+                return ['caja_cerrada' => true];
+            }
             $idVenta = $this->insert(
                 "INSERT INTO venta (usuario_id, fecha_venta, total_venta, caja_id, tipo_pedido, mesa, nota_pedido, metodo_pago, monto_efectivo, monto_qr, clave_cobro)
                  VALUES (?, NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?)",

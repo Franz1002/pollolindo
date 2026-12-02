@@ -15,10 +15,12 @@ class CajaModel extends Mysql
         return $resultado ? $resultado[0] : null;
     }
 
-    public function abrirCaja(int $usuarioId)
+    // La base no admite dos cajas abiertas de la misma persona (índice único de la migración 06): si ya hay
+    // una, el INSERT falla con el error 1062
+    public function abrirCaja(int $usuarioId, float $fondoInicial = 0.0)
     {
-        $sql = "INSERT INTO caja (usuario_id, fecha_apertura, estado) VALUES (?, NOW(), 'abierta')";
-        return $this->insert($sql, [$usuarioId]);
+        $sql = "INSERT INTO caja (usuario_id, fecha_apertura, fondo_inicial, estado) VALUES (?, NOW(), ?, 'abierta')";
+        return $this->insert($sql, [$usuarioId, number_format($fondoInicial, 2, '.', '')]);
     }
 
     // Lo cobrado en una caja. Se cuenta por caja y no por horario: si dos personas tienen
@@ -46,38 +48,88 @@ class CajaModel extends Mysql
         return $resultado ? $resultado[0] : ['cantidad_tickets' => 0, 'total_ventas' => 0, 'total_efectivo' => 0, 'total_qr' => 0, 'num_descuentos' => 0];
     }
 
-    public function cerrarCaja(int $idCaja, float $efectivoEsperado, float $efectivoDeclarado, int $cantidadTickets, int $numDescuentos, int $cerradoPor, ?float $scoreAnomalia, bool $esAnomalia, ?string $motivoAnomalia)
+    // El dinero que salió del cajón durante el turno, sin las salidas anuladas
+    public function salidasDeCaja(int $idCaja): array
     {
-        $diferencia = round($efectivoDeclarado - $efectivoEsperado, 2);
-        $sql = "UPDATE caja SET
-                    fecha_cierre = NOW(),
-                    total_cierre = ?,
-                    efectivo_esperado = ?,
-                    efectivo_declarado = ?,
-                    diferencia = ?,
-                    cantidad_tickets = ?,
-                    num_descuentos = ?,
-                    score_anomalia = ?,
-                    es_anomalia = ?,
-                    motivo_anomalia = ?,
-                    estado = 'cerrada',
-                    cerrado_por = ?
-                WHERE id_caja = ?";
-        return $this->update($sql, [
-            $efectivoEsperado,
-            $efectivoEsperado,
-            $efectivoDeclarado,
-            $diferencia,
-            $cantidadTickets,
-            $numDescuentos,
-            $scoreAnomalia,
-            $esAnomalia ? 1 : 0,
-            $motivoAnomalia,
-            $cerradoPor,
-            $idCaja
-        ]);
+        $fila = $this->select("SELECT COUNT(*) AS cantidad, COALESCE(SUM(monto), 0) AS total FROM salida_caja WHERE caja_id = ? AND estado = 'vigente'", [$idCaja]);
+        return ['cantidad' => (int) ($fila['cantidad'] ?? 0), 'total' => round((float) ($fila['total'] ?? 0), 2)];
     }
 
+    // Cierra la caja abierta de la persona: la bloquea, suma lo que pasó en el turno, compara con lo contado
+    // y guarda todo, en una sola transacción. Devuelve el cierre, o null si no tiene caja abierta.
+    // Debe haber en el cajón = cambio inicial + ventas en efectivo - salidas. Si la diferencia pasa la tolerancia
+    // (en Bs, la pone el dueño), el cierre queda para revisar.
+    // $idCajaVista es la caja que mostraba la pantalla: si la abierta es otra, no se cierra nada y se devuelve ['otra_caja' => true]
+    public function cerrarCajaAbierta(int $usuarioId, int $idCajaVista, float $contado, float $tolerancia): ?array
+    {
+        return $this->transaccion(function () use ($usuarioId, $idCajaVista, $contado, $tolerancia) {
+            // Primero el bloqueo y después las sumas: una anulación que llegue en este instante espera y, cuando
+            // le toca, ve la caja cerrada y no pasa (la anulación bloquea la misma fila)
+            $caja = $this->select("SELECT id_caja, fecha_apertura, fondo_inicial FROM caja
+                                    WHERE usuario_id = ? AND estado = 'abierta' ORDER BY id_caja DESC LIMIT 1 FOR UPDATE", [$usuarioId]);
+            if (!$caja) {
+                return null;
+            }
+            $idCaja = (int) $caja['id_caja'];
+            if ($idCaja !== $idCajaVista) {
+                return ['otra_caja' => true];
+            }
+            $resumen = $this->resumenVentasCaja($idCaja);
+            $salidas = $this->salidasDeCaja($idCaja);
+            $centavos = fn($monto) => (int) round((float) $monto * 100);
+
+            $fondo = round((float) $caja['fondo_inicial'], 2);
+            $ventasEfectivo = round((float) $resumen['total_efectivo'], 2);
+            $esperado = ($centavos($fondo) + $centavos($ventasEfectivo) - $centavos($salidas['total'])) / 100;
+            $diferencia = ($centavos($contado) - $centavos($esperado)) / 100;
+            // Hasta la tolerancia, justa, no se marca; un centavo más, sí
+            $revisar = abs($centavos($diferencia)) > $centavos($tolerancia);
+            $motivo = $revisar ? 'La diferencia pasa la tolerancia de ' . formatoBs($tolerancia) . '.' : null;
+
+            $this->update("UPDATE caja SET
+                    fecha_cierre = NOW(),
+                    total_vendido = ?, ventas_efectivo = ?, ventas_qr = ?, total_salidas = ?,
+                    efectivo_esperado = ?, efectivo_declarado = ?, diferencia = ?, tolerancia = ?,
+                    cantidad_tickets = ?, num_descuentos = ?,
+                    score_anomalia = NULL, es_anomalia = ?, motivo_anomalia = ?,
+                    estado = 'cerrada', cerrado_por = ?
+                WHERE id_caja = ?", [
+                round((float) $resumen['total_ventas'], 2), $ventasEfectivo, round((float) $resumen['total_qr'], 2), $salidas['total'],
+                $esperado, $contado, $diferencia, $tolerancia,
+                (int) $resumen['cantidad_tickets'], (int) $resumen['num_descuentos'],
+                $revisar ? 1 : 0, $motivo,
+                $usuarioId, $idCaja,
+            ]);
+            $cierre = $this->select("SELECT fecha_cierre FROM caja WHERE id_caja = ?", [$idCaja]);
+
+            return [
+                'id_caja' => $idCaja,
+                'fecha_apertura' => $caja['fecha_apertura'],
+                'fecha_cierre' => $cierre['fecha_cierre'],
+                'fondo_inicial' => $fondo,
+                'total_vendido' => round((float) $resumen['total_ventas'], 2),
+                'ventas_efectivo' => $ventasEfectivo,
+                'ventas_qr' => round((float) $resumen['total_qr'], 2),
+                'total_salidas' => $salidas['total'],
+                'esperado' => $esperado,
+                'diferencia' => $diferencia,
+                'tolerancia' => $tolerancia,
+                'cantidad_tickets' => (int) $resumen['cantidad_tickets'],
+                'num_descuentos' => (int) $resumen['num_descuentos'],
+                'es_anomalia' => $revisar,
+                'motivo' => $motivo,
+            ];
+        });
+    }
+
+    // La segunda opinión del modelo de IA, cuando respondió: su puntaje y, si vio algo raro, la marca para revisar
+    public function guardarOpinionIA(int $idCaja, $score, bool $esAnomalia, ?string $motivo)
+    {
+        return $this->update("UPDATE caja SET score_anomalia = ?, es_anomalia = ?, motivo_anomalia = ? WHERE id_caja = ?",
+            [$score, $esAnomalia ? 1 : 0, $motivo, $idCaja]);
+    }
+
+    // Los cierres con ventas en efectivo, para entrenar el modelo de IA (con los totales que se guardaron al cerrar)
     public function historicoParaEntrenamiento()
     {
         $sql = "SELECT
@@ -86,10 +138,11 @@ class CajaModel extends Mysql
                     HOUR(fecha_cierre) AS hora_cierre,
                     cantidad_tickets,
                     num_descuentos,
-                    efectivo_esperado,
+                    ventas_efectivo,
+                    total_vendido,
                     diferencia
                 FROM caja
-                WHERE estado = 'cerrada' AND efectivo_esperado > 0";
+                WHERE estado = 'cerrada' AND ventas_efectivo > 0";
         return $this->select_all($sql);
     }
 }

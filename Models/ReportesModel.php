@@ -17,7 +17,7 @@ class ReportesModel extends Mysql
     public function cajaParaArqueo(int $idCaja)
     {
         $sql = "SELECT c.id_caja, c.fecha_apertura, c.fecha_cierre, c.estado, c.efectivo_esperado,
-                       c.efectivo_declarado, c.diferencia, c.es_anomalia,
+                       c.efectivo_declarado, c.diferencia, c.es_anomalia, c.fondo_inicial, c.total_salidas, c.tolerancia, c.motivo_anomalia,
                        CONCAT(ua.nombre, ' ', ua.apellido) AS abrio,
                        CONCAT(uc.nombre, ' ', uc.apellido) AS cerro
                 FROM caja c
@@ -143,7 +143,9 @@ class ReportesModel extends Mysql
     public function cajas()
     {
         $sql = "SELECT c.id_caja, c.estado, c.fecha_apertura, c.fecha_cierre, c.efectivo_esperado,
-                       c.efectivo_declarado, c.diferencia, c.es_anomalia, c.motivo_anomalia,
+                       c.efectivo_declarado, c.diferencia, c.es_anomalia, c.motivo_anomalia, c.fondo_inicial,
+                       (SELECT COALESCE(SUM(s.monto), 0) FROM salida_caja s
+                         WHERE s.caja_id = c.id_caja AND s.estado = 'vigente') AS salidas,
                        DATEDIFF(CURDATE(), DATE(c.fecha_apertura)) AS dias_abierta,
                        CONCAT(ua.nombre, ' ', ua.apellido) AS abrio,
                        CONCAT(uc.nombre, ' ', uc.apellido) AS cerro,

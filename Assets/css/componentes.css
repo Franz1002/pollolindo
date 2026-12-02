@@ -616,6 +616,14 @@ table.tabla-sistema td:not(.acciones) > .btn-fila:first-child{ margin-left:0; }
 .dato-grande.alerta .numero,
 .dato-grande.alerta .nota{ color:var(--brasa-viva); }
 
+/* Abrir la caja: la pregunta del cambio inicial, con su campo y "Sin cambio" */
+.cambio-inicial .pregunta{ display:block; margin:14px 0 8px; font-size:1.05rem; font-weight:600; color:var(--hueso); }
+.cambio-inicial .fila-cambio{ display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.cambio-inicial .campo-cambio{ width:240px; }
+.texto-error{ min-height:1.3em; margin:6px 0 0; color:var(--oxido-claro); font-size:0.92rem; }
+/* Un campo corto de un formulario (Configuración) */
+.form-control.campo-corto{ max-width:160px; }
+
 /* Los botones de la pantalla: a la derecha y más grandes que los de una fila */
 .pantalla-acciones{ display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-left:auto; }
 .pantalla-acciones .btn{ display:inline-flex; align-items:center; gap:8px; white-space:nowrap; }

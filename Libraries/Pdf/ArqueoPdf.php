@@ -80,9 +80,14 @@ class ArqueoPdf extends DocumentoPdf
         $this->seccion(self::IZQ, $y, 'Cuadre de efectivo');
         $this->SetY($y + 7);
         $anchos = [77, 30];
-        $this->fila(self::IZQ, ['Ventas en efectivo', self::bs($d['efectivo'])], $anchos, ['L', 'R'], 6.2);
+        // Debe haber en el cajón = cambio inicial + ventas en efectivo - salidas
+        $this->fila(self::IZQ, ['Cambio inicial', self::bs($d['fondo'])], $anchos, ['L', 'R'], 6.2);
+        $this->lineaBajo(self::IZQ, 107);
+        $this->fila(self::IZQ, ['+ Ventas en efectivo', self::bs($d['efectivo'])], $anchos, ['L', 'R'], 6.2);
+        $this->lineaBajo(self::IZQ, 107);
+        $this->fila(self::IZQ, ['- Salidas del cajón', self::bs($d['salidas'])], $anchos, ['L', 'R'], 6.2);
         $this->lineaBajo(self::IZQ, 107, self::CARBON, 0.3);
-        $this->fila(self::IZQ, ['Debe haber en el cajón', self::bs($d['esperado'] ?? $d['efectivo'])], $anchos, ['L', 'R'], 6.2, 'B');
+        $this->fila(self::IZQ, ['Debe haber en el cajón', self::bs($d['esperado'])], $anchos, ['L', 'R'], 6.2, 'B');
         $this->lineaBajo(self::IZQ, 107);
         $this->fila(self::IZQ, ['Contado al cerrar', $d['abierta'] ? '-' : self::bs((float) $d['contado'])], $anchos, ['L', 'R'], 6.2, 'B');
         $fin = $this->GetY();
@@ -115,6 +120,23 @@ class ArqueoPdf extends DocumentoPdf
             $this->tc($color);
             $this->Cell(44.5, 6, self::texto('Bs ' . self::bs(abs($diferencia))), 0, 0, 'R');
             $fin = $yR + 9;
+
+            // La regla con la que se marcó (o no) para revisar: la tolerancia que regía al cerrar
+            if ($d['tolerancia'] !== null) {
+                $this->SetXY(self::IZQ, $fin + 1);
+                $this->SetFont('Helvetica', '', 7.8);
+                $this->tc(self::GRIS);
+                $this->Cell(107, 4, self::texto('Tolerancia: hasta Bs ' . self::bs($d['tolerancia']) . ' de diferencia sin revisar.'));
+                $fin += 5;
+            }
+            // Por qué quedó para revisar (la tolerancia, o el modelo de IA aunque esté dentro de la tolerancia)
+            if ($d['revisar'] && trim($d['motivo']) !== '') {
+                $this->SetXY(self::IZQ, $fin);
+                $this->SetFont('Helvetica', '', 7.8);
+                $this->tc(self::ROJO);
+                $this->Cell(107, 4, $this->ajustar(self::texto('Motivo: ' . trim($d['motivo'])), 107));
+                $fin += 4;
+            }
 
             // Causa probable: si sobra justo lo cobrado por QR, se contó el QR como si fuera efectivo
             if ($diferencia > 0 && $d['qr'] > 0 && abs($diferencia - round($d['qr'], 2)) < 0.005) {

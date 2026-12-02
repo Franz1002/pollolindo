@@ -2,6 +2,15 @@ var estadoCaja = null;       // última respuesta de Caja/getEstadoCaja
 var modalCierreCaja = null;  // una sola instancia de la ventana de cierre
 
 document.addEventListener('DOMContentLoaded', cargarEstadoCaja);
+// Enter en el cambio inicial abre la caja, como el botón
+document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('fondoInicial').addEventListener('keydown', (evento) => {
+        if (evento.key === 'Enter') {
+            evento.preventDefault();
+            abrirCaja(document.querySelector('#panelCajaCerrada .btn-primary'));
+        }
+    });
+});
 
 const params = new URLSearchParams(window.location.search);
 if (params.get('aviso') === 'caja_cerrada') {
@@ -50,6 +59,7 @@ function cargarEstadoCaja() {
             document.getElementById('cajaDesdeNota').textContent = dias > 0 ? 'Quedó abierta de un día anterior' : '';
             document.getElementById('cajaVentas').textContent = data.ventas;
             document.getElementById('cajaCobradoQr').textContent = formatoBs(data.cobrado_qr);
+            document.getElementById('cajaFondo').textContent = formatoBs(data.fondo_inicial);
             const enlace = document.getElementById('enlaceArqueoParcial');
             if (enlace) {
                 enlace.href = base_url + '/Reportes/arqueoCaja/' + data.id_caja;
@@ -65,10 +75,30 @@ function cargarEstadoCaja() {
         });
 }
 
+// "Sin cambio": la caja se abre con Bs 0.00
+function sinCambio() {
+    const campo = document.getElementById('fondoInicial');
+    campo.value = '0.00';
+    document.getElementById('fondoError').textContent = '';
+    campo.focus();
+}
+
 // Al abrir la caja se pasa directo a Vender, que es a lo que se viene. El botón queda apagado
-// mientras se abre (un doble clic no manda dos veces) y también mientras carga la otra pantalla
+// mientras se abre (un doble clic no manda dos veces) y también mientras carga la otra pantalla.
+// El cambio inicial se pregunta siempre: si no hay, se escribe 0 o se pulsa "Sin cambio"
 function abrirCaja(boton) {
-    enviarUnaVez(boton, () => fetch(base_url + '/Caja/abrirCaja', { method: 'POST', body: new FormData() })
+    const campo = document.getElementById('fondoInicial');
+    const error = document.getElementById('fondoError');
+    const texto = campo.value.trim();
+    if (!/^\d{1,6}([.,]\d{1,2})?$/.test(texto)) {
+        error.textContent = texto === '' ? 'Escribe con cuánto cambio empiezas (o pulsa "Sin cambio").' : 'Escribe el monto, por ejemplo 100.50.';
+        campo.focus();
+        return;
+    }
+    error.textContent = '';
+    const datos = new FormData();
+    datos.append('fondo_inicial', texto);
+    enviarUnaVez(boton, () => fetch(base_url + '/Caja/abrirCaja', { method: 'POST', body: datos })
         .then(response => response.json())
         .then(result => {
             if (result.status) {
@@ -132,6 +162,8 @@ function corregirCierre() {
 
 function confirmarCierre() {
     const datos = new FormData();
+    // La caja que se está viendo: si desde otra pestaña se cerró o se abrió otra, el servidor no cierra nada
+    datos.append('id_caja', estadoCaja ? estadoCaja.id_caja : '');
     datos.append('efectivo_declarado', document.getElementById('efectivoDeclarado').value.trim());
 
     // El botón queda apagado mientras se cierra: un doble clic no manda el cierre dos veces
@@ -162,11 +194,13 @@ function avisarCierre(result) {
             .then(() => location.reload());
         return;
     }
+    // El resultado, con la regla: si la diferencia pasa la tolerancia, queda para revisar
     const resultado = textoDiferencia(result.diferencia);
+    const regla = result.es_anomalia ? ' · revisar' : (Number(result.diferencia) === 0 ? '' : ' · dentro de la tolerancia (' + formatoBs(result.tolerancia) + ')');
     Swal.fire({
         icon: result.es_anomalia ? 'warning' : 'success',
         title: 'Caja cerrada',
-        text: resultado + (result.es_anomalia ? ' · revisar' : ''),
+        text: resultado + regla,
         showCancelButton: true,
         confirmButtonText: 'Ver arqueo',
         cancelButtonText: 'Listo'

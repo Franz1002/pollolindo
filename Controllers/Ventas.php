@@ -208,6 +208,11 @@ class Ventas extends Controllers
 			$this->responderVenta(false, 'No se pudo guardar la venta. No se cobró nada: inténtalo de nuevo.');
 		}
 
+		// La caja se cerró mientras se cobraba (desde otra pestaña o navegador): no se guardó nada
+		if (!empty($guardado['caja_cerrada'])) {
+			$this->responderVenta(false, 'Tu caja se cerró mientras cobrabas (desde otra pestaña o navegador). No se cobró nada: abre la caja y vuelve a cobrar.');
+		}
+
 		// La venta ya está guardada: se suelta la sesión antes de imprimir. PHP atiende de una en una
 		// las peticiones de una misma sesión; así, si la impresora se queda colgada, la pantalla
 		// puede seguir preguntando (por ejemplo, si este cobro se guardó) sin esperar a la impresora

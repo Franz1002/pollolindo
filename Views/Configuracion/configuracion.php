@@ -11,12 +11,21 @@
             <form id="formConfiguracion" autocomplete="off">
               <div class="form-group">
                 <label for="numero_mesas">Cantidad de mesas</label>
-                <input type="number" class="form-control" id="numero_mesas" name="numero_mesas"
+                <input type="number" id="numero_mesas" name="numero_mesas"
                   min="1" max="<?= (int) $data['max_mesas']; ?>" step="1"
-                  value="<?= (int) $data['numero_mesas']; ?>" required style="max-width: 160px;">
+                  value="<?= (int) $data['numero_mesas']; ?>" required class="form-control campo-corto">
                 <small class="text-muted">
                   Son los botones de mesa que aparecen en Vender (del 1 hasta este número).
                   Máximo <?= (int) $data['max_mesas']; ?>.
+                </small>
+              </div>
+
+              <div class="form-group">
+                <label for="tolerancia_caja">Tolerancia de la caja (Bs)</label>
+                <input type="text" inputmode="decimal" id="tolerancia_caja" name="tolerancia_caja" maxlength="7"
+                  value="<?= escapar($data['tolerancia_caja']); ?>" required class="form-control campo-corto campo-precio">
+                <small class="text-muted">
+                  Si al cerrar la caja falta o sobra más que esto, el cierre queda marcado para revisar.
                 </small>
               </div>
 

@@ -6,10 +6,12 @@ class Caja extends Controllers
     public $views;
     public $model;
 
+    // Tolerancia que se usa si todavía no está en Configuración (la migración 06 la deja en Bs 5.00)
+    const TOLERANCIA_POR_DEFECTO = '5.00';
+
     public function __construct()
     {
         parent::__construct();
-     
     }
 
     public function caja()
@@ -43,106 +45,143 @@ class Caja extends Controllers
             'ventas' => (int) $resumen['cantidad_tickets'],
             // El QR no entra al cajón: mostrarlo ayuda a no sumarlo al contar el efectivo
             'cobrado_qr' => round((float) $resumen['total_qr'], 2),
+            // El cambio con el que se abrió lo escribió la misma cajera: no revela lo que debería haber
+            'fondo_inicial' => round((float) $cajaAbierta['fondo_inicial'], 2),
         ], JSON_UNESCAPED_UNICODE);
         die();
     }
 
+    // Abre la caja con el cambio inicial (0 si no hay)
     public function abrirCaja()
     {
-        $usuarioId = $_SESSION['idUsuario']['id'];
-        if ($this->model->obtenerCajaAbierta($usuarioId)) {
-            echo json_encode(['status' => false, 'msg' => 'Ya tienes una caja abierta.']);
-            die();
+        $usuarioId = (int) $_SESSION['idUsuario']['id'];
+        if (!isset($_POST['fondo_inicial'])) {
+            // La pantalla de antes no preguntaba el cambio inicial
+            $this->responder(false, 'La página está desactualizada. Recárgala (F5) y vuelve a abrir la caja.');
         }
-        $this->model->abrirCaja($usuarioId);
-        echo json_encode(['status' => true, 'msg' => 'Ya puedes vender.']);
-        die();
+        $fondo = $this->leerMonto($_POST['fondo_inicial']);
+        if ($fondo === null) {
+            $this->responder(false, 'Escribe con cuánto cambio empiezas, por ejemplo 100 (o 0 si no hay).');
+        }
+        if ($this->model->obtenerCajaAbierta($usuarioId)) {
+            $this->responder(false, 'Ya tienes una caja abierta.');
+        }
+        try {
+            $this->model->abrirCaja($usuarioId, $fondo);
+        } catch (PDOException $e) {
+            // La base no admite dos cajas abiertas de la misma persona: si se abrió desde otro navegador
+            // en este mismo instante, la segunda llega aquí
+            if ((int) ($e->errorInfo[1] ?? 0) === 1062) {
+                $this->responder(false, 'Ya tienes una caja abierta.');
+            }
+            error_log('No se pudo abrir la caja: ' . $e->getMessage());
+            $this->responder(false, 'No se pudo abrir la caja. Inténtalo de nuevo.');
+        }
+        $this->responder(true, 'Ya puedes vender.');
     }
 
     public function cerrarCaja()
     {
         if (!$_POST) die();
 
-        $usuarioId = $_SESSION['idUsuario']['id'];
-
+        $usuarioId = (int) $_SESSION['idUsuario']['id'];
+        // La caja que la pantalla está mostrando: si es otra (una pestaña vieja), no se cierra nada
+        $idCaja = (int) ($_POST['id_caja'] ?? 0);
+        if ($idCaja <= 0) {
+            $this->responder(false, 'La página está desactualizada. Recárgala (F5) y vuelve a cerrar la caja.');
+        }
         // Lo contado, con punto o con coma y hasta dos decimales. Antes un campo vacío cerraba la caja con 0
-        $valor = $_POST['efectivo_declarado'] ?? '';
-        $texto = is_string($valor) ? str_replace(',', '.', trim($valor)) : '';
-        if (!preg_match('/^\d{1,6}(\.\d{1,2})?$/', $texto)) {
-            echo json_encode(['status' => false, 'msg' => 'Escribe cuánto efectivo hay en el cajón, por ejemplo 150.50.'], JSON_UNESCAPED_UNICODE);
-            die();
-        }
-        $efectivoDeclarado = (float) $texto;
-
-        $cajaAbierta = $this->model->obtenerCajaAbierta($usuarioId);
-        if (!$cajaAbierta) {
-            echo json_encode(['status' => false, 'msg' => 'No hay ninguna caja abierta para cerrar.']);
-            die();
+        $efectivoDeclarado = $this->leerMonto($_POST['efectivo_declarado'] ?? null);
+        if ($efectivoDeclarado === null) {
+            $this->responder(false, 'Escribe cuánto efectivo hay en el cajón, por ejemplo 150.50.');
         }
 
-        $fechaCierre = date('Y-m-d H:i:s');
-        $resumen = $this->model->resumenVentasCaja((int) $cajaAbierta['id_caja']);
-
-        // Se compara efectivo contra efectivo: las ventas por QR no pasan por el cajón
-        $efectivoEsperado = floatval($resumen['total_efectivo']);
-        $totalVentas = floatval($resumen['total_ventas']);
-        $cantidadTickets = intval($resumen['cantidad_tickets']);
-        $numDescuentos = intval($resumen['num_descuentos']);
-        $diferencia = round($efectivoDeclarado - $efectivoEsperado, 2);
-        $duracionHoras = (strtotime($fechaCierre) - strtotime($cajaAbierta['fecha_apertura'])) / 3600;
-
-        $features = [
-            'diferencia_relativa'  => $efectivoEsperado > 0 ? round($diferencia / $efectivoEsperado, 4) : 0,
-            'cantidad_tickets'     => $cantidadTickets,
-            'ticket_promedio'      => $cantidadTickets > 0 ? round($totalVentas / $cantidadTickets, 2) : 0,
-            'num_descuentos'       => $numDescuentos,
-            'duracion_turno_horas' => round($duracionHoras, 2),
-            'hora_cierre'          => intval(date('G', strtotime($fechaCierre))),
-        ];
-
-        $ia = new IAClienteCaja();
-        $resultadoIA = $ia->evaluarCierre($features);
-
-        if ($resultadoIA !== null && !empty($resultadoIA['status'])) {
-            $esAnomalia = $resultadoIA['es_anomalia'];
-            $scoreAnomalia = $resultadoIA['score_anomalia'];
-            $motivo = $esAnomalia
-                ? 'Este cierre es distinto a los habituales.'
-                : null;
-        } else {
-            // El servicio de IA no respondió o el modelo todavía no fue entrenado:
-            // aplicamos una regla de respaldo para no dejar el arqueo sin ningún control.
-            $esAnomalia = abs($features['diferencia_relativa']) > 0.15;
-            $scoreAnomalia = null;
-            $motivo = $esAnomalia
-                ? 'La diferencia pasa del 15 % del efectivo esperado.'
-                : null;
+        // La caja queda bloqueada mientras se suma y se guarda: una anulación en este mismo instante espera
+        $tolerancia = $this->tolerancia();
+        try {
+            $cierre = $this->model->cerrarCajaAbierta($usuarioId, $idCaja, $efectivoDeclarado, $tolerancia);
+        } catch (\Throwable $e) {
+            error_log('No se pudo cerrar la caja: ' . $e->getMessage());
+            $this->responder(false, 'No se pudo cerrar la caja. Inténtalo de nuevo.');
+        }
+        if ($cierre === null) {
+            $this->responder(false, 'No hay ninguna caja abierta para cerrar.');
+        }
+        if (!empty($cierre['otra_caja'])) {
+            $this->responder(false, 'La caja que ves ya no es la que está abierta: se cerró o se abrió otra desde otra pestaña. Recarga la página (F5).');
         }
 
-        $this->model->cerrarCaja(
-            $cajaAbierta['id_caja'],
-            $efectivoEsperado,
-            $efectivoDeclarado,
-            $cantidadTickets,
-            $numDescuentos,
-            $usuarioId,
-            $scoreAnomalia,
-            $esAnomalia,
-            $motivo
-        );
+        // Segunda opinión, ya con la caja cerrada (no la tiene bloqueada mientras espera): si el modelo de IA
+        // está entrenado y dice que este cierre es distinto a los habituales, también se marca para revisar.
+        // Es un extra: si falla, el cierre ya está guardado y se responde igual
+        try {
+            $this->opinionDeLaIA($cierre);
+        } catch (\Throwable $e) {
+            error_log('La segunda opinión de la IA falló (la caja ' . $cierre['id_caja'] . ' ya quedó cerrada): ' . $e->getMessage());
+        }
 
         $respuesta = [
-            'status' => true,
-            'msg' => 'Caja cerrada.',
-            'id_caja' => (int) $cajaAbierta['id_caja'],
+            'id_caja' => $cierre['id_caja'],
             'contado' => $efectivoDeclarado,
         ];
         // El resultado del cuadre solo lo recibe el administrador: la cajera cierra sin saber si cuadró
         if ($this->esAdministrador()) {
-            $respuesta += ['es_anomalia' => $esAnomalia, 'diferencia' => $diferencia, 'motivo' => $motivo];
+            $respuesta += [
+                'es_anomalia' => $cierre['es_anomalia'],
+                'diferencia' => $cierre['diferencia'],
+                'tolerancia' => $cierre['tolerancia'],
+                'motivo' => $cierre['motivo'],
+            ];
         }
-        echo json_encode($respuesta, JSON_UNESCAPED_UNICODE);
-        die();
+        $this->responder(true, 'Caja cerrada.', $respuesta);
+    }
+
+    // Variables del modelo de IA. Salen de lo vendido, no de lo que debe haber en el cajón (que desde el
+    // módulo Caja incluye el cambio inicial y las salidas): así las cajas de antes y las nuevas se comparan igual
+    private function variablesIA(float $diferencia, float $ventasEfectivo, float $totalVendido, int $tickets, int $descuentos, float $horas, int $horaCierre): array
+    {
+        return [
+            'diferencia_relativa'  => $ventasEfectivo > 0 ? round($diferencia / $ventasEfectivo, 4) : 0,
+            'cantidad_tickets'     => $tickets,
+            'ticket_promedio'      => $tickets > 0 ? round($totalVendido / $tickets, 2) : 0,
+            'num_descuentos'       => $descuentos,
+            'duracion_turno_horas' => round($horas, 2),
+            'hora_cierre'          => $horaCierre,
+        ];
+    }
+
+    private function opinionDeLaIA(array &$cierre): void
+    {
+        $variables = $this->variablesIA($cierre['diferencia'], $cierre['ventas_efectivo'], $cierre['total_vendido'], $cierre['cantidad_tickets'],
+            $cierre['num_descuentos'], (strtotime($cierre['fecha_cierre']) - strtotime($cierre['fecha_apertura'])) / 3600,
+            (int) date('G', strtotime($cierre['fecha_cierre'])));
+        $resultado = (new IAClienteCaja())->evaluarCierre($variables);
+        if ($resultado === null || empty($resultado['status'])) {
+            return; // el servicio no respondió o el modelo todavía no está entrenado: rige la tolerancia
+        }
+        $esAnomaliaIA = !empty($resultado['es_anomalia']);
+        $motivo = $cierre['motivo'];
+        if ($esAnomaliaIA) {
+            $motivo = trim(($motivo ?? '') . ' Este cierre es distinto a los habituales.');
+        }
+        $this->model->guardarOpinionIA($cierre['id_caja'], $resultado['score_anomalia'] ?? null, $cierre['es_anomalia'] || $esAnomaliaIA, $motivo);
+        $cierre['es_anomalia'] = $cierre['es_anomalia'] || $esAnomaliaIA;
+        $cierre['motivo'] = $motivo;
+    }
+
+    // La diferencia que se acepta sin revisar: la pone el dueño en Configuración
+    private function tolerancia(): float
+    {
+        require_once __DIR__ . '/../Models/ConfiguracionModel.php';
+        $valor = $this->leerMonto((new ConfiguracionModel())->leerValor('tolerancia_caja', self::TOLERANCIA_POR_DEFECTO));
+        return $valor ?? (float) self::TOLERANCIA_POR_DEFECTO;
+    }
+
+    // Un monto escrito con punto o con coma: hasta seis cifras y dos decimales. Lo que no cumple: null
+    private function leerMonto($valor): ?float
+    {
+        $texto = is_string($valor) ? str_replace(',', '.', trim($valor)) : '';
+        return preg_match('/^\d{1,6}(\.\d{1,2})?$/', $texto) ? (float) $texto : null;
     }
 
     private function esAdministrador(): bool
@@ -150,21 +189,22 @@ class Caja extends Controllers
         return (int) ($_SESSION['idUsuario']['tipo'] ?? 0) === 1;
     }
 
+    private function responder(bool $status, string $msg, array $extra = [])
+    {
+        echo json_encode(['status' => $status, 'msg' => $msg] + $extra, JSON_UNESCAPED_UNICODE);
+        die();
+    }
+
     public function reentrenarModelo()
     {
         $this->esAdmin();
         $historico = $this->model->historicoParaEntrenamiento();
 
+        // Las mismas variables que se evalúan al cerrar
         $registros = [];
         foreach ($historico as $c) {
-            $registros[] = [
-                'diferencia_relativa'  => $c['efectivo_esperado'] > 0 ? round($c['diferencia'] / $c['efectivo_esperado'], 4) : 0,
-                'cantidad_tickets'     => intval($c['cantidad_tickets']),
-                'ticket_promedio'      => $c['cantidad_tickets'] > 0 ? round($c['efectivo_esperado'] / $c['cantidad_tickets'], 2) : 0,
-                'num_descuentos'       => intval($c['num_descuentos']),
-                'duracion_turno_horas' => floatval($c['duracion_turno_horas']),
-                'hora_cierre'          => intval($c['hora_cierre']),
-            ];
+            $registros[] = $this->variablesIA((float) $c['diferencia'], (float) $c['ventas_efectivo'], (float) $c['total_vendido'], (int) $c['cantidad_tickets'],
+                (int) $c['num_descuentos'], (float) $c['duracion_turno_horas'], (int) $c['hora_cierre']);
         }
 
         $ia = new IAClienteCaja();

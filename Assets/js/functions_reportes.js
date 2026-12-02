@@ -282,6 +282,17 @@ function celdaDiferencia(diferencia, modo, caja) {
         + (caja.revisar ? '<span class="tenue">' + estadoFila(false, '', 'Revisar', { alerta: true, motivo: caja.motivo }) + '</span>' : '');
 }
 
+// Lo que debía haber en el cajón y, debajo, lo que lo explica cuando no son solo las ventas en efectivo
+function celdaDebeHaber(monto, modo, caja) {
+    if (modo !== 'display' || monto === null) {
+        return celdaMonto(monto, modo);
+    }
+    const partes = [];
+    if (Number(caja.fondo) > 0) partes.push('con ' + formatoBs(caja.fondo) + ' de cambio');
+    if (Number(caja.salidas) > 0) partes.push('menos ' + formatoBs(caja.salidas) + ' de salidas');
+    return formatoBs(monto) + (partes.length ? '<span class="tenue">' + escaparHtml(partes.join(' · ')) + '</span>' : '');
+}
+
 function crearTablaDeArqueos() {
     return crearTabla('#rpTablaArqueos', {
         url: base_url + '/Reportes/getArqueos',
@@ -290,7 +301,7 @@ function crearTablaDeArqueos() {
             { data: 'apertura', type: 'string', className: 'corto', render: (fecha, modo, caja) => celdaMomento(fecha, modo, caja.abrio) },
             { data: 'cierre', type: 'string', className: 'corto', render: celdaCierre },
             { data: 'vendido', className: 'num', render: celdaMonto },
-            { data: 'esperado', className: 'num', render: celdaMonto },
+            { data: 'esperado', className: 'num', render: celdaDebeHaber },
             { data: 'contado', className: 'num', render: celdaMonto },
             { data: 'diferencia', className: 'num', render: celdaDiferencia },
             { data: 'id_caja', className: 'acciones', orderable: false, searchable: false,

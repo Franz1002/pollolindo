@@ -73,7 +73,7 @@
                     <th>Apertura</th>
                     <th>Cierre</th>
                     <th class="num">Vendido</th>
-                    <th class="num" title="Efectivo que debía haber en el cajón: lo cobrado por QR no entra">Esperado</th>
+                    <th class="num" title="Lo que debía haber en el cajón: cambio inicial + ventas en efectivo - salidas (lo cobrado por QR no entra)">Debe haber</th>
                     <th class="num" title="Efectivo contado al cerrar">Contado</th>
                     <th class="num">Diferencia</th>
                     <th class="acciones"><span class="sr-only">Arqueo</span></th>
