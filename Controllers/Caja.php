@@ -49,6 +49,8 @@ class Caja extends Controllers
             'fondo_inicial' => round((float) $cajaAbierta['fondo_inicial'], 2),
             // Las salidas también las anotó quien tiene la caja: tampoco revelan lo que debería haber
             'salidas' => $this->resumenDeSalidas((int) $cajaAbierta['id_caja']),
+            // Las presas que ya se anotaron hoy como sobrante al cerrar otra caja (no es dinero)
+            'sobrantes_hoy' => $this->model->sobrantesDeHoy(),
         ], JSON_UNESCAPED_UNICODE);
         die();
     }
@@ -178,11 +180,20 @@ class Caja extends Controllers
         if ($efectivoDeclarado === null) {
             $this->responder(false, 'Escribe cuánto efectivo hay en el cajón, por ejemplo 150.50.');
         }
+        // Las presas cocidas que sobraron y ya no se venden: salen del inventario como sobrante (0 si no sobró ninguna)
+        if (!array_key_exists('presas_sobrantes', $_POST)) {
+            $this->responder(false, 'La página está desactualizada. Recárgala (F5) y vuelve a cerrar la caja.');
+        }
+        $sobrantes = $_POST['presas_sobrantes'];
+        if (!is_string($sobrantes) || !preg_match('/\A\d{1,3}\z/', trim($sobrantes))) {
+            $this->responder(false, 'Escribe cuántas presas cocidas sobraron, por ejemplo 3 (0 si no sobró ninguna).', ['campo' => 'sobrantes']);
+        }
+        $sobrantes = (int) trim($sobrantes);
 
         // La caja queda bloqueada mientras se suma y se guarda: una anulación en este mismo instante espera
         $tolerancia = $this->tolerancia();
         try {
-            $cierre = $this->model->cerrarCajaAbierta($usuarioId, $idCaja, $efectivoDeclarado, $tolerancia);
+            $cierre = $this->model->cerrarCajaAbierta($usuarioId, $idCaja, $efectivoDeclarado, $tolerancia, $sobrantes);
         } catch (\Throwable $e) {
             error_log('No se pudo cerrar la caja: ' . $e->getMessage());
             $this->responder(false, 'No se pudo cerrar la caja. Inténtalo de nuevo.');
@@ -211,6 +222,7 @@ class Caja extends Controllers
             'apertura' => formatoFecha($cierre['fecha_apertura']),
             'cierre' => formatoFecha($cierre['fecha_cierre']),
             'ventas' => $cierre['cantidad_tickets'],
+            'sobrantes' => $sobrantes,
         ];
         // El resultado del cuadre solo lo recibe el administrador: la cajera cierra sin saber si cuadró
         if ($this->esAdministrador()) {

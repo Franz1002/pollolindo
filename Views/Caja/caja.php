@@ -143,10 +143,26 @@
                                     </div>
                                 </section>
 
+                                <?php // 3b. Las presas cocidas que sobraron y ya no se venden: salen del inventario (0 si no sobró ninguna) ?>
+                                <section data-paso="sobrante" hidden>
+                                    <?php // Si otra caja ya anotó hoy su sobrante, se dice: así las mismas presas no se cuentan dos veces ?>
+                                    <p class="frase alerta" id="sobranteHoy" hidden></p>
+                                    <label for="presasSobrantes" class="pregunta">¿Cuántas presas cocidas sobraron?</label>
+                                    <div class="campo-monto"><span class="bs">Presas</span><input type="text" inputmode="numeric" id="presasSobrantes" class="form-control" maxlength="3" placeholder="0" autocomplete="off"></div>
+                                    <p class="nota-paso">Las que ya no se venden. Escribe 0 si no sobró ninguna.</p>
+                                    <p class="texto-error" id="sobranteError" role="alert"></p>
+                                    <div class="pantalla-acciones">
+                                        <button type="button" class="btn btn-outline-secondary btn-lg" onclick="corregirCierre()">Volver</button>
+                                        <button type="button" class="btn btn-primary btn-lg" onclick="revisarSobrante()">
+                                            <i class="mdi mdi-lock"></i> Cerrar caja
+                                        </button>
+                                    </div>
+                                </section>
+
                                 <?php // 4. Confirmar, porque después no se puede cambiar ?>
                                 <section data-paso="confirmar" hidden>
                                     <p class="pregunta grande">¿Cerrar la caja con <span id="cierreMonto"></span> en efectivo?</p>
-                                    <p class="frase">Después no se puede cambiar.</p>
+                                    <p class="frase"><span id="cierreSobrantes"></span> Después no se puede cambiar.</p>
                                     <div class="pantalla-acciones">
                                         <button type="button" class="btn btn-outline-secondary btn-lg" onclick="corregirCierre()">Corregir</button>
                                         <button type="button" class="btn btn-primary btn-lg" id="btnConfirmarCierre" onclick="confirmarCierre()">

@@ -1,6 +1,9 @@
 <?php
 class CajaModel extends Mysql
 {
+    // Al cerrar, las presas cocidas que sobraron salen del inventario
+    use MueveInventario;
+
     public function __construct()
     {
         parent::__construct();
@@ -91,9 +94,10 @@ class CajaModel extends Mysql
     // Debe haber en el cajón = cambio inicial + ventas en efectivo - salidas. Si la diferencia pasa la tolerancia
     // (en Bs, la pone el dueño), el cierre queda para revisar.
     // $idCajaVista es la caja que mostraba la pantalla: si la abierta es otra, no se cierra nada y se devuelve ['otra_caja' => true]
-    public function cerrarCajaAbierta(int $usuarioId, int $idCajaVista, float $contado, float $tolerancia): ?array
+    // $presasSobrantes: las presas cocidas que sobraron (ya no se venden): salen del inventario como sobrante de este cierre
+    public function cerrarCajaAbierta(int $usuarioId, int $idCajaVista, float $contado, float $tolerancia, int $presasSobrantes = 0): ?array
     {
-        return $this->transaccion(function () use ($usuarioId, $idCajaVista, $contado, $tolerancia) {
+        return $this->transaccion(function () use ($usuarioId, $idCajaVista, $contado, $tolerancia, $presasSobrantes) {
             // Primero el bloqueo y después las sumas: una anulación que llegue en este instante espera y, cuando
             // le toca, ve la caja cerrada y no pasa (la anulación bloquea la misma fila)
             $caja = $this->select("SELECT id_caja, fecha_apertura, fondo_inicial FROM caja
@@ -131,6 +135,7 @@ class CajaModel extends Mysql
                 $revisar ? 1 : 0, $motivo,
                 $usuarioId, $idCaja,
             ]);
+            $this->anotarSobrante($idCaja, $presasSobrantes, $usuarioId);
             $cierre = $this->select("SELECT fecha_cierre FROM caja WHERE id_caja = ?", [$idCaja]);
 
             return [
@@ -151,6 +156,14 @@ class CajaModel extends Mysql
                 'motivo' => $motivo,
             ];
         });
+    }
+
+    // Las presas cocidas que ya se anotaron hoy como sobrante al cerrar otras cajas: la pantalla lo dice antes de
+    // preguntar, para que dos cierres del mismo día no cuenten dos veces las mismas presas
+    public function sobrantesDeHoy(): int
+    {
+        return (int) $this->select("SELECT COALESCE(-SUM(cantidad), 0) AS presas FROM movimiento_inventario
+                                     WHERE tipo = 'salida' AND motivo = 'sobrante' AND fecha >= CURDATE()")['presas'];
     }
 
     // La segunda opinión del modelo de IA, cuando respondió: su puntaje y, si vio algo raro, la marca para revisar

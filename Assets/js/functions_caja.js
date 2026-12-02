@@ -4,7 +4,7 @@
 var estadoCaja = null;   // última respuesta de Caja/getEstadoCaja
 // Quien pidió menos movimiento en su computadora ve los estados sin animación
 var cajaSinMovimiento = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-var PASOS_CON_LA_CAJA_ABIERTA = ['abierta', 'salida', 'contar', 'confirmar'];
+var PASOS_CON_LA_CAJA_ABIERTA = ['abierta', 'salida', 'contar', 'sobrante', 'confirmar'];
 var claveSalida = null;  // la clave de la salida que se está anotando: si hay que volver a enviarla, viaja la misma
 var salidaSinRespuesta = false;  // la salida se envió y no llegó la respuesta: no se sabe si se anotó
 
@@ -24,7 +24,19 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('efectivoDeclarado').addEventListener('keydown', (evento) => {
         if (evento.key === 'Enter') {
             evento.preventDefault();
-            revisarCierre();
+            // Un Enter que se quedó apretado (al volver de un paso) no sigue solo
+            if (!evento.repeat) {
+                revisarCierre();
+            }
+        }
+    });
+    // Las presas que sobraron: Enter sigue al paso de confirmar (un Enter que se quedó apretado no cuenta)
+    document.getElementById('presasSobrantes').addEventListener('keydown', (evento) => {
+        if (evento.key === 'Enter') {
+            evento.preventDefault();
+            if (!evento.repeat) {
+                revisarSobrante();
+            }
         }
     });
     // Un Enter que se quedó apretado desde el paso anterior no confirma el cierre: hay que pulsarlo otra vez
@@ -396,7 +408,9 @@ async function salidaAnotada(salidas) {
 function contarCajon() {
     const campo = document.getElementById('efectivoDeclarado');
     campo.value = '';
+    document.getElementById('presasSobrantes').value = '';
     document.getElementById('cierreError').textContent = '';
+    document.getElementById('sobranteError').textContent = '';
     // Recordar lo que entró por QR evita sumarlo al efectivo
     const qr = estadoCaja ? Number(estadoCaja.cobrado_qr) : 0;
     document.getElementById('cierreQr').textContent = qr > 0 ? 'No sumes los ' + formatoBs(qr) + ' que entraron por QR.' : '';
@@ -432,21 +446,59 @@ function revisarCierre() {
         return;
     }
     error.textContent = '';
+    document.getElementById('sobranteError').textContent = '';
     document.getElementById('cierreMonto').textContent = formatoBs(monto);
+    // Después del dinero, las presas cocidas que sobraron
+    mostrarPaso('sobrante');
+    document.getElementById('presasSobrantes').focus();
+    avisarSobrantesDeHoy(estadoCaja ? Number(estadoCaja.sobrantes_hoy) || 0 : 0);
+    // Lo de hoy, al día: otra caja pudo cerrarse mientras esta pantalla estaba abierta
+    fetch(base_url + '/Caja/getEstadoCaja')
+        .then(response => response.json())
+        .then(data => { if (data.abierta) avisarSobrantesDeHoy(Number(data.sobrantes_hoy) || 0); })
+        .catch(() => {});
+}
+
+// Si hoy ya se anotaron presas sobrantes al cerrar otra caja, se dice antes de preguntar
+function avisarSobrantesDeHoy(presas) {
+    const aviso = document.getElementById('sobranteHoy');
+    aviso.textContent = presas > 0 ? 'Hoy ya se anotaron ' + (presas === 1 ? '1 presa sobrante' : presas + ' presas sobrantes') + ' al cerrar otra caja: no las vuelvas a contar.' : '';
+    aviso.hidden = presas === 0;
+}
+
+// Las presas que sobraron: un número entero, 0 si no sobró ninguna (la misma regla que revisa el servidor)
+function presasSobrantes() {
+    const texto = document.getElementById('presasSobrantes').value.trim();
+    return /^\d{1,3}$/.test(texto) ? Number(texto) : null;
+}
+
+function revisarSobrante() {
+    const presas = presasSobrantes();
+    const error = document.getElementById('sobranteError');
+    if (presas === null) {
+        error.textContent = 'Escribe cuántas presas sobraron, por ejemplo 3 (0 si no sobró ninguna).';
+        document.getElementById('presasSobrantes').focus();
+        return;
+    }
+    error.textContent = '';
+    document.getElementById('cierreSobrantes').textContent = presas === 0 ? 'No sobraron presas.'
+        : (presas === 1 ? 'Sobró 1 presa.' : 'Sobraron ' + presas + ' presas.');
     mostrarPaso('confirmar');
     document.getElementById('btnConfirmarCierre').focus();
 }
 
-// "Corregir" vuelve a lo contado sin borrarlo
+// "Corregir" (y "Volver" desde las presas) vuelve a lo contado sin borrar nada
 function corregirCierre() {
     mostrarPaso('contar');
     document.getElementById('efectivoDeclarado').focus();
 }
 
-function errorDelCierre(texto) {
-    mostrarPaso('contar');
-    document.getElementById('cierreError').textContent = texto;
-    document.getElementById('efectivoDeclarado').focus();
+// Un rechazo del cierre se corrige en el paso que corresponde: lo contado o las presas que sobraron
+function errorDelCierre(texto, campo) {
+    const enPresas = campo === 'sobrantes';
+    mostrarPaso(enPresas ? 'sobrante' : 'contar');
+    document.getElementById(enPresas ? 'sobranteError' : 'cierreError').textContent = texto;
+    document.getElementById(enPresas ? 'presasSobrantes' : 'efectivoDeclarado').focus();
 }
 
 function confirmarCierre() {
@@ -455,6 +507,7 @@ function confirmarCierre() {
     // La caja que se está viendo: si desde otra pestaña se cerró o se abrió otra, el servidor no cierra nada
     datos.append('id_caja', idCaja);
     datos.append('efectivo_declarado', document.getElementById('efectivoDeclarado').value.trim());
+    datos.append('presas_sobrantes', document.getElementById('presasSobrantes').value.trim());
 
     // El botón queda apagado mientras se cierra: un doble clic no manda el cierre dos veces
     enviarUnaVez(document.getElementById('btnConfirmarCierre'), () => fetch(base_url + '/Caja/cerrarCaja', { method: 'POST', body: datos })
@@ -466,7 +519,7 @@ function confirmarCierre() {
                     return Swal.fire({ icon: 'warning', title: 'Atención', text: result.msg }).then(cargarEstadoCaja);
                 }
                 // Por ejemplo, un monto mal escrito: se corrige en el mismo paso
-                errorDelCierre(result.msg);
+                errorDelCierre(result.msg, result.campo);
                 return;
             }
             estadoCaja = { abierta: false };
@@ -523,6 +576,7 @@ function llenarComprobante(result) {
         ['fila', 'Abrió', corta(result.apertura)],
         ['fila', 'Cerró', corta(result.cierre)],
         ['fila', 'Ventas', String(result.ventas)],
+        ['fila', 'Sobraron', formatoCantidad(result.sobrantes || 0, 'pollo', false, true)],
         ['raya'],
         ['texto', 'Efectivo contado'],
         ['grande', formatoBs(result.contado)],
