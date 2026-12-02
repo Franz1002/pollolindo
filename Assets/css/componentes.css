@@ -969,3 +969,69 @@ table.tabla-sistema td:not(.acciones) > .btn-fila:first-child{ margin-left:0; }
   .cr{ grid-template-columns:minmax(0, 1fr); }
   .cr-escena{ display:none; }
 }
+
+/* =========================================================
+   INVENTARIO
+   Existencias (la tabla común), las salidas sin venta (el
+   formulario a la izquierda y lo de hoy a la derecha), el
+   historial y el conteo (todo lo que se cuenta, con su campo).
+   ========================================================= */
+/* Cómo empezar, mientras algo no se contó: una frase sobre la tabla */
+.frase-inventario{ margin:0 0 16px; padding:10px 14px; border-left:3px solid var(--brasa-viva); border-radius:0 var(--radius) var(--radius) 0; background:rgba(229,114,47,0.08); color:var(--hueso-tenue); font-size:0.95rem; }
+.frase-inventario[hidden]{ display:none; }
+
+/* Salidas: el formulario a la izquierda y lo de hoy a la derecha */
+.inv-salidas{ display:grid; grid-template-columns:minmax(0, 430px) minmax(0, 1fr); gap:24px 40px; align-items:start; }
+.inv-salidas[hidden]{ display:none; }
+.form-salida{ padding-right:40px; border-right:1px solid var(--carbon-borde); }
+.form-salida .fila-salida label,
+.form-salida legend{ display:block; width:auto; margin:0 0 6px; font-size:0.92rem; font-weight:600; color:var(--hueso); }
+.form-salida .fila-detalle label{ display:inline; margin:0; color:var(--hueso-tenue); font-weight:400; }
+.fila-salida{ display:grid; grid-template-columns:minmax(0, 1fr) 160px; align-items:end; gap:14px; }
+.campo-cantidad{ text-align:right; font-family:var(--font-mono); font-size:1.1rem; }
+.form-salida .motivos-salida{ margin-top:18px; }
+.form-salida .fila-detalle .form-control{ max-width:none; }
+.form-salida .pantalla-acciones{ margin:4px 0 0; }
+/* Lo que se acaba de anotar, debajo del formulario */
+.texto-hecho{ min-height:1.3em; margin:0; color:var(--oliva-claro); font-size:0.92rem; }
+.pantalla-seccion .cuantos{ margin-left:8px; font-family:var(--font-mono); font-size:0.85rem; font-weight:500; color:var(--hueso-opaco); }
+@media (max-width:1100px){
+  .inv-salidas{ grid-template-columns:minmax(0, 1fr); }
+  .form-salida{ padding-right:0; border-right:0; }
+}
+
+/* Historial: el artículo, a la altura de las fechas */
+.rango-fechas select.form-control{ width:auto; height:44px; }
+
+/* Contar: el pollo arriba (pollos enteros y presas sueltas) y las bebidas en dos columnas; lo vacío no se cuenta */
+.conteo-pollo{ padding:6px 0 12px; border-bottom:1px solid var(--carbon-borde); }
+.conteo{ columns:2; column-gap:52px; }
+.conteo-fila{
+  display:flex; align-items:center; justify-content:space-between; gap:14px;
+  padding:5px 0; break-inside:avoid; border-bottom:1px solid rgba(66,56,48,0.5);
+}
+.conteo-fila .nombre{ margin:0; font-size:0.95rem; font-weight:600; color:var(--hueso); }
+.conteo-pollo .conteo-fila{ border-bottom:0; }
+.conteo-pollo .nombre{ font-size:1.1rem; }
+.conteo-campos{ display:flex; align-items:center; gap:8px; }
+.conteo-campos .form-control{ width:80px; height:34px; padding:4px 10px; text-align:right; font-family:var(--font-mono); font-size:1rem; }
+.conteo-campos label{ margin:0; font-size:0.85rem; color:var(--hueso-tenue); }
+/* Lo que ya se escribió, en el color de la marca; lo que no se entiende, en óxido */
+.conteo-fila.lleno .form-control{ border-color:var(--brasa-viva) !important; }
+.conteo-fila.mal .form-control{ border-color:var(--oxido-claro) !important; }
+.conteo-fila.mal .nombre{ color:var(--oxido-claro); }
+/* Por qué no se entiende, en la misma fila */
+.conteo-nota{ display:none; font-size:0.8rem; color:var(--oxido-claro); white-space:nowrap; }
+.conteo-fila.mal .conteo-nota{ display:inline; }
+/* Con la frase de arriba, la lista deja lugar para que la cabecera y "Guardar conteo" queden a la vista */
+.precios-marco.con-frase{ max-height:calc(100vh - 358px); }
+
+/* Una confirmación dentro de una ventana (la compra): un aviso encima de la ventana no recibe el teclado */
+.confirmar-en-ventana{ padding:6px 0 2px; text-align:center; }
+.confirmar-en-ventana[hidden]{ display:none; }
+.confirmar-en-ventana .pregunta{ margin:0 0 6px; font-size:1.15rem; font-weight:600; color:var(--hueso); }
+.confirmar-en-ventana .que{ margin:0 0 20px; color:var(--hueso-tenue); }
+.confirmar-en-ventana .botones{ display:flex; justify-content:center; gap:10px; }
+.confirmar-en-ventana .btn{ display:inline-flex; align-items:center; gap:8px; }
+#compraCampos[hidden]{ display:none; }
+@media (max-width:1000px){ .conteo{ columns:1; } }

@@ -8,9 +8,9 @@ if ($esAdminMenu) {
       ['Inicio', '/inicio', 'mdi-view-dashboard'],
       ['Vender', '/ventas', 'mdi-cart'],
       ['Caja', '/caja', 'mdi-cash-register'],
+      ['Inventario', '/inventario', 'mdi-package-variant'],
       ['Tickets', '/tickets', 'mdi-printer'],
     ],
-    // El inventario viejo (Insumos, Compras, Recetas, Stock) no se muestra: lo reemplaza el módulo Inventario
     'Carta' => [
       ['Productos', '/menus', 'mdi-silverware-variant'],
       ['Categorías', '/categorias', 'mdi-tag-multiple'],
@@ -28,6 +28,8 @@ if ($esAdminMenu) {
     'Día a día' => [
       ['Vender', '/ventas', 'mdi-cart'],
       ['Caja', '/caja', 'mdi-cash-register'],
+      // La cajera anota aquí lo que sale sin venderse (almuerzo del personal, cortesías...)
+      ['Inventario', '/inventario', 'mdi-package-variant'],
     ],
   ];
 }

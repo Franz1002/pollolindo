@@ -155,6 +155,33 @@
         return ['gasto' => 'Gasto', 'retiro' => 'Retiro del dueño', 'otro' => 'Otro'];
     }
 
+    // Por qué salió algo del inventario sin venderse. El sobrante (presas cocidas que sobraron) se anota al cerrar la caja
+    function motivosDeInventario(): array
+    {
+        return ['almuerzo' => 'Almuerzo del personal', 'cena' => 'Cena del personal', 'cortesia' => 'Cortesía',
+            'danio' => 'Daño', 'sobrante' => 'Sobrante del cierre', 'otro' => 'Otro'];
+    }
+
+    // Una cantidad del inventario, como se dice en el local: el pollo, que se guarda en presas, en pollos y presas
+    // (20 → "2 pollos y 4 presas"); una bebida, en unidades. Con $conSigno, "+" o "-" adelante (para el historial);
+    // con $enPresas, el pollo solo en presas (lo que sale sin venderse se cuenta por presa: "9 presas").
+    // La misma regla que formatoCantidad de comunes.js
+    function formatoCantidad(int $cantidad, string $tipo, bool $conSigno = false, bool $enPresas = false): string
+    {
+        $signo = $cantidad < 0 ? '-' : ($conSigno && $cantidad > 0 ? '+' : '');
+        $n = abs($cantidad);
+        $plural = fn(int $c, string $uno, string $varios) => $c . ' ' . ($c === 1 ? $uno : $varios);
+        if ($tipo !== 'pollo') {
+            return $signo . $plural($n, 'unidad', 'unidades');
+        }
+        $pollos = $enPresas ? 0 : intdiv($n, 8);
+        $presas = $enPresas ? $n : $n % 8;
+        if ($pollos === 0) {
+            return $signo . $plural($presas, 'presa', 'presas');
+        }
+        return $signo . $plural($pollos, 'pollo', 'pollos') . ($presas > 0 ? ' y ' . $plural($presas, 'presa', 'presas') : '');
+    }
+
     function convertirPalabrasAMayuscula($contenido)
 {
     // Divide el contenido en palabras usando espacios en blanco como delimitador

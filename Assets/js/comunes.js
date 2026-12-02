@@ -35,6 +35,26 @@ function textoDiferencia(diferencia) {
     return d === 0 ? 'Cuadra' : (d < 0 ? 'Faltan ' : 'Sobran ') + formatoBs(Math.abs(d));
 }
 
+// Una cantidad del inventario, como se dice en el local: el pollo, que se guarda en presas, en pollos y presas
+// (20 → "2 pollos y 4 presas"); una bebida, en unidades ("1 unidad"). Con "conSigno", "+" o "-" adelante
+// (para el historial); con "enPresas", el pollo solo en presas (lo que sale sin venderse se cuenta por presa:
+// "9 presas"). La misma regla que formatoCantidad de Helpers.php
+function formatoCantidad(cantidad, tipo, conSigno, enPresas) {
+    const c = Math.trunc(Number(cantidad) || 0);
+    const signo = c < 0 ? '-' : (conSigno && c > 0 ? '+' : '');
+    const n = Math.abs(c);
+    const plural = (k, uno, varios) => k + ' ' + (k === 1 ? uno : varios);
+    if (tipo !== 'pollo') {
+        return signo + plural(n, 'unidad', 'unidades');
+    }
+    const pollos = enPresas ? 0 : Math.floor(n / 8);
+    const presas = enPresas ? n : n % 8;
+    if (pollos === 0) {
+        return signo + plural(presas, 'presa', 'presas');
+    }
+    return signo + plural(pollos, 'pollo', 'pollos') + (presas > 0 ? ' y ' + plural(presas, 'presa', 'presas') : '');
+}
+
 // 1234.5 → "1,235": un monto sin centavos, para los rótulos de una gráfica
 function formatoEntero(monto) {
     return formatoNumero(Math.round(Number(monto) || 0)).slice(0, -3);
