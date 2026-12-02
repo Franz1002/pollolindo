@@ -21,12 +21,13 @@ getModal('modalProductos', $data); ?>
               </div>
             </div>
             <!-- Las filas las pone el script de la pantalla con crearTabla() -->
-            <table id="tableMenus" class="table tabla-sistema">
+            <table id="tableMenus" class="table tabla-sistema muchas-columnas">
               <thead>
                 <tr>
                   <th>N°</th>
                   <th>Producto</th>
                   <th>Categoría</th>
+                  <th>Descuenta</th>
                   <th class="num">Precio</th>
                   <th>Estado</th>
                   <th class="acciones"><span class="sr-only">Acciones</span></th>

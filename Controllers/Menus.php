@@ -6,6 +6,8 @@ class Menus extends Controllers
 	const LARGO_DETALLE = 255;
 	const PRECIO_NO_VALIDO = 'Escribe un precio mayor a 0 y menor a 100000, con dos decimales como máximo (por ejemplo 16.50).';
 	const PAGINA_VIEJA = 'La página está desactualizada. Recárgala (F5) e inténtalo de nuevo.';
+	// Lo más que puede descontar un producto: tres pollos enteros
+	const MAX_PRESAS = 24;
 
 	public function __construct()
 	{
@@ -103,7 +105,7 @@ class Menus extends Controllers
 		}
 
 		try {
-			$request_menu = $this->model->registerMenu($datos['nombre'], $datos['precio'], $datos['categoria'], $datos['detalle'], $img_menu);
+			$request_menu = $this->model->registerMenu($datos['nombre'], $datos['precio'], $datos['categoria'], $datos['detalle'], $img_menu, $datos['presas'], $datos['por_unidad']);
 		} catch (\Throwable $e) {
 			error_log('No se pudo registrar el producto: ' . $e->getMessage());
 			$request_menu = 0;
@@ -147,7 +149,7 @@ class Menus extends Controllers
 
 		try {
 			// Quien guarda queda como autor del cambio de precio, si lo hubo
-			$request = $this->model->updateMenu($intIdMenu, $datos['nombre'], $datos['precio'], $datos['categoria'], $datos['detalle'], $img_menu, $datos['estado'], (int) $_SESSION['idUsuario']['id'], $huella);
+			$request = $this->model->updateMenu($intIdMenu, $datos['nombre'], $datos['precio'], $datos['categoria'], $datos['detalle'], $img_menu, $datos['estado'], $datos['presas'], $datos['por_unidad'], (int) $_SESSION['idUsuario']['id'], $huella);
 		} catch (\Throwable $e) {
 			error_log('No se pudo actualizar el producto ' . $intIdMenu . ': ' . $e->getMessage());
 			$request = null;
@@ -253,6 +255,20 @@ class Menus extends Controllers
 		$detalle = trim($this->texto('detalle_menu'));
 		// Un producto nuevo nace activo; al editar se respeta lo elegido
 		$estado = $idMenu > 0 ? intval($_POST['estado'] ?? 1) : 1;
+		// Qué descuenta del inventario cada uno que se vende: nada, presas de pollo o una unidad de sí mismo (bebida).
+		// Sin este dato, la ventana es de antes de que existiera el inventario
+		$inventario = $this->texto('inventario');
+		if (!in_array($inventario, ['nada', 'pollo', 'unidad'], true)) {
+			$this->responder(false, self::PAGINA_VIEJA);
+		}
+		$presas = 0;
+		if ($inventario === 'pollo') {
+			$texto = trim($this->texto('presas'));
+			$presas = preg_match('/\A\d{1,2}\z/', $texto) ? (int) $texto : 0;
+			if ($presas < 1 || $presas > self::MAX_PRESAS) {
+				$this->responder(false, 'Escribe cuántas presas de pollo lleva, de 1 a ' . self::MAX_PRESAS . ' (8 es un pollo entero).');
+			}
+		}
 
 		if ($nombre === '') {
 			$this->responder(false, 'Escribe el nombre del producto.');
@@ -286,6 +302,8 @@ class Menus extends Controllers
 			'categoria' => $categoria,
 			'detalle' => $detalle,
 			'estado' => $estado,
+			'presas' => $presas,
+			'por_unidad' => $inventario === 'unidad',
 		];
 	}
 

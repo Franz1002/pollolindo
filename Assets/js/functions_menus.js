@@ -44,9 +44,21 @@ function mostrarFoto(direccion) {
     foto.hidden = !direccion;
 }
 
+// Las presas solo se piden si el producto descuenta pollo
+function marcarInventario() {
+    document.getElementById("grupoPresas").hidden = document.getElementById("inventario").value !== "pollo";
+}
+document.getElementById("inventario").addEventListener("change", function () {
+    marcarInventario();
+    if (this.value === "pollo") {
+        document.getElementById("presas").focus();
+    }
+});
+
 // Abre la ventana vacía para registrar un producto nuevo
 function openModalMenu() {
     document.getElementById("formMenu").reset();
+    marcarInventario();
     document.getElementById("idMenu").value = "";
     document.getElementById("versionMenu").value = "";
     document.getElementById("modalFormMenuLabel").textContent = "Nuevo producto";
@@ -145,6 +157,11 @@ function editMenu(idMenu, callado) {
             document.getElementById("detalle_menu").value = producto.detalle_menu || "";
             document.getElementById("estado").value = producto.estado;
             document.getElementById("grupoEstado").hidden = false;
+            // Qué descuenta del inventario: presas de pollo, una unidad de sí mismo o nada
+            const presas = Number(producto.presas) || 0;
+            document.getElementById("inventario").value = presas > 0 ? "pollo" : (Number(producto.por_unidad) > 0 ? "unidad" : "nada");
+            document.getElementById("presas").value = presas > 0 ? String(presas) : "";
+            marcarInventario();
             // La foto se muestra solo si el producto tiene una (el servidor manda su dirección, o nada)
             mostrarFoto(producto.foto);
             cargarCategorias(producto.categoria_id, pedido);
@@ -272,6 +289,11 @@ $(document).ready(function () {
                 }
             },
             { data: 'nombre_categoria', className: 'corto', render: $.fn.dataTable.render.text() },
+            {
+                // Qué descuenta del inventario cada uno que se vende: presas de pollo, una unidad de sí mismo (bebida) o nada
+                data: 'presas', className: 'corto', orderable: false,
+                render: (presas, modo, p) => Number(presas) > 0 ? formatoCantidad(Number(presas), 'pollo') : (Number(p.por_unidad) > 0 ? '1 unidad' : '—')
+            },
             {
                 data: 'precio_menu', className: 'num',
                 render: (precio, modo) => modo === 'display' ? formatoBs(precio) : (modo === 'filter' ? formatoNumero(precio) : Number(precio))

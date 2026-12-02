@@ -39,6 +39,21 @@
                             </select>
                         </div>
 
+                        <!-- Qué descuenta del inventario cada uno que se vende: presas de pollo, una unidad de sí mismo
+                             (una bebida envasada) o nada (porciones, refrescos preparados) -->
+                        <div class="col-8 form-group">
+                            <label for="inventario">Inventario</label>
+                            <select class="form-control" id="inventario" name="inventario">
+                                <option value="nada">No descuenta nada</option>
+                                <option value="pollo">Descuenta presas de pollo</option>
+                                <option value="unidad">Se cuenta por unidad (bebida)</option>
+                            </select>
+                        </div>
+                        <div class="col-4 form-group" id="grupoPresas" hidden>
+                            <label for="presas">Presas</label>
+                            <input type="text" inputmode="numeric" class="form-control campo-precio" id="presas" name="presas" maxlength="2" placeholder="1" autocomplete="off">
+                        </div>
+
                         <div class="col-12 form-group">
                             <label for="detalle_menu">Descripción <span class="opcional">(opcional)</span></label>
                             <textarea class="form-control" id="detalle_menu" name="detalle_menu" rows="2" maxlength="255"></textarea>

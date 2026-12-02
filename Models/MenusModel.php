@@ -1,8 +1,11 @@
 <?php
 class MenusModel extends Mysql
 {
-    // Lo que se puede cambiar desde Editar: si algo de esto cambia, cambia la huella del producto
-    private const CAMPOS_EDITABLES = ['nombre_menu', 'precio_menu', 'categoria_id', 'detalle_menu', 'img_menu', 'estado'];
+    // Lo que se puede cambiar desde Editar: si algo de esto cambia, cambia la huella del producto.
+    // por_unidad no es una columna de menu: dice si el producto se cuenta por unidad en el inventario (una bebida)
+    private const CAMPOS_EDITABLES = ['nombre_menu', 'precio_menu', 'categoria_id', 'detalle_menu', 'img_menu', 'estado', 'presas', 'por_unidad'];
+    // ¿Se cuenta por unidad? (tiene su artículo en el inventario y se sigue contando)
+    private const POR_UNIDAD = "(SELECT COUNT(*) FROM articulo a WHERE a.menu_id = m.id_menu AND a.estado = 'activo')";
 
     public function __construct()
     {
@@ -19,6 +22,8 @@ class MenusModel extends Mysql
     m.detalle_menu,
     m.img_menu,
     m.estado AS estado_menu,
+    m.presas,
+    " . self::POR_UNIDAD . " AS por_unidad,
     c.id_categoria,
     c.nombre_categoria,
     c.descripcion_categoria
@@ -31,7 +36,7 @@ ORDER BY m.id_menu";
 
     public function selectMenuById($id_menu)
     {
-        $sql = "SELECT * FROM menu WHERE id_menu = ?";
+        $sql = "SELECT m.*, " . self::POR_UNIDAD . " AS por_unidad FROM menu m WHERE m.id_menu = ?";
         return $this->select1($sql, array($id_menu));
     }
 
@@ -48,24 +53,39 @@ ORDER BY m.id_menu";
         return !empty($this->select($sql, [$categoria_id]));
     }
 
+    // Registra un producto (nace activo) con lo que descuenta del inventario: $presas de pollo por cada uno, o una
+    // unidad de sí mismo si $porUnidad (una bebida). Las dos cosas en una transacción
     public function registerMenu(
         string $nombre_menu,
         float $precio_menu,
         int $categoria_id,
         string $detalle_menu,
-        string $img_menu
+        string $img_menu,
+        int $presas = 0,
+        bool $porUnidad = false
     ) {
-        $query = "INSERT INTO menu(nombre_menu, precio_menu, categoria_id, detalle_menu, img_menu, estado) VALUES (?, ?, ?, ?, ?, ?)";
-        $arrData = array(
-            $nombre_menu,
-            $precio_menu,
-            $categoria_id,
-            $detalle_menu,
-            $img_menu,
-            1 // Estado activo por defecto
-        );
-        $request = $this->insert($query, $arrData);
-        return $request;
+        return $this->transaccion(function () use ($nombre_menu, $precio_menu, $categoria_id, $detalle_menu, $img_menu, $presas, $porUnidad) {
+            $query = "INSERT INTO menu(nombre_menu, precio_menu, categoria_id, detalle_menu, img_menu, estado, presas) VALUES (?, ?, ?, ?, ?, ?, ?)";
+            $id = (int) $this->insert($query, [$nombre_menu, $precio_menu, $categoria_id, $detalle_menu, $img_menu, 1, $presas]);
+            $this->contarPorUnidad($id, $porUnidad);
+            return $id;
+        });
+    }
+
+    // Si el producto se cuenta por unidad, tiene su artículo en el inventario; si no, su artículo deja de contarse
+    // (no se borra: el historial queda). Si vuelve a contarse, es el mismo artículo, pero empieza otra vez sin contar:
+    // mientras estuvo apagado las ventas no lo descontaron, así que lo que decía ya no es real. Su próxima compra o
+    // su próximo conteo es el nuevo punto de partida
+    private function contarPorUnidad(int $idMenu, bool $porUnidad): void
+    {
+        $articulo = $this->select("SELECT id_articulo, estado FROM articulo WHERE menu_id = ? FOR UPDATE", [$idMenu]);
+        if ($porUnidad && !$articulo) {
+            $this->insert("INSERT INTO articulo (tipo, menu_id) VALUES ('bebida', ?)", [$idMenu]);
+        } elseif ($porUnidad && $articulo['estado'] !== 'activo') {
+            $this->update("UPDATE articulo SET estado = 'activo', controlado_desde = NULL WHERE id_articulo = ?", [$articulo['id_articulo']]);
+        } elseif (!$porUnidad && $articulo && $articulo['estado'] === 'activo') {
+            $this->update("UPDATE articulo SET estado = 'inactivo' WHERE id_articulo = ?", [$articulo['id_articulo']]);
+        }
     }
 
     // Huella de un producto: cambia si cambia cualquiera de sus datos editables. La ventana Editar la recibe
@@ -83,26 +103,28 @@ ORDER BY m.id_menu";
     // Si no coincide pero el producto ya tiene justo lo que se quiere guardar (el mismo guardado enviado otra
     // vez porque no llegó la respuesta), no hay nada que pisar: se responde como guardado, sin tocar nada.
     // Devuelve el precio anterior y si cambió, o null si el producto no existe.
-    public function updateMenu(int $id, string $nombre, float $precio, int $categoria, string $detalle, string $img, int $estado, int $usuarioId, string $huella)
+    public function updateMenu(int $id, string $nombre, float $precio, int $categoria, string $detalle, string $img, int $estado, int $presas, bool $porUnidad, int $usuarioId, string $huella)
     {
-        return $this->transaccion(function () use ($id, $nombre, $precio, $categoria, $detalle, $img, $estado, $usuarioId, $huella) {
+        return $this->transaccion(function () use ($id, $nombre, $precio, $categoria, $detalle, $img, $estado, $presas, $porUnidad, $usuarioId, $huella) {
             // La fila queda bloqueada hasta terminar: si dos personas guardan a la vez, la segunda ve lo que dejó la primera
-            $actual = $this->select("SELECT " . implode(', ', self::CAMPOS_EDITABLES) . " FROM menu WHERE id_menu = ? FOR UPDATE", [$id]);
+            $actual = $this->select("SELECT m.nombre_menu, m.precio_menu, m.categoria_id, m.detalle_menu, m.img_menu, m.estado, m.presas, "
+                . self::POR_UNIDAD . " AS por_unidad FROM menu m WHERE m.id_menu = ? FOR UPDATE", [$id]);
             if (!$actual) {
                 return null;
             }
             if (!hash_equals($this->huella($actual), $huella)) {
-                $yaEsta = [$nombre, (int) round($precio * 100), $categoria, $detalle, $img, $estado]
+                $yaEsta = [$nombre, (int) round($precio * 100), $categoria, $detalle, $img, $estado, $presas, $porUnidad]
                     === [(string) $actual['nombre_menu'], (int) round((float) $actual['precio_menu'] * 100), (int) $actual['categoria_id'],
-                        (string) $actual['detalle_menu'], (string) $actual['img_menu'], (int) $actual['estado']];
+                        (string) $actual['detalle_menu'], (string) $actual['img_menu'], (int) $actual['estado'], (int) $actual['presas'], (int) $actual['por_unidad'] > 0];
                 return $yaEsta
                     ? ['otro_cambio' => false, 'precio_anterior' => $actual['precio_menu'], 'cambio_precio' => false]
                     : ['otro_cambio' => true];
             }
 
-            $sql = "UPDATE menu SET nombre_menu = ?, precio_menu = ?, categoria_id = ?, detalle_menu = ?, img_menu = ?, estado = ?
+            $sql = "UPDATE menu SET nombre_menu = ?, precio_menu = ?, categoria_id = ?, detalle_menu = ?, img_menu = ?, estado = ?, presas = ?
                     WHERE id_menu = ?";
-            $this->update($sql, [$nombre, $precio, $categoria, $detalle, $img, $estado, $id]);
+            $this->update($sql, [$nombre, $precio, $categoria, $detalle, $img, $estado, $presas, $id]);
+            $this->contarPorUnidad($id, $porUnidad);
 
             return [
                 'otro_cambio' => false,
