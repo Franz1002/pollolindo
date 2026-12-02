@@ -104,23 +104,58 @@ CREATE TABLE IF NOT EXISTS `caja` (
   `id_caja` INT NOT NULL AUTO_INCREMENT,
   `usuario_id` INT DEFAULT NULL COMMENT 'Quién abrió la caja',
   `fecha_apertura` DATETIME DEFAULT CURRENT_TIMESTAMP,
+  `fondo_inicial` DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT 'Cambio con el que se abrió la caja',
   `fecha_cierre` DATETIME DEFAULT NULL,
-  `total_cierre` DECIMAL(10,2) DEFAULT NULL,
-  `efectivo_esperado` DECIMAL(10,2) DEFAULT NULL,
+  `total_cierre` DECIMAL(10,2) DEFAULT NULL COMMENT 'Se deja de usar con el módulo Caja: guardaba lo mismo que efectivo_esperado',
+  `total_vendido` DECIMAL(10,2) DEFAULT NULL COMMENT 'Lo vendido, sin las ventas anuladas (se guarda al cerrar)',
+  `ventas_efectivo` DECIMAL(10,2) DEFAULT NULL COMMENT 'Lo cobrado en efectivo (se guarda al cerrar)',
+  `ventas_qr` DECIMAL(10,2) DEFAULT NULL COMMENT 'Lo cobrado por QR, que no entra al cajón (se guarda al cerrar)',
+  `total_salidas` DECIMAL(10,2) DEFAULT NULL COMMENT 'Lo que se sacó del cajón, sin las salidas anuladas (se guarda al cerrar)',
+  `efectivo_esperado` DECIMAL(10,2) DEFAULT NULL COMMENT 'Debe haber en el cajón: cambio inicial + ventas en efectivo - salidas',
   `efectivo_declarado` DECIMAL(10,2) DEFAULT NULL,
   `cantidad_tickets` INT DEFAULT 0,
   `num_descuentos` INT DEFAULT 0,
   `diferencia` DECIMAL(10,2) DEFAULT NULL COMMENT 'Declarado menos esperado',
+  `tolerancia` DECIMAL(10,2) DEFAULT NULL COMMENT 'Diferencia en Bs que se aceptaba sin revisar al cerrar; vacía en los cierres de antes (regla del 15 %)',
   `score_anomalia` DECIMAL(6,4) DEFAULT NULL COMMENT 'Puntaje del modelo de IA; NULL si no respondió',
   `es_anomalia` BOOLEAN DEFAULT 0,
   `motivo_anomalia` VARCHAR(255) DEFAULT NULL,
   `estado` ENUM('abierta','cerrada') DEFAULT 'abierta',
   `cerrado_por` INT DEFAULT NULL,
+  `abierta_de` INT GENERATED ALWAYS AS (CASE WHEN `estado` = 'abierta' THEN `usuario_id` END) VIRTUAL COMMENT 'Quién la tiene abierta: la base no admite dos cajas abiertas de la misma persona',
   PRIMARY KEY (`id_caja`),
+  UNIQUE KEY `uq_caja_abierta_de` (`abierta_de`),
   KEY `idx_caja_usuario` (`usuario_id`),
   KEY `idx_caja_cerrado_por` (`cerrado_por`),
   CONSTRAINT `fk_caja_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuario` (`id`),
   CONSTRAINT `fk_caja_cerrado_por` FOREIGN KEY (`cerrado_por`) REFERENCES `usuario` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- ---------------------------------------------------------------------
+-- Salidas de dinero del cajón durante el turno (compras, pagos, retiros del dueño)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `salida_caja` (
+  `id_salida` INT NOT NULL AUTO_INCREMENT,
+  `caja_id` INT NOT NULL COMMENT 'Caja abierta de la que salió el dinero',
+  `monto` DECIMAL(10,2) NOT NULL,
+  `motivo` ENUM('compra','pago','retiro','otro') NOT NULL COMMENT 'retiro: retiro del dueño',
+  `detalle` VARCHAR(60) DEFAULT NULL COMMENT 'Opcional, por ejemplo: gas',
+  `usuario_id` INT NOT NULL COMMENT 'Quién la anotó',
+  `fecha` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `clave_salida` CHAR(32) NOT NULL COMMENT 'Código al azar que el navegador le pone a cada salida: la misma salida enviada dos veces se guarda una sola vez',
+  `estado` ENUM('vigente','anulada') NOT NULL DEFAULT 'vigente' COMMENT 'Una salida anulada no cuenta en el cierre',
+  `anulada_por` INT DEFAULT NULL COMMENT 'Administrador que la anuló',
+  `fecha_anulacion` DATETIME DEFAULT NULL COMMENT 'Cuándo se anuló',
+  `motivo_anulacion` VARCHAR(200) DEFAULT NULL COMMENT 'Motivo obligatorio de la anulación',
+  PRIMARY KEY (`id_salida`),
+  UNIQUE KEY `uq_salida_clave` (`clave_salida`),
+  KEY `idx_salida_caja` (`caja_id`),
+  KEY `idx_salida_usuario` (`usuario_id`),
+  KEY `idx_salida_anulada_por` (`anulada_por`),
+  CONSTRAINT `fk_salida_caja` FOREIGN KEY (`caja_id`) REFERENCES `caja` (`id_caja`),
+  CONSTRAINT `fk_salida_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuario` (`id`),
+  CONSTRAINT `fk_salida_anulada_por` FOREIGN KEY (`anulada_por`) REFERENCES `usuario` (`id`),
+  CONSTRAINT `chk_salida_monto` CHECK (`monto` > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
 
 -- ---------------------------------------------------------------------

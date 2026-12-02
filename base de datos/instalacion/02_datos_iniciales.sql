@@ -66,3 +66,4 @@ INSERT IGNORE INTO `menu` (`id_menu`, `nombre_menu`, `precio_menu`, `categoria_i
 
 -- Configuración inicial. El dueño la cambia desde la pantalla Configuración.
 INSERT IGNORE INTO `configuracion` (`clave`, `valor`, `descripcion`) VALUES ('numero_mesas','15','Cantidad de mesas que se muestran en Vender');
+INSERT IGNORE INTO `configuracion` (`clave`, `valor`, `descripcion`) VALUES ('tolerancia_caja','5.00','Diferencia en Bs que se acepta al cerrar la caja sin marcarla para revisar');
