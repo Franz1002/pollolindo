@@ -1,10 +1,7 @@
 <?php
 class ReportesModel extends Mysql
 {
-    // Cuánto de una venta (v) entró en efectivo y cuánto por QR; un pago mixto se reparte en sus dos
-    // partes. Es la misma regla del cierre de caja (CajaModel::resumenVentasCaja)
-    private const EFECTIVO = "CASE v.metodo_pago WHEN 'qr' THEN 0 WHEN 'mixto' THEN COALESCE(v.monto_efectivo, 0) ELSE v.total_venta END";
-    private const QR = "CASE v.metodo_pago WHEN 'qr' THEN v.total_venta WHEN 'mixto' THEN COALESCE(v.monto_qr, 0) ELSE 0 END";
+    // Cuánto de una venta entró en efectivo y cuánto por QR sale de RepartoDelCobro: la misma regla del cierre de caja y de Inicio
     // Las ventas (v) de un período: desde el inicio del primer día hasta antes del día siguiente al último
     private const ENTRE_FECHAS = "v.fecha_venta >= ? AND v.fecha_venta < ?";
 
@@ -125,8 +122,8 @@ class ReportesModel extends Mysql
         $sql = "SELECT
                     COALESCE(SUM(CASE WHEN v.estado = 'vigente' THEN 1 ELSE 0 END), 0) AS ventas,
                     COALESCE(SUM(CASE WHEN v.estado = 'vigente' THEN v.total_venta ELSE 0 END), 0) AS vendido,
-                    COALESCE(SUM(CASE WHEN v.estado = 'vigente' THEN " . self::EFECTIVO . " ELSE 0 END), 0) AS efectivo,
-                    COALESCE(SUM(CASE WHEN v.estado = 'vigente' THEN " . self::QR . " ELSE 0 END), 0) AS qr,
+                    COALESCE(SUM(CASE WHEN v.estado = 'vigente' THEN " . RepartoDelCobro::efectivo() . " ELSE 0 END), 0) AS efectivo,
+                    COALESCE(SUM(CASE WHEN v.estado = 'vigente' THEN " . RepartoDelCobro::qr() . " ELSE 0 END), 0) AS qr,
                     COALESCE(SUM(CASE WHEN v.estado = 'anulada' THEN 1 ELSE 0 END), 0) AS anuladas,
                     COALESCE(SUM(CASE WHEN v.estado = 'anulada' THEN v.total_venta ELSE 0 END), 0) AS monto_anulado
                 FROM venta v
@@ -138,7 +135,7 @@ class ReportesModel extends Mysql
     public function diasEntreFechas(string $desde, string $hasta)
     {
         $sql = "SELECT DATE_FORMAT(v.fecha_venta, '%Y-%m-%d') AS dia, COUNT(*) AS ventas,
-                       SUM(" . self::EFECTIVO . ") AS efectivo, SUM(" . self::QR . ") AS qr, SUM(v.total_venta) AS vendido
+                       SUM(" . RepartoDelCobro::efectivo() . ") AS efectivo, SUM(" . RepartoDelCobro::qr() . ") AS qr, SUM(v.total_venta) AS vendido
                 FROM venta v
                 WHERE " . self::ENTRE_FECHAS . " AND v.estado = 'vigente'
                 GROUP BY DATE_FORMAT(v.fecha_venta, '%Y-%m-%d')

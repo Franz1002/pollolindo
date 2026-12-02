@@ -9,28 +9,21 @@ class InicioModel extends Mysql
     // Lo de hoy en una sola fila: cuánto se vendió y en cuántas ventas, cuánto entró en efectivo y
     // cuánto por QR, y las ventas de hoy que se anularon. "hoy" es la fecha según el reloj de la
     // base, el mismo que anota cada venta.
-    // - El efectivo y el QR se separan igual que en el cierre de caja (CajaModel::resumenVentasCaja):
-    //   una venta mixta reparte su total entre los dos.
+    // - El efectivo y el QR se separan con la misma regla que el cierre de caja y los reportes
+    //   (RepartoDelCobro): una venta mixta reparte su total entre los dos.
     // - Una venta anulada no cuenta en lo vendido: su dinero se devolvió.
     public function resumenDeHoy()
     {
         $sql = "SELECT
                     CURDATE() AS hoy,
-                    COALESCE(SUM(CASE WHEN estado = 'vigente' THEN 1 ELSE 0 END), 0) AS ventas,
-                    COALESCE(SUM(CASE WHEN estado = 'vigente' THEN total_venta ELSE 0 END), 0) AS vendido,
-                    COALESCE(SUM(CASE
-                        WHEN estado <> 'vigente' OR metodo_pago = 'qr' THEN 0
-                        WHEN metodo_pago = 'mixto' THEN COALESCE(monto_efectivo, 0)
-                        ELSE total_venta END), 0) AS efectivo,
-                    COALESCE(SUM(CASE
-                        WHEN estado <> 'vigente' THEN 0
-                        WHEN metodo_pago = 'qr' THEN total_venta
-                        WHEN metodo_pago = 'mixto' THEN COALESCE(monto_qr, 0)
-                        ELSE 0 END), 0) AS qr,
-                    COALESCE(SUM(CASE WHEN estado = 'anulada' THEN 1 ELSE 0 END), 0) AS anuladas,
-                    COALESCE(SUM(CASE WHEN estado = 'anulada' THEN total_venta ELSE 0 END), 0) AS monto_anulado
-                FROM venta
-                WHERE fecha_venta >= CURDATE() AND fecha_venta < CURDATE() + INTERVAL 1 DAY";
+                    COALESCE(SUM(CASE WHEN v.estado = 'vigente' THEN 1 ELSE 0 END), 0) AS ventas,
+                    COALESCE(SUM(CASE WHEN v.estado = 'vigente' THEN v.total_venta ELSE 0 END), 0) AS vendido,
+                    COALESCE(SUM(CASE WHEN v.estado = 'vigente' THEN " . RepartoDelCobro::efectivo() . " ELSE 0 END), 0) AS efectivo,
+                    COALESCE(SUM(CASE WHEN v.estado = 'vigente' THEN " . RepartoDelCobro::qr() . " ELSE 0 END), 0) AS qr,
+                    COALESCE(SUM(CASE WHEN v.estado = 'anulada' THEN 1 ELSE 0 END), 0) AS anuladas,
+                    COALESCE(SUM(CASE WHEN v.estado = 'anulada' THEN v.total_venta ELSE 0 END), 0) AS monto_anulado
+                FROM venta v
+                WHERE v.fecha_venta >= CURDATE() AND v.fecha_venta < CURDATE() + INTERVAL 1 DAY";
         return $this->select_all($sql)[0];
     }
 
