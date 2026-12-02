@@ -39,7 +39,7 @@
                                     <div class="cr-caja cr-cajon">
                                         <div class="cara frente"><span class="cr-tirador"></span><span class="cr-cerradura"><i></i></span></div>
                                         <div class="cara atras"></div><div class="cara izq"></div><div class="cara der"></div><div class="cara abajo"></div>
-                                        <div class="cara arriba">
+                                        <div class="cara arriba" id="cajonBandeja">
                                             <div class="cr-billetes"><span data-v="200"></span><span data-v="100"></span><span data-v="50"></span><span data-v="20"></span><span data-v="10"></span></div>
                                             <div class="cr-monedas"><span><i></i></span><span><i></i></span><span><i></i></span><span><i></i></span><span><i></i></span></div>
                                         </div>
@@ -85,10 +85,46 @@
                                             <span class="rotulo">Cambio inicial</span>
                                             <span class="numero" id="cajaFondo"></span>
                                         </div>
+                                        <div class="dato-grande">
+                                            <span class="rotulo">Salidas</span>
+                                            <span class="numero" id="cajaSalidas"></span>
+                                            <span class="nota" id="cajaSalidasNota"></span>
+                                        </div>
                                     </div>
+                                    <?php // Las últimas salidas del cajón: la hora, para qué, quién y cuánto ?>
+                                    <ul class="cr-salidas" id="cajaListaSalidas" aria-label="Últimas salidas" hidden></ul>
                                     <div class="pantalla-acciones">
+                                        <button type="button" class="btn btn-outline-secondary btn-lg" id="btnSacarDinero" onclick="sacarDinero()">
+                                            <i class="mdi mdi-cash"></i> Sacar dinero
+                                        </button>
                                         <button type="button" class="btn btn-primary btn-lg" id="btnCerrarCaja" onclick="contarCajon()">
                                             <i class="mdi mdi-lock"></i> Cerrar caja
+                                        </button>
+                                    </div>
+                                </section>
+
+                                <?php // Sacar dinero del cajón durante el turno: cuánto y para qué (queda anotado con quién y cuándo) ?>
+                                <section data-paso="salida" hidden>
+                                    <p class="titulo-paso">Sacar dinero del cajón</p>
+                                    <label for="salidaMonto" class="pregunta">¿Cuánto?</label>
+                                    <div class="campo-monto"><span class="bs">Bs</span><input type="text" inputmode="decimal" id="salidaMonto" class="form-control" maxlength="9" placeholder="0.00" autocomplete="off"></div>
+                                    <fieldset class="motivos-salida">
+                                        <legend class="pregunta">¿Para qué?</legend>
+                                        <div class="fila-motivos">
+                                            <label class="opcion-chip"><input type="radio" name="motivoSalida" value="gasto"><span>Gasto</span></label>
+                                            <label class="opcion-chip"><input type="radio" name="motivoSalida" value="retiro"><span>Retiro del dueño</span></label>
+                                            <label class="opcion-chip"><input type="radio" name="motivoSalida" value="otro"><span>Otro</span></label>
+                                        </div>
+                                    </fieldset>
+                                    <div class="fila-detalle">
+                                        <label for="salidaDetalle">Detalle <span class="opcional" id="detalleOpcional">(opcional)</span></label>
+                                        <input type="text" id="salidaDetalle" class="form-control" maxlength="60" placeholder="Por ejemplo: gas, delivery" autocomplete="off">
+                                    </div>
+                                    <p class="texto-error" id="salidaError" role="alert"></p>
+                                    <div class="pantalla-acciones">
+                                        <button type="button" class="btn btn-outline-secondary btn-lg" onclick="volverAlTurno()">Cancelar</button>
+                                        <button type="button" class="btn btn-primary btn-lg" id="btnAnotarSalida" onclick="anotarSalida(this)">
+                                            <i class="mdi mdi-check-circle"></i> Anotar salida
                                         </button>
                                     </div>
                                 </section>

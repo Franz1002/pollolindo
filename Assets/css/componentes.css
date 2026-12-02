@@ -806,6 +806,40 @@ table.tabla-sistema td:not(.acciones) > .btn-fila:first-child{ margin-left:0; }
 .cr-avender .barra i{ display:block; width:0; height:100%; background:var(--brasa-viva); }
 .cr-avender.ver .barra i{ width:100%; transition:width 1.3s linear .2s; }
 
+/* Las salidas del turno, debajo de los datos: la hora, para qué y quién, y cuánto */
+.cr-salidas{ margin:16px 0 0; padding:0; list-style:none; border-top:1px solid var(--carbon-borde); }
+.cr-salidas[hidden]{ display:none; }
+.cr-salidas li{
+  display:grid; grid-template-columns:auto minmax(0, 1fr) auto; gap:14px; padding:7px 0;
+  border-bottom:1px solid var(--carbon-borde); font-size:0.9rem; color:var(--hueso-tenue);
+}
+.cr-salidas .hora, .cr-salidas .monto{ font-family:var(--font-mono); white-space:nowrap; }
+.cr-salidas .para{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.cr-salidas .monto{ color:var(--hueso); }
+.cr-salidas li.nueva{ animation:cr-entra .5s ease both; }
+
+/* Sacar dinero: para qué, como opciones que se marcan (por dentro son botones de opción: también van con el teclado) */
+.motivos-salida{ min-width:0; margin:16px 0 0; padding:0; border:0; }
+.fila-motivos{ display:flex; flex-wrap:wrap; gap:8px; }
+.opcion-chip{ position:relative; margin:0; cursor:pointer; }
+.opcion-chip input{ position:absolute; width:1px; height:1px; opacity:0; }
+.opcion-chip span{
+  display:inline-block; padding:8px 16px; border:1px solid var(--carbon-borde); border-radius:999px;
+  color:var(--hueso-tenue); font-size:0.92rem; transition:background .15s, border-color .15s, color .15s;
+}
+.opcion-chip:hover span{ border-color:var(--hueso-opaco); color:var(--hueso); }
+.opcion-chip input:checked + span{ background:var(--brasa-tenue); border-color:var(--brasa); color:var(--hueso); }
+.opcion-chip input:focus-visible + span{ outline:2px solid var(--brasa-viva); outline-offset:2px; }
+/* Mientras una salida espera saber si se anotó, no se puede cambiar el motivo */
+.opcion-chip input:disabled + span{ opacity:0.6; cursor:not-allowed; }
+.fila-detalle{ display:flex; align-items:center; gap:12px; margin:14px 0 0; }
+.fila-detalle label{ margin:0; white-space:nowrap; font-size:0.92rem; color:var(--hueso-tenue); }
+.fila-detalle .form-control{ max-width:340px; }
+.fila-detalle .opcional{ color:var(--hueso-opaco); }
+
+/* Un billete que sale del cajón al anotar una salida */
+.cr-sale{ position:absolute; left:167px; top:66px; width:44px; height:52px; border-radius:3px; background:#C27A35; transform:translateZ(4px); animation:cr-sale .8s ease-in forwards; }
+
 /* ---------- La escena: el brillo, las chispas y la sombra ---------- */
 .cr-escena{ position:relative; height:330px; perspective:1100px; perspective-origin:50% 30%; user-select:none; --escala:0.9; }
 .cr-brillo{
@@ -918,6 +952,8 @@ table.tabla-sistema td:not(.acciones) > .btn-fila:first-child{ margin-left:0; }
 .cr-escena.quieta *::before,
 .cr-escena.quieta *::after{ transition:none !important; }
 
+@keyframes cr-sale{ 0%{ transform:translateZ(4px); opacity:1; } 60%{ opacity:1; } 100%{ transform:translateZ(120px) translateY(-30px) rotateZ(25deg); opacity:0; } }
+@keyframes cr-entra{ from{ opacity:0; transform:translateY(-6px); } to{ opacity:1; transform:none; } }
 @keyframes cr-chispa{ 0%{ transform:translate(0, 0); opacity:0; } 12%{ opacity:.85; } 100%{ transform:translate(var(--dx), -230px); opacity:0; } }
 
 /* Quien pidió menos movimiento en su computadora ve los estados sin animación */

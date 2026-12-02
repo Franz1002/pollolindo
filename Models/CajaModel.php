@@ -55,6 +55,42 @@ class CajaModel extends Mysql
         return ['cantidad' => (int) ($fila['cantidad'] ?? 0), 'total' => round((float) ($fila['total'] ?? 0), 2)];
     }
 
+    // Las tres últimas salidas vigentes de la caja (la más nueva primero), con quién las anotó
+    public function ultimasSalidas(int $idCaja): array
+    {
+        $sql = "SELECT s.fecha, DATE(s.fecha) = CURDATE() AS de_hoy, s.motivo, s.detalle, s.monto, u.nombre AS quien
+                FROM salida_caja s INNER JOIN usuario u ON u.id = s.usuario_id
+                WHERE s.caja_id = ? AND s.estado = 'vigente'
+                ORDER BY s.id_salida DESC LIMIT 3";
+        return $this->select_all($sql, [$idCaja]);
+    }
+
+    // La salida que esa persona anotó con esa clave (el mismo envío que llega dos veces)
+    public function salidaPorClave(string $clave, int $usuarioId)
+    {
+        return $this->select("SELECT id_salida, caja_id, monto, motivo, detalle FROM salida_caja WHERE clave_salida = ? AND usuario_id = ?", [$clave, $usuarioId]);
+    }
+
+    // Anota una salida de dinero en la caja que la pantalla mostraba ($idCajaVista), si es de la persona y sigue
+    // abierta. La caja queda bloqueada hasta guardar (bloqueo compartido, como en el cobro): un cierre en el mismo
+    // instante espera, y una salida nunca queda en una caja ya cerrada ni fuera de su cuadre.
+    // Devuelve ['id_salida' => n], ['otra_caja' => true] o ['caja_cerrada' => true]
+    public function registrarSalida(int $usuarioId, int $idCajaVista, float $monto, string $motivo, ?string $detalle, string $clave): array
+    {
+        return $this->transaccion(function () use ($usuarioId, $idCajaVista, $monto, $motivo, $detalle, $clave) {
+            $caja = $this->select("SELECT usuario_id, estado FROM caja WHERE id_caja = ? LOCK IN SHARE MODE", [$idCajaVista]);
+            if (!$caja || (int) $caja['usuario_id'] !== $usuarioId) {
+                return ['otra_caja' => true];
+            }
+            if ($caja['estado'] !== 'abierta') {
+                return ['caja_cerrada' => true];
+            }
+            $id = $this->insert("INSERT INTO salida_caja (caja_id, monto, motivo, detalle, usuario_id, clave_salida) VALUES (?, ?, ?, ?, ?, ?)",
+                [$idCajaVista, number_format($monto, 2, '.', ''), $motivo, $detalle, $usuarioId, $clave]);
+            return ['id_salida' => (int) $id];
+        });
+    }
+
     // Cierra la caja abierta de la persona: la bloquea, suma lo que pasó en el turno, compara con lo contado
     // y guarda todo, en una sola transacción. Devuelve el cierre, o null si no tiene caja abierta.
     // Debe haber en el cajón = cambio inicial + ventas en efectivo - salidas. Si la diferencia pasa la tolerancia

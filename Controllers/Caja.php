@@ -8,6 +8,9 @@ class Caja extends Controllers
 
     // Tolerancia que se usa si todavía no está en Configuración (la migración 06 la deja en Bs 5.00)
     const TOLERANCIA_POR_DEFECTO = '5.00';
+    // Para qué se saca dinero del cajón: el valor que guarda la base y cómo se dice en la pantalla.
+    // Un gasto es una compra o un pago del local (en qué, lo dice el detalle)
+    const MOTIVOS_SALIDA = ['gasto' => 'Gasto', 'retiro' => 'Retiro del dueño', 'otro' => 'Otro'];
 
     public function __construct()
     {
@@ -47,8 +50,91 @@ class Caja extends Controllers
             'cobrado_qr' => round((float) $resumen['total_qr'], 2),
             // El cambio con el que se abrió lo escribió la misma cajera: no revela lo que debería haber
             'fondo_inicial' => round((float) $cajaAbierta['fondo_inicial'], 2),
+            // Las salidas también las anotó quien tiene la caja: tampoco revelan lo que debería haber
+            'salidas' => $this->resumenDeSalidas((int) $cajaAbierta['id_caja']),
         ], JSON_UNESCAPED_UNICODE);
         die();
+    }
+
+    // Anota dinero que sale del cajón durante el turno: cuánto, para qué y, si hace falta, un detalle.
+    // No hay tope: decir "no hay tanto en el cajón" dejaría adivinar cuánto debería haber (el cierre es a ciegas)
+    public function registrarSalida()
+    {
+        $usuarioId = (int) $_SESSION['idUsuario']['id'];
+        $clave = $_POST['clave_salida'] ?? '';
+        $idCaja = (int) ($_POST['id_caja'] ?? 0);
+        if (!is_string($clave) || !preg_match('/\A[a-f0-9]{32}\z/', $clave) || $idCaja <= 0) {
+            $this->responder(false, 'La página está desactualizada. Recárgala (F5) y vuelve a anotar la salida.');
+        }
+        $monto = $this->leerMonto($_POST['monto'] ?? null);
+        if ($monto === null || $monto <= 0) {
+            $this->responder(false, 'Escribe cuánto sacas, por ejemplo 25.50.');
+        }
+        $motivo = $_POST['motivo'] ?? '';
+        if (!is_string($motivo) || !isset(self::MOTIVOS_SALIDA[$motivo])) {
+            $this->responder(false, 'Elige para qué es: gasto, retiro del dueño u otro.');
+        }
+        // El detalle, sin espacios de más; con "Otro" es obligatorio, porque si no la salida no dice nada
+        $detalle = $_POST['detalle'] ?? '';
+        $detalle = is_string($detalle) ? trim((string) preg_replace('/\s+/u', ' ', $detalle)) : '';
+        if (mb_strlen($detalle) > 60) {
+            $this->responder(false, 'El detalle puede tener hasta 60 letras.');
+        }
+        if ($motivo === 'otro' && mb_strlen($detalle) < 3) {
+            $this->responder(false, 'Con "Otro", escribe en el detalle para qué es.');
+        }
+        // El mismo envío que llega otra vez (porque no llegó la respuesta) no anota dos salidas
+        $anotada = $this->model->salidaPorClave($clave, $usuarioId);
+        if ($anotada) {
+            $this->responderRepetida($anotada, $monto, $motivo, $detalle);
+        }
+        try {
+            $resultado = $this->model->registrarSalida($usuarioId, $idCaja, $monto, $motivo, $detalle === '' ? null : $detalle, $clave);
+        } catch (PDOException $e) {
+            // Dos envíos iguales en el mismo instante: la base guarda uno y el otro llega aquí (1062)
+            if ((int) ($e->errorInfo[1] ?? 0) === 1062) {
+                $anotada = $this->model->salidaPorClave($clave, $usuarioId);
+                if ($anotada) {
+                    $this->responderRepetida($anotada, $monto, $motivo, $detalle);
+                }
+            }
+            error_log('No se pudo anotar la salida: ' . $e->getMessage());
+            $this->responder(false, 'No se pudo anotar la salida. Inténtalo de nuevo.');
+        }
+        if (!empty($resultado['otra_caja']) || !empty($resultado['caja_cerrada'])) {
+            // Por ejemplo, la caja se cerró desde otra pestaña: la pantalla se pone al día sola
+            $this->responder(false, 'La caja que ves ya no está abierta: se cerró o se abrió otra desde otra pestaña. No se anotó la salida.', ['caja_cambio' => true]);
+        }
+        $this->responder(true, 'Salida anotada.', ['salidas' => $this->resumenDeSalidas($idCaja)]);
+    }
+
+    // Una salida que ya estaba anotada con esa clave: si es la misma (monto, motivo y detalle) se responde como
+    // anotada; con otros datos no, porque se anotaría una cosa y se confirmaría otra (la pantalla no deja
+    // cambiarlos mientras espera la respuesta)
+    private function responderRepetida(array $anotada, float $monto, string $motivo, string $detalle): void
+    {
+        $salidas = $this->resumenDeSalidas((int) $anotada['caja_id']);
+        $misma = (int) round((float) $anotada['monto'] * 100) === (int) round($monto * 100)
+            && $anotada['motivo'] === $motivo && (string) ($anotada['detalle'] ?? '') === $detalle;
+        if (!$misma) {
+            $this->responder(false, 'Esa salida ya estaba anotada con otros datos. Para anotar otra, vuelve a pulsar "Sacar dinero".', ['salidas' => $salidas]);
+        }
+        $this->responder(true, 'Salida anotada.', ['repetida' => true, 'salidas' => $salidas]);
+    }
+
+    // Las salidas de la caja para la pantalla: cuántas, cuánto y las tres últimas
+    private function resumenDeSalidas(int $idCaja): array
+    {
+        $resumen = $this->model->salidasDeCaja($idCaja);
+        $ultimas = array_map(fn(array $salida) => [
+            // La hora si es de hoy; si la caja viene de un día anterior, también la fecha
+            'hora' => (int) $salida['de_hoy'] === 1 ? substr(formatoFecha($salida['fecha']), -5) : formatoFecha($salida['fecha']),
+            'motivo' => self::MOTIVOS_SALIDA[$salida['motivo']] ?? $salida['motivo'],
+            'detalle' => (string) ($salida['detalle'] ?? ''),
+            'monto' => round((float) $salida['monto'], 2),
+            'quien' => (string) $salida['quien'],
+        ], $this->model->ultimasSalidas($idCaja));
+        return ['cantidad' => $resumen['cantidad'], 'total' => $resumen['total'], 'ultimas' => $ultimas];
     }
 
     // Abre la caja con el cambio inicial (0 si no hay)
@@ -157,9 +243,15 @@ class Caja extends Controllers
 
     private function opinionDeLaIA(array &$cierre): void
     {
-        $variables = $this->variablesIA($cierre['diferencia'], $cierre['ventas_efectivo'], $cierre['total_vendido'], $cierre['cantidad_tickets'],
-            $cierre['num_descuentos'], (strtotime($cierre['fecha_cierre']) - strtotime($cierre['fecha_apertura'])) / 3600,
-            (int) date('G', strtotime($cierre['fecha_cierre'])));
+        $variables = $this->variablesIA(
+            $cierre['diferencia'],
+            $cierre['ventas_efectivo'],
+            $cierre['total_vendido'],
+            $cierre['cantidad_tickets'],
+            $cierre['num_descuentos'],
+            (strtotime($cierre['fecha_cierre']) - strtotime($cierre['fecha_apertura'])) / 3600,
+            (int) date('G', strtotime($cierre['fecha_cierre']))
+        );
         $resultado = (new IAClienteCaja())->evaluarCierre($variables);
         if ($resultado === null || empty($resultado['status'])) {
             return; // el servicio no respondió o el modelo todavía no está entrenado: rige la tolerancia
@@ -208,8 +300,15 @@ class Caja extends Controllers
         // Las mismas variables que se evalúan al cerrar
         $registros = [];
         foreach ($historico as $c) {
-            $registros[] = $this->variablesIA((float) $c['diferencia'], (float) $c['ventas_efectivo'], (float) $c['total_vendido'], (int) $c['cantidad_tickets'],
-                (int) $c['num_descuentos'], (float) $c['duracion_turno_horas'], (int) $c['hora_cierre']);
+            $registros[] = $this->variablesIA(
+                (float) $c['diferencia'],
+                (float) $c['ventas_efectivo'],
+                (float) $c['total_vendido'],
+                (int) $c['cantidad_tickets'],
+                (int) $c['num_descuentos'],
+                (float) $c['duracion_turno_horas'],
+                (int) $c['hora_cierre']
+            );
         }
 
         $ia = new IAClienteCaja();

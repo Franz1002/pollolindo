@@ -4,7 +4,9 @@
 var estadoCaja = null;   // última respuesta de Caja/getEstadoCaja
 // Quien pidió menos movimiento en su computadora ve los estados sin animación
 var cajaSinMovimiento = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-var PASOS_CON_LA_CAJA_ABIERTA = ['abierta', 'contar', 'confirmar'];
+var PASOS_CON_LA_CAJA_ABIERTA = ['abierta', 'salida', 'contar', 'confirmar'];
+var claveSalida = null;  // la clave de la salida que se está anotando: si hay que volver a enviarla, viaja la misma
+var salidaSinRespuesta = false;  // la salida se envió y no llegó la respuesta: no se sabe si se anotó
 
 function esperarCaja(ms) {
     return new Promise(listo => setTimeout(listo, cajaSinMovimiento ? 0 : ms));
@@ -31,6 +33,14 @@ document.addEventListener('DOMContentLoaded', () => {
             evento.preventDefault();
         }
     });
+    // Sacar dinero: Enter en el monto o en el detalle anota la salida, y con "Otro" el detalle es obligatorio
+    ['salidaMonto', 'salidaDetalle'].forEach(id => document.getElementById(id).addEventListener('keydown', (evento) => {
+        if (evento.key === 'Enter') {
+            evento.preventDefault();
+            anotarSalida(document.getElementById('btnAnotarSalida'));
+        }
+    }));
+    document.querySelectorAll('input[name="motivoSalida"]').forEach(opcion => opcion.addEventListener('change', marcarDetalle));
     inclinarCajonConElMouse();
 });
 
@@ -134,27 +144,58 @@ function pintarTurno(data) {
     contarHasta(document.getElementById('cajaVentas'), Number(data.ventas) || 0, n => String(Math.round(n)));
     contarHasta(document.getElementById('cajaCobradoQr'), Number(data.cobrado_qr) || 0, formatoBs);
     contarHasta(document.getElementById('cajaFondo'), Number(data.fondo_inicial) || 0, formatoBs);
+    pintarSalidas(data.salidas, false);
     const enlace = document.getElementById('enlaceArqueoParcial');
     if (enlace) {
         enlace.href = base_url + '/Reportes/arqueoCaja/' + data.id_caja;
     }
 }
 
-// Un número que sube desde 0 hasta su valor en menos de un segundo; siempre termina en el valor exacto
+// Un número que sube (o baja) desde el que mostraba hasta su valor en menos de un segundo; siempre termina en el valor exacto
 function contarHasta(elemento, valor, formato) {
-    if (cajaSinMovimiento || valor === 0) {
+    const desde = Number(elemento.dataset.valor || 0);
+    elemento.dataset.valor = valor;
+    if (cajaSinMovimiento || valor === desde) {
         elemento.textContent = formato(valor);
         return;
     }
     const inicio = performance.now();
     const paso = (ahora) => {
         const avance = Math.min(1, (ahora - inicio) / 700);
-        elemento.textContent = avance < 1 ? formato(valor * (1 - Math.pow(1 - avance, 3))) : formato(valor);
+        elemento.textContent = avance < 1 ? formato(desde + (valor - desde) * (1 - Math.pow(1 - avance, 3))) : formato(valor);
         if (avance < 1) {
             requestAnimationFrame(paso);
         }
     };
     requestAnimationFrame(paso);
+}
+
+// Las salidas del turno: cuánto en total, cuántas y las tres últimas (la más nueva arriba)
+function pintarSalidas(salidas, hayNueva) {
+    const datos = salidas || { cantidad: 0, total: 0, ultimas: [] };
+    const cantidad = Number(datos.cantidad) || 0;
+    contarHasta(document.getElementById('cajaSalidas'), Number(datos.total) || 0, formatoBs);
+    document.getElementById('cajaSalidasNota').textContent = cantidad === 0 ? 'Ninguna' : (cantidad === 1 ? '1 salida' : cantidad + ' salidas');
+    const lista = document.getElementById('cajaListaSalidas');
+    lista.replaceChildren(...(datos.ultimas || []).map((salida, posicion) => {
+        const fila = document.createElement('li');
+        if (hayNueva && posicion === 0) {
+            fila.className = 'nueva';
+        }
+        const para = [salida.motivo, salida.detalle, salida.quien].filter(Boolean).join(' · ');
+        [['hora', salida.hora], ['para', para], ['monto', formatoBs(salida.monto)]].forEach(([clase, texto]) => {
+            const parte = document.createElement('span');
+            parte.className = clase;
+            parte.textContent = texto;
+            // Un detalle largo se corta en la lista: completo, al pasar el mouse
+            if (clase === 'para') {
+                parte.title = texto;
+            }
+            fila.appendChild(parte);
+        });
+        return fila;
+    }));
+    lista.hidden = lista.children.length === 0;
 }
 
 // "Sin cambio": la caja se abre con Bs 0.00
@@ -226,6 +267,131 @@ async function celebrarApertura() {
     await esperarCaja(1500);
 }
 
+// Una clave al azar para cada salida: la misma salida enviada dos veces se anota una sola vez
+function nuevaClaveSalida() {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+// Mientras una salida espera saber si se anotó, sus datos no se pueden cambiar: el reintento lleva la misma
+// clave y tiene que llevar lo mismo (el servidor no confirma una salida con otros datos)
+function fijarDatosSalida(fijos) {
+    document.querySelectorAll('#salidaMonto, #salidaDetalle, input[name="motivoSalida"]').forEach(campo => { campo.readOnly = fijos; campo.disabled = fijos && campo.type === 'radio'; });
+}
+
+// Sacar dinero del cajón: cuánto y para qué; queda anotado con quién y cuándo
+function sacarDinero() {
+    salidaSinRespuesta = false;
+    fijarDatosSalida(false);
+    document.getElementById('salidaMonto').value = '';
+    document.getElementById('salidaDetalle').value = '';
+    document.querySelectorAll('input[name="motivoSalida"]').forEach(opcion => { opcion.checked = false; });
+    marcarDetalle();
+    document.getElementById('salidaError').textContent = '';
+    claveSalida = nuevaClaveSalida();
+    mostrarPaso('salida');
+    document.getElementById('salidaMonto').focus();
+}
+
+// Con "Otro" el detalle deja de ser opcional: si no, la salida no dice para qué fue
+function marcarDetalle() {
+    const elegido = document.querySelector('input[name="motivoSalida"]:checked');
+    const esOtro = Boolean(elegido && elegido.value === 'otro');
+    document.getElementById('detalleOpcional').hidden = esOtro;
+    document.getElementById('salidaDetalle').placeholder = esOtro ? '¿Para qué fue?' : 'Por ejemplo: gas, delivery';
+}
+
+function anotarSalida(boton) {
+    const error = document.getElementById('salidaError');
+    const texto = document.getElementById('salidaMonto').value.trim();
+    const elegido = document.querySelector('input[name="motivoSalida"]:checked');
+    const detalle = document.getElementById('salidaDetalle').value.trim();
+    // Las mismas reglas que revisa el servidor
+    if (!/^\d{1,6}([.,]\d{1,2})?$/.test(texto) || !(Number(texto.replace(',', '.')) > 0)) {
+        error.textContent = 'Escribe cuánto sacas, por ejemplo 25.50.';
+        document.getElementById('salidaMonto').focus();
+        return;
+    }
+    if (!elegido) {
+        error.textContent = 'Elige para qué es.';
+        document.querySelector('input[name="motivoSalida"]').focus();
+        return;
+    }
+    if (elegido.value === 'otro' && detalle.length < 3) {
+        error.textContent = 'Con "Otro", escribe en el detalle para qué es.';
+        document.getElementById('salidaDetalle').focus();
+        return;
+    }
+    error.textContent = '';
+    if (!claveSalida) {
+        claveSalida = nuevaClaveSalida();
+    }
+    const datos = new FormData();
+    // La caja que se está viendo: si desde otra pestaña se cerró o se abrió otra, el servidor no anota nada
+    datos.append('id_caja', estadoCaja ? estadoCaja.id_caja : '');
+    datos.append('clave_salida', claveSalida);
+    datos.append('monto', texto);
+    datos.append('motivo', elegido.value);
+    datos.append('detalle', detalle);
+    enviarUnaVez(boton, () => fetch(base_url + '/Caja/registrarSalida', { method: 'POST', body: datos })
+        .then(response => response.json())
+        .then(result => {
+            if (!result.status) {
+                if (result.caja_cambio) {
+                    claveSalida = null;
+                    salidaSinRespuesta = false;
+                    return Swal.fire({ icon: 'warning', title: 'Atención', text: result.msg }).then(cargarEstadoCaja);
+                }
+                // Por ejemplo, un monto mal escrito: no se anotó nada y se puede corregir
+                salidaSinRespuesta = false;
+                fijarDatosSalida(false);
+                error.textContent = result.msg;
+                return;
+            }
+            claveSalida = null;
+            salidaSinRespuesta = false;
+            fijarDatosSalida(false);
+            if (estadoCaja) {
+                estadoCaja.salidas = result.salidas;
+            }
+            return salidaAnotada(result.salidas);
+        }, () => {
+            // Sin respuesta no se sabe si se anotó: los datos quedan fijos y el reintento viaja con la misma clave,
+            // así que si ya se había anotado no se anota dos veces
+            salidaSinRespuesta = true;
+            fijarDatosSalida(true);
+            error.textContent = 'No llegó la respuesta. Pulsa "Anotar salida" otra vez: si ya se había anotado, no se anota dos veces.';
+            // Por si sí se anotó, la lista de la caja se pone al día por detrás
+            fetch(base_url + '/Caja/getEstadoCaja')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.abierta && estadoCaja && data.id_caja === estadoCaja.id_caja) {
+                        estadoCaja = data;
+                        pintarSalidas(data.salidas, false);
+                    }
+                })
+                .catch(() => {});
+        }));
+}
+
+// La salida aparece arriba de la lista y un billete sale del cajón
+async function salidaAnotada(salidas) {
+    mostrarPaso('abierta');
+    pintarSalidas(salidas, true);
+    document.getElementById('btnSacarDinero').focus();
+    const ultima = salidas && salidas.ultimas && salidas.ultimas[0];
+    anunciar('Salida anotada' + (ultima ? ': ' + formatoBs(ultima.monto) + ', ' + ultima.motivo : '') + '.');
+    if (cajaSinMovimiento) {
+        return;
+    }
+    const billete = document.createElement('span');
+    billete.className = 'cr-sale';
+    document.getElementById('cajonBandeja').appendChild(billete);
+    await esperarCaja(850);
+    billete.remove();
+}
+
 // Cerrar la caja: primero se cuenta (a ciegas) y después se confirma, en la misma pantalla
 function contarCajon() {
     const campo = document.getElementById('efectivoDeclarado');
@@ -238,9 +404,17 @@ function contarCajon() {
     campo.focus();
 }
 
+// "Volver" (desde contar) y "Cancelar" (desde sacar dinero): el foco vuelve al botón con el que se salió
 function volverAlTurno() {
+    const desdeSalida = !document.querySelector('[data-paso="salida"]').hidden;
     mostrarPaso('abierta');
-    document.getElementById('btnCerrarCaja').focus();
+    document.getElementById(desdeSalida ? 'btnSacarDinero' : 'btnCerrarCaja').focus();
+    // Se cancela una salida que no se sabe si se anotó: la caja se vuelve a leer, así la lista dice la verdad
+    if (desdeSalida && salidaSinRespuesta) {
+        salidaSinRespuesta = false;
+        fijarDatosSalida(false);
+        cargarEstadoCaja();
+    }
 }
 
 // El mismo formato que acepta el servidor: hasta seis cifras y dos decimales, con punto o con coma

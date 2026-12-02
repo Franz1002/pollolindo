@@ -138,7 +138,7 @@ CREATE TABLE IF NOT EXISTS `salida_caja` (
   `id_salida` INT NOT NULL AUTO_INCREMENT,
   `caja_id` INT NOT NULL COMMENT 'Caja abierta de la que salió el dinero',
   `monto` DECIMAL(10,2) NOT NULL,
-  `motivo` ENUM('compra','pago','retiro','otro') NOT NULL COMMENT 'retiro: retiro del dueño',
+  `motivo` ENUM('gasto','retiro','otro') NOT NULL COMMENT 'gasto: compras y pagos del local; retiro: retiro del dueño',
   `detalle` VARCHAR(60) DEFAULT NULL COMMENT 'Opcional, por ejemplo: gas',
   `usuario_id` INT NOT NULL COMMENT 'Quién la anotó',
   `fecha` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
