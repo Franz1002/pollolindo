@@ -98,6 +98,15 @@
   }
   .vn-grupo:first-child{ margin-top:0; }
   .vn-prod-precio{ font-family:var(--font-mono); font-size:0.9rem; color:var(--brasa-viva); }
+  /* Según el inventario ya no queda: se avisa debajo del nombre, pero el producto se puede vender igual */
+  .vn-prod.sin-stock{ justify-content:flex-start; }
+  .vn-prod.sin-stock .vn-prod-precio{ margin-top:auto; }
+  .vn-prod-aviso{
+    margin-top:2px;
+    font-family:var(--font-mono);
+    font-size:0.7rem;
+    color:var(--oxido-claro);
+  }
   .vn-prod-cant{
     position:absolute;
     top:8px;

@@ -44,7 +44,9 @@
       nombre: p.nombre_menu,
       precio: parseFloat(p.precio_menu),
       categoriaId: String(p.categoria_id),
-      categoria: p.nombre_categoria
+      categoria: p.nombre_categoria,
+      // Según el inventario ya no alcanza para uno: se avisa en el producto, pero se puede vender igual
+      sinStock: Number(p.sin_stock) === 1
     }));
   }
 
@@ -77,14 +79,42 @@
         cambios.push({ nombre: antes ? antes.nombre : 'Un producto', antes: antes ? antes.precio : null, ahora: ahora ? ahora.precio : null });
       }
     });
-    // Si nada cambió no se vuelve a dibujar: así no se pierde un clic que esté a mitad de camino
-    if (!cambios.length && JSON.stringify(nuevo) === JSON.stringify(catalogo)) return cambios;
+    // Si nada cambió no se vuelve a dibujar: así no se pierde un clic que esté a mitad de camino. Si solo cambió lo
+    // que dice el inventario ("Sin stock"), se marca sobre los botones que ya están
+    if (!cambios.length && sinMarcas(nuevo) === sinMarcas(catalogo)) {
+      catalogo = nuevo;
+      document.querySelectorAll('#vn-grilla .vn-prod').forEach((boton) => {
+        const p = catalogo.find((x) => x.id === Number(boton.dataset.id));
+        if (p) marcarStock(boton, p);
+      });
+      return cambios;
+    }
     catalogo = nuevo;
     if (!catalogo.some((p) => p.categoriaId === estado.categoria)) estado.categoria = 'todas';
     pintarCategorias();
     pintarProductos();
     pintarPedido();
     return cambios;
+  }
+
+  // La carta sin la marca del inventario: para saber si cambió algo más que eso
+  function sinMarcas(lista) {
+    return JSON.stringify(lista.map((p) => Object.assign({}, p, { sinStock: undefined })));
+  }
+
+  // Según el inventario ya no queda: se dice debajo del nombre, pero se puede vender igual
+  function marcarStock(boton, p) {
+    boton.classList.toggle('sin-stock', p.sinStock);
+    boton.title = 'Agregar ' + p.nombre + (p.sinStock ? ' (según el inventario no queda: se puede vender igual)' : '');
+    let aviso = boton.querySelector('.vn-prod-aviso');
+    if (p.sinStock && !aviso) {
+      aviso = document.createElement('span');
+      aviso.className = 'vn-prod-aviso';
+      aviso.textContent = 'Sin stock';
+      boton.insertBefore(aviso, boton.querySelector('.vn-prod-precio'));
+    } else if (!p.sinStock && aviso) {
+      aviso.remove();
+    }
   }
 
   // Al empezar cada pedido se vuelve a leer la carta, por si cambió mientras la pantalla estaba abierta:
@@ -176,6 +206,7 @@
       precio.textContent = formatoBs(p.precio);
       boton.appendChild(nombre);
       boton.appendChild(precio);
+      marcarStock(boton, p);
 
       if (cantidad) {
         const marca = document.createElement('span');

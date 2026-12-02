@@ -2,6 +2,9 @@
 
 class TicketsModel extends Mysql
 {
+    // Una venta anulada devuelve al inventario lo que había descontado
+    use MueveInventario;
+
     public function __construct()
     {
         parent::__construct();
@@ -45,7 +48,8 @@ class TicketsModel extends Mysql
         return $this->select_all($sql, [$desde, $hastaExclusivo]);
     }
 
-    // Anula la venta de un ticket sin borrarla: queda marcada con quién, cuándo y por qué.
+    // Anula la venta de un ticket sin borrarla: queda marcada con quién, cuándo y por qué, y lo que descontó del
+    // inventario vuelve (en la misma transacción).
     // Va en una transacción y con las filas bloqueadas (FOR UPDATE), para que dos anulaciones
     // a la vez, o un cierre de caja en ese instante, no se pisen.
     // Devuelve ['ok' => true, ...datos de la venta] o ['ok' => false, 'msg' => motivo del rechazo].
@@ -84,6 +88,7 @@ class TicketsModel extends Mysql
                   WHERE id_venta = ? AND estado = 'vigente'",
                 [$idAdmin, $motivo, $venta['id_venta']]
             );
+            $this->devolverVenta((int) $venta['id_venta'], $idAdmin);
 
             return ['ok' => true] + $venta;
         });

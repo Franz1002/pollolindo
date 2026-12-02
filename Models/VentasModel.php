@@ -1,17 +1,26 @@
 <?php
 class VentasModel extends Mysql
 {
+    // La venta descuenta del inventario (presas de pollo y bebidas) en la misma transacción
+    use MueveInventario;
+
     public function __construct()
     {
         parent::__construct();
     }
 
-    // Productos activos con su categoría, para armar la pantalla Vender
+    // Productos activos con su categoría, para armar la pantalla Vender. sin_stock = 1 si, según el inventario,
+    // ya no alcanza para uno (menos presas de las que lleva, o ninguna unidad de la bebida). Solo cuenta lo que ya
+    // se controla (se contó o se compró): antes, lo que dice el sistema no es real. Avisa, pero no frena la venta
     public function selectCatalogo()
     {
-        $sql = "SELECT m.id_menu, m.nombre_menu, m.precio_menu, m.categoria_id, c.nombre_categoria
+        $sql = "SELECT m.id_menu, m.nombre_menu, m.precio_menu, m.categoria_id, c.nombre_categoria,
+                       CASE WHEN (m.presas > 0 AND p.controlado_desde IS NOT NULL AND p.stock < m.presas)
+                              OR (b.controlado_desde IS NOT NULL AND b.stock < 1) THEN 1 ELSE 0 END AS sin_stock
                 FROM menu m
                 INNER JOIN categoria c ON c.id_categoria = m.categoria_id
+                LEFT JOIN articulo b ON b.menu_id = m.id_menu AND b.estado = 'activo'
+                LEFT JOIN articulo p ON p.tipo = 'pollo' AND p.estado = 'activo'
                 WHERE m.estado = 1
                 ORDER BY m.categoria_id ASC, m.id_menu ASC";
         return $this->select_all($sql);
@@ -61,7 +70,7 @@ class VentasModel extends Mysql
         return $this->select($sql, [$usuarioId, $cajaId]);
     }
 
-    // Guarda la venta, su detalle y su ticket en una sola transacción:
+    // Guarda la venta, su detalle, su ticket y lo que descuenta del inventario en una sola transacción:
     // si algo falla a la mitad, no queda nada guardado. La clave de cobro va con la venta:
     // si ya hay una venta con esa clave, la base rechaza la nueva (error 1062) y no queda nada
     public function guardarVentaCompleta(array $venta, array $lineas)
@@ -107,6 +116,9 @@ class VentasModel extends Mysql
                     $venta['total'], $venta['efectivo_recibido'], $venta['cambio']
                 ]
             );
+
+            // Lo que descuenta del inventario: las presas de pollo y las bebidas que se cuentan por unidad
+            $this->descontarVenta((int) $idVenta, array_column($lineas, 'cantidad', 'menu_id'), (int) $venta['usuario_id']);
 
             return ['id_venta' => (int) $idVenta, 'id_ticket' => (int) $idTicket, 'numero_pedido' => $numeroPedido];
         });
