@@ -88,4 +88,69 @@ class TicketsModel extends Mysql
             return ['ok' => true] + $venta;
         });
     }
+
+    // Las salidas de dinero de las cajas entre dos fechas (la fecha final no se incluye), la más nueva primero,
+    // con quién las anotó y, si se anularon, quién, cuándo y por qué.
+    // puede_anular vale 1 solo si la salida sigue vigente y su caja sigue abierta.
+    public function selectSalidas(string $desde, string $hastaExclusivo)
+    {
+        $sql = "SELECT
+                    s.id_salida,
+                    s.fecha,
+                    s.caja_id,
+                    s.motivo,
+                    s.detalle,
+                    s.monto,
+                    s.estado,
+                    s.motivo_anulacion,
+                    s.fecha_anulacion,
+                    CONCAT(u.nombre, ' ', u.apellido) AS quien,
+                    CONCAT(ua.nombre, ' ', ua.apellido) AS anulada_por_nombre,
+                    CASE WHEN s.estado = 'vigente' AND cj.estado = 'abierta' THEN 1 ELSE 0 END AS puede_anular
+                FROM salida_caja s
+                INNER JOIN caja cj ON cj.id_caja = s.caja_id
+                INNER JOIN usuario u ON u.id = s.usuario_id
+                LEFT JOIN usuario ua ON ua.id = s.anulada_por
+                WHERE s.fecha >= ? AND s.fecha < ?
+                ORDER BY s.fecha DESC, s.id_salida DESC";
+        return $this->select_all($sql, [$desde, $hastaExclusivo]);
+    }
+
+    // Anula una salida de dinero sin borrarla (queda con quién, cuándo y por qué), como una venta: solo mientras su
+    // caja sigue abierta. La salida y su caja quedan bloqueadas (FOR UPDATE): un cierre de caja en ese instante
+    // espera, y una anulación nunca cambia un cierre ya contado.
+    // Devuelve ['ok' => true, ...datos de la salida] o ['ok' => false, 'msg' => motivo del rechazo].
+    public function anularSalida(int $idSalida, int $idAdmin, string $motivo)
+    {
+        return $this->transaccion(function () use ($idSalida, $idAdmin, $motivo) {
+            $salida = $this->select(
+                "SELECT s.id_salida, s.estado, s.monto, s.caja_id, cj.estado AS estado_caja
+                   FROM salida_caja s
+                   INNER JOIN caja cj ON cj.id_caja = s.caja_id
+                  WHERE s.id_salida = ?
+                    FOR UPDATE",
+                [$idSalida]
+            );
+
+            if (!$salida) {
+                return ['ok' => false, 'msg' => 'No se encontró esa salida.'];
+            }
+            if ($salida['estado'] === 'anulada') {
+                return ['ok' => false, 'msg' => 'Esa salida ya estaba anulada.'];
+            }
+            // Una caja cerrada ya fue contada: anular ahora cambiaría un arqueo terminado
+            if ($salida['estado_caja'] !== 'abierta') {
+                return ['ok' => false, 'msg' => 'No se puede anular: la caja de esta salida ya está cerrada.'];
+            }
+
+            $this->update(
+                "UPDATE salida_caja
+                    SET estado = 'anulada', anulada_por = ?, fecha_anulacion = NOW(), motivo_anulacion = ?
+                  WHERE id_salida = ? AND estado = 'vigente'",
+                [$idAdmin, $motivo, $salida['id_salida']]
+            );
+
+            return ['ok' => true] + $salida;
+        });
+    }
 }

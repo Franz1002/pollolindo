@@ -25,7 +25,64 @@ class Tickets extends Controllers
 	public function getTickets()
 	{
 		$this->esAdmin();
+		[$desde, $finExclusivo] = $this->periodoPedido();
+		$tickets = $this->model->selectTickets($desde, $finExclusivo);
 
+		$this->responder(true, '', ['data' => $tickets]);
+	}
+
+	// Salidas de dinero de las cajas entre dos fechas (las mismas reglas que los tickets). Sin fechas, las de hoy
+	public function getSalidas()
+	{
+		$this->esAdmin();
+		[$desde, $finExclusivo] = $this->periodoPedido();
+		$salidas = array_map(function (array $salida) {
+			// Para qué, como se dice en las pantallas (la base guarda gasto, retiro u otro)
+			$salida['motivo'] = motivosDeSalida()[$salida['motivo']] ?? $salida['motivo'];
+			return $salida;
+		}, $this->model->selectSalidas($desde, $finExclusivo));
+
+		$this->responder(true, '', ['data' => $salidas]);
+	}
+
+	// Anula una salida de dinero anotada por error. Solo el administrador, con motivo obligatorio y mientras su
+	// caja siga abierta, como una venta. La salida no se borra: queda marcada como anulada y deja de restarse
+	public function anularSalida()
+	{
+		$this->esAdmin();
+
+		$idSalida = $this->leerId($_POST['id_salida'] ?? '');
+		$motivo = $this->leerTexto($_POST['motivo'] ?? '');
+
+		if ($idSalida <= 0) {
+			$this->responder(false, 'No se indicó qué salida anular.');
+		}
+		// Se cuentan letras, no caracteres: un punto o unos espacios no valen como motivo
+		if (preg_match_all('/\p{L}/u', $motivo) < 5) {
+			$this->responder(false, 'Escribe el motivo de la anulación (al menos 5 letras).');
+		}
+		if (mb_strlen($motivo) > 200) {
+			$this->responder(false, 'El motivo no puede pasar de 200 caracteres.');
+		}
+
+		try {
+			// Quién anula sale de la sesión, no de lo que mande el navegador
+			$resultado = $this->model->anularSalida($idSalida, (int) $_SESSION['idUsuario']['id'], $motivo);
+		} catch (\Throwable $e) {
+			error_log('No se pudo anular la salida ' . $idSalida . ': ' . $e->getMessage());
+			$this->responder(false, 'No se pudo anular la salida. Inténtalo de nuevo.');
+		}
+
+		if (!$resultado['ok']) {
+			$this->responder(false, $resultado['msg']);
+		}
+		$this->responder(true, 'Salida de ' . formatoBs($resultado['monto']) . ' anulada: ya no se resta de lo que debe haber en el cajón.');
+	}
+
+	// El período que se pide (?desde=AAAA-MM-DD&hasta=AAAA-MM-DD; sin fechas, hoy), como inicio del primer día e
+	// inicio del día siguiente al último, para que entre todo el día final. Si es muy largo, responde el aviso
+	private function periodoPedido(): array
+	{
 		$desde = $this->leerFecha($_GET['desde'] ?? '') ?? new DateTime('today');
 		$hasta = $this->leerFecha($_GET['hasta'] ?? '') ?? clone $desde;
 		if ($hasta < $desde) {
@@ -34,12 +91,8 @@ class Tickets extends Controllers
 		if ($desde->diff($hasta)->days >= self::MAX_DIAS) {
 			$this->responder(false, 'Elige un rango de ' . self::MAX_DIAS . ' días como máximo.');
 		}
-
-		// La consulta va hasta el inicio del día siguiente para incluir todo el día final
 		$finExclusivo = (clone $hasta)->modify('+1 day');
-		$tickets = $this->model->selectTickets($desde->format('Y-m-d 00:00:00'), $finExclusivo->format('Y-m-d 00:00:00'));
-
-		$this->responder(true, '', ['data' => $tickets]);
+		return [$desde->format('Y-m-d 00:00:00'), $finExclusivo->format('Y-m-d 00:00:00')];
 	}
 
 	// Anula una venta. Solo el administrador, con motivo obligatorio y mientras la caja
@@ -48,8 +101,8 @@ class Tickets extends Controllers
 	{
 		$this->esAdmin();
 
-		$idTicket = (int) ($_POST['id_ticket'] ?? 0);
-		$motivo = trim((string) ($_POST['motivo'] ?? ''));
+		$idTicket = $this->leerId($_POST['id_ticket'] ?? '');
+		$motivo = $this->leerTexto($_POST['motivo'] ?? '');
 
 		if ($idTicket <= 0) {
 			$this->responder(false, 'No se indicó qué venta anular.');
@@ -93,8 +146,23 @@ class Tickets extends Controllers
 	}
 
 	// Devuelve la fecha solo si viene bien escrita como AAAA-MM-DD
+	// Un número de fila tal como llega ("7"); cualquier otra cosa, por ejemplo una lista, vale 0 (ninguna)
+	private function leerId($valor): int
+	{
+		return is_string($valor) && ctype_digit($valor) ? (int) $valor : 0;
+	}
+
+	// Un texto sin espacios a los lados; lo que no es texto (una lista) queda vacío
+	private function leerTexto($valor): string
+	{
+		return is_string($valor) ? trim($valor) : '';
+	}
+
 	private function leerFecha($texto)
 	{
+		if (!is_string($texto)) {
+			return null;
+		}
 		$fecha = DateTime::createFromFormat('!Y-m-d', (string) $texto);
 		return ($fecha && $fecha->format('Y-m-d') === $texto) ? $fecha : null;
 	}

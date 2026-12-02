@@ -8,9 +8,6 @@ class Caja extends Controllers
 
     // Tolerancia que se usa si todavía no está en Configuración (la migración 06 la deja en Bs 5.00)
     const TOLERANCIA_POR_DEFECTO = '5.00';
-    // Para qué se saca dinero del cajón: el valor que guarda la base y cómo se dice en la pantalla.
-    // Un gasto es una compra o un pago del local (en qué, lo dice el detalle)
-    const MOTIVOS_SALIDA = ['gasto' => 'Gasto', 'retiro' => 'Retiro del dueño', 'otro' => 'Otro'];
 
     public function __construct()
     {
@@ -71,7 +68,7 @@ class Caja extends Controllers
             $this->responder(false, 'Escribe cuánto sacas, por ejemplo 25.50.');
         }
         $motivo = $_POST['motivo'] ?? '';
-        if (!is_string($motivo) || !isset(self::MOTIVOS_SALIDA[$motivo])) {
+        if (!is_string($motivo) || !isset(motivosDeSalida()[$motivo])) {
             $this->responder(false, 'Elige para qué es: gasto, retiro del dueño u otro.');
         }
         // El detalle, sin espacios de más; con "Otro" es obligatorio, porque si no la salida no dice nada
@@ -129,7 +126,7 @@ class Caja extends Controllers
         $ultimas = array_map(fn(array $salida) => [
             // La hora si es de hoy; si la caja viene de un día anterior, también la fecha
             'hora' => (int) $salida['de_hoy'] === 1 ? substr(formatoFecha($salida['fecha']), -5) : formatoFecha($salida['fecha']),
-            'motivo' => self::MOTIVOS_SALIDA[$salida['motivo']] ?? $salida['motivo'],
+            'motivo' => motivosDeSalida()[$salida['motivo']] ?? $salida['motivo'],
             'detalle' => (string) ($salida['detalle'] ?? ''),
             'monto' => round((float) $salida['monto'], 2),
             'quien' => (string) $salida['quien'],

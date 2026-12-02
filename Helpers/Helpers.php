@@ -147,6 +147,14 @@
         $meses = ['', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
         return $dias[(int) date('w', $momento)] . ' ' . date('j', $momento) . ' de ' . $meses[(int) date('n', $momento)] . ' de ' . date('Y', $momento);
     }
+
+    // Para qué se sacó dinero del cajón: el valor que guarda la base y cómo se dice en las pantallas y en los papeles.
+    // Un gasto es una compra o un pago del local (en qué, lo dice el detalle de la salida)
+    function motivosDeSalida(): array
+    {
+        return ['gasto' => 'Gasto', 'retiro' => 'Retiro del dueño', 'otro' => 'Otro'];
+    }
+
     function convertirPalabrasAMayuscula($contenido)
 {
     // Divide el contenido en palabras usando espacios en blanco como delimitador
