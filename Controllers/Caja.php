@@ -104,11 +104,12 @@ class Caja extends Controllers
             error_log('No se pudo cerrar la caja: ' . $e->getMessage());
             $this->responder(false, 'No se pudo cerrar la caja. Inténtalo de nuevo.');
         }
+        // En los dos casos la pantalla se pone al día sola (caja_cambio): no sirve volver a intentar
         if ($cierre === null) {
-            $this->responder(false, 'No hay ninguna caja abierta para cerrar.');
+            $this->responder(false, 'No hay ninguna caja abierta para cerrar: ya se cerró desde otra pestaña o navegador.', ['caja_cambio' => true]);
         }
         if (!empty($cierre['otra_caja'])) {
-            $this->responder(false, 'La caja que ves ya no es la que está abierta: se cerró o se abrió otra desde otra pestaña. Recarga la página (F5).');
+            $this->responder(false, 'La caja que ves ya no es la que está abierta: se cerró o se abrió otra desde otra pestaña.', ['caja_cambio' => true]);
         }
 
         // Segunda opinión, ya con la caja cerrada (no la tiene bloqueada mientras espera): si el modelo de IA
@@ -123,6 +124,10 @@ class Caja extends Controllers
         $respuesta = [
             'id_caja' => $cierre['id_caja'],
             'contado' => $efectivoDeclarado,
+            // Para el comprobante de la pantalla: datos que quien cierra ya conoce
+            'apertura' => formatoFecha($cierre['fecha_apertura']),
+            'cierre' => formatoFecha($cierre['fecha_cierre']),
+            'ventas' => $cierre['cantidad_tickets'],
         ];
         // El resultado del cuadre solo lo recibe el administrador: la cajera cierra sin saber si cuadró
         if ($this->esAdministrador()) {
