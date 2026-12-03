@@ -1,7 +1,14 @@
-// Pantalla Reportes: las ventas de un período (los números, por producto y por día) y las dos partes
-// de la pantalla (Ventas y Arqueos de caja).
+// Pantalla Reportes: sus tres partes. Ventas (los números de un período, por producto y por día), Pollo (lo que
+// salió del inventario en un período: la merma, lo vendido, lo del personal y las cortesías, día por día y por
+// bebida) y Arqueos de caja.
 
 const ATAJOS_DE_PERIODO = ['hoy', 'ayer', 'semana', 'mes', 'mes-pasado'];
+
+// Las dos partes con período: dónde están sus fechas y sus atajos
+const PERIODOS = {
+    ventas: { desde: 'rpDesde', hasta: 'rpHasta', atajos: '#rpAtajos .filtro' },
+    pollo: { desde: 'rpPolloDesde', hasta: 'rpPolloHasta', atajos: '#rpPolloAtajos .filtro' }
+};
 
 const reporte = {
     hoy: '',        // la fecha de hoy según el servidor ("2026-11-29")
@@ -9,6 +16,10 @@ const reporte = {
     atajo: null,    // el atajo con el que se eligió el período, si se eligió con uno
     pedido: 0,      // número del último pedido: una respuesta atrasada no pisa a una más nueva
     tablas: {},     // las dos tablas de ventas: se vuelven a leer con cada período
+    pollo: null,        // lo último que entregó el servidor del pollo: { desde, hasta, pollo, dias, bebidas }
+    atajoPollo: null,   // lo mismo que "atajo" y "pedido", para el período del pollo
+    pedidoPollo: 0,
+    tablasPollo: null,  // las dos tablas del pollo: se crean cuando llega lo primero
     arqueos: null   // la tabla de arqueos: se crea la primera vez que se abre esa parte
 };
 
@@ -70,6 +81,19 @@ function cuantasAnuladas(cantidad) {
     return cantidad === 1 ? '1 anulada' : formatoEntero(cantidad) + ' anuladas';
 }
 
+// Deja las fechas y el atajo marcado de una parte ("ventas" o "pollo") en el período que muestra
+function marcarPeriodo(parte, desde, hasta, elegido) {
+    const lugar = PERIODOS[parte];
+    document.getElementById(lugar.desde).value = desde;
+    document.getElementById(lugar.hasta).value = hasta;
+    const atajo = atajoDelPeriodo(desde, hasta, reporte.hoy, elegido);
+    document.querySelectorAll(lugar.atajos).forEach((boton) => {
+        const marcado = boton.dataset.periodo === atajo;
+        boton.classList.toggle('activo', marcado);
+        boton.setAttribute('aria-pressed', marcado ? 'true' : 'false');
+    });
+}
+
 // ---------- Lo que se ve ----------
 
 // Escribe en la pantalla las ventas de un período y deja las fechas, el atajo y el PDF en ese período
@@ -83,101 +107,112 @@ function mostrarVentas(ventas) {
     document.getElementById('rpEfectivo').textContent = formatoBs(r.efectivo);
     document.getElementById('rpQr').textContent = formatoBs(r.qr);
 
-    document.getElementById('rpDesde').value = ventas.desde;
-    document.getElementById('rpHasta').value = ventas.hasta;
     document.getElementById('rpPdf').href = base_url + '/Reportes/ventasPdf?desde=' + encodeURIComponent(ventas.desde) + '&hasta=' + encodeURIComponent(ventas.hasta);
-    const atajo = atajoDelPeriodo(ventas.desde, ventas.hasta, reporte.hoy, reporte.atajo);
-    document.querySelectorAll('#rpAtajos .filtro').forEach((boton) => {
-        const elegido = boton.dataset.periodo === atajo;
-        boton.classList.toggle('activo', elegido);
-        boton.setAttribute('aria-pressed', elegido ? 'true' : 'false');
-    });
+    marcarPeriodo('ventas', ventas.desde, ventas.hasta, reporte.atajo);
 
     // Las dos tablas vuelven a leer su lista, que ya está en la pantalla
     Object.values(reporte.tablas).forEach((tabla) => tabla.ajax.reload());
 }
 
-// Pide al servidor las ventas de un período. Si no se puede, la pantalla vuelve al período que estaba
-// viendo: los números y las fechas nunca quedan hablando de períodos distintos
-function pedirVentas(desde, hasta, atajo) {
-    const pedido = ++reporte.pedido;
-    const partes = [document.getElementById('rpNumeros'), document.getElementById('rpDetalle')];
+// Pide al servidor los datos de un período (lectura: "getVentas" o "getPollo"). Mientras llegan, lo de esa parte
+// se apaga ("apagar": sus piezas). Si no se pueden traer, se avisa y la parte vuelve a lo que estaba mostrando
+// ("volver"): los números y las fechas nunca quedan hablando de períodos distintos. "esElUltimo" dice si
+// mientras tanto se pidió otro período: una respuesta atrasada no pisa a una más nueva
+function pedirPeriodo(lectura, desde, hasta, apagar, esElUltimo, mostrar, volver) {
+    const partes = apagar.map((id) => document.getElementById(id));
     partes.forEach((parte) => parte.classList.add('cargando'));
     const volverAlAnterior = (aviso) => {
-        mostrarVentas(reporte.ventas);
+        volver();
         Swal.fire(aviso);
     };
-    return fetch(base_url + '/Reportes/getVentas?desde=' + encodeURIComponent(desde) + '&hasta=' + encodeURIComponent(hasta))
+    return fetch(base_url + '/Reportes/' + lectura + '?desde=' + encodeURIComponent(desde) + '&hasta=' + encodeURIComponent(hasta))
         .then((respuesta) => {
             if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status);
             return respuesta.json();
         })
-        .then((ventas) => {
-            if (pedido !== reporte.pedido) {
+        .then((datos) => {
+            if (!esElUltimo()) {
                 return; // mientras tanto se pidió otro período
             }
-            if (!ventas.status) {
-                volverAlAnterior({ icon: 'warning', title: 'Atención', text: ventas.msg });
+            if (!datos.status) {
+                volverAlAnterior({ icon: 'warning', title: 'Atención', text: datos.msg });
                 return;
             }
-            reporte.atajo = atajo || null;
-            mostrarVentas(ventas);
+            mostrar(datos);
         })
         .catch((error) => {
             console.error('No se pudo cargar el reporte:', error);
-            if (pedido === reporte.pedido) {
+            if (esElUltimo()) {
                 volverAlAnterior({ icon: 'error', title: 'Error', text: 'No se pudo cargar el reporte. Revisa la conexión e inténtalo de nuevo.' });
             }
         })
         .finally(() => {
-            if (pedido === reporte.pedido) {
+            if (esElUltimo()) {
                 partes.forEach((parte) => parte.classList.remove('cargando'));
             }
         });
 }
 
-// Al cambiar una de las dos fechas. Si quedan cruzadas, manda la que se acaba de cambiar
-function alCambiarFecha(cambiada) {
-    const desde = document.getElementById('rpDesde');
-    const hasta = document.getElementById('rpHasta');
+// Pide las ventas de un período
+function pedirVentas(desde, hasta, atajo) {
+    const pedido = ++reporte.pedido;
+    return pedirPeriodo('getVentas', desde, hasta, ['rpNumeros', 'rpDetalle'], () => pedido === reporte.pedido,
+        (ventas) => {
+            reporte.atajo = atajo || null;
+            mostrarVentas(ventas);
+        },
+        () => mostrarVentas(reporte.ventas));
+}
+
+// Al cambiar una de las dos fechas de una parte. Si quedan cruzadas, manda la que se acaba de cambiar
+function alCambiarFecha(cambiada, parte = 'ventas') {
+    const desde = document.getElementById(PERIODOS[parte].desde);
+    const hasta = document.getElementById(PERIODOS[parte].hasta);
     if (!fechaLista(desde.value) || !fechaLista(hasta.value)) {
         return;
     }
     if (desde.value > hasta.value) {
         (cambiada === desde ? hasta : desde).value = cambiada.value;
     }
-    if (desde.value !== reporte.ventas.desde || hasta.value !== reporte.ventas.hasta) {
-        pedirVentas(desde.value, hasta.value, null);
+    const visto = parte === 'pollo' ? reporte.pollo : reporte.ventas;
+    if (!visto || desde.value !== visto.desde || hasta.value !== visto.hasta) {
+        (parte === 'pollo' ? pedirPollo : pedirVentas)(desde.value, hasta.value, null);
     }
 }
 
 // Al salir de una fecha que quedó vacía o a medio escribir, vuelve la del período que se está viendo
-function alSalirDeLaFecha() {
-    const desde = document.getElementById('rpDesde');
-    const hasta = document.getElementById('rpHasta');
-    if (!fechaLista(desde.value) || !fechaLista(hasta.value)) {
-        desde.value = reporte.ventas.desde;
-        hasta.value = reporte.ventas.hasta;
+function alSalirDeLaFecha(parte = 'ventas') {
+    const desde = document.getElementById(PERIODOS[parte].desde);
+    const hasta = document.getElementById(PERIODOS[parte].hasta);
+    const visto = parte === 'pollo' ? reporte.pollo : reporte.ventas;
+    if (visto && (!fechaLista(desde.value) || !fechaLista(hasta.value))) {
+        desde.value = visto.desde;
+        hasta.value = visto.hasta;
     }
 }
 
-// Muestra una de las dos partes de la pantalla. La dirección la recuerda (#arqueos): al recargar, o
+// Muestra una de las tres partes de la pantalla. La dirección la recuerda (#pollo, #arqueos): al recargar, o
 // al llegar desde Caja, se abre esa
 function mostrarParte(parte) {
-    const arqueos = parte === 'arqueos';
-    document.getElementById('rpVentas').hidden = arqueos;
-    document.getElementById('rpDetalle').hidden = arqueos;
-    // El botón del PDF es de las ventas: en los arqueos no se ve, pero guarda su lugar (la cabecera no salta)
-    document.getElementById('rpPdf').classList.toggle('invisible', arqueos);
-    document.getElementById('rpArqueos').hidden = !arqueos;
+    const elegida = ['pollo', 'arqueos'].includes(parte) ? parte : 'ventas';
+    document.getElementById('rpVentas').hidden = elegida !== 'ventas';
+    document.getElementById('rpDetalle').hidden = elegida !== 'ventas';
+    document.getElementById('rpPollo').hidden = elegida !== 'pollo';
+    document.getElementById('rpPolloDetalle').hidden = elegida !== 'pollo';
+    document.getElementById('rpArqueos').hidden = elegida !== 'arqueos';
+    // El botón del PDF es de las ventas: en las otras partes no se ve, pero guarda su lugar (la cabecera no salta)
+    document.getElementById('rpPdf').classList.toggle('invisible', elegida !== 'ventas');
     document.querySelectorAll('.pestana').forEach((boton) => {
-        const elegida = (boton.dataset.parte === 'arqueos') === arqueos;
-        boton.classList.toggle('activa', elegida);
-        boton.setAttribute('aria-pressed', elegida ? 'true' : 'false');
+        const es = boton.dataset.parte === elegida;
+        boton.classList.toggle('activa', es);
+        boton.setAttribute('aria-pressed', es ? 'true' : 'false');
     });
-    history.replaceState(null, '', arqueos ? '#arqueos' : location.pathname + location.search);
-    if (arqueos) {
+    history.replaceState(null, '', elegida === 'ventas' ? location.pathname + location.search : '#' + elegida);
+    if (elegida === 'arqueos') {
         mostrarArqueos();
+    }
+    if (elegida === 'pollo') {
+        abrirPollo();
     }
 }
 
@@ -236,6 +271,149 @@ function crearTablasDeVentas() {
         vacia: 'No hay ventas en este período.',
         arriba: '#rpVistasEnDias'
     });
+}
+
+// ---------- Pollo ----------
+// Todo en presas o unidades, para poder compararlo. La merma es el sobrante del cierre, el daño y lo que faltó en
+// los conteos (la regla está en el servidor: aquí llega ya sumada); el porcentaje se saca sobre todo lo que salió
+
+// "1 presa" o "4,264 presas"
+function enPresas(cantidad) {
+    return formatoCantidad(cantidad, 'pollo', false, true);
+}
+
+// Escribe en la pantalla lo que salió del pollo en un período y deja las fechas y el atajo en ese período
+function mostrarPollo(datos) {
+    reporte.pollo = datos;
+    const p = datos.pollo;
+    document.getElementById('rpMerma').textContent = enPresas(p.merma);
+    document.getElementById('rpMermaNota').textContent = (p.salio > 0 ? formatoPorcentaje(100 * p.merma / p.salio) + ' de lo que salió · ' : '') + formatoBs(p.merma_bs);
+    document.getElementById('rpPolloVendidas').textContent = enPresas(p.vendidas);
+    // En pollos solo si llega a uno: "5 presas" no necesita repetirse
+    document.getElementById('rpPolloVendidasNota').textContent = p.vendidas >= 8 ? formatoCantidad(p.vendidas, 'pollo') : '';
+    document.getElementById('rpPersonal').textContent = enPresas(p.personal);
+    document.getElementById('rpPersonalNota').textContent = 'Almuerzo y cena · ' + formatoBs(p.personal_bs);
+    document.getElementById('rpCortesias').textContent = enPresas(p.cortesia);
+    document.getElementById('rpCortesiasNota').textContent = formatoBs(p.cortesia_bs);
+    // Lo que salió antes de la primera compra no tiene costo: se dice, para que los Bs no parezcan completos
+    const sinCosto = document.getElementById('rpSinCosto');
+    sinCosto.textContent = p.sin_costo > 0
+        ? (p.sin_costo === 1 ? '1 presa salió' : enPresas(p.sin_costo) + ' salieron') + ' antes de la primera compra: no tienen costo y no suman en Bs.'
+        : '';
+    sinCosto.hidden = !(p.sin_costo > 0);
+    marcarPeriodo('pollo', datos.desde, datos.hasta, reporte.atajoPollo);
+
+    // Las dos tablas leen lo que acaba de llegar; se crean con lo primero que llega (antes dirían "no salió nada")
+    if (reporte.tablasPollo) {
+        Object.values(reporte.tablasPollo).forEach((tabla) => tabla.ajax.reload());
+    } else {
+        crearTablasDelPollo();
+    }
+}
+
+// Pide lo que salió del pollo en un período. Si es lo primero que se pide y falla, la parte queda sin números:
+// se vuelve a pedir con un atajo o al volver a abrirla
+function pedirPollo(desde, hasta, atajo) {
+    const pedido = ++reporte.pedidoPollo;
+    return pedirPeriodo('getPollo', desde, hasta, ['rpPolloNumeros', 'rpPolloDetalle'], () => pedido === reporte.pedidoPollo,
+        (datos) => {
+            reporte.atajoPollo = atajo || null;
+            mostrarPollo(datos);
+        },
+        () => {
+            if (reporte.pollo) {
+                mostrarPollo(reporte.pollo);
+            }
+        });
+}
+
+// La primera vez que se abre esta parte se pide este mes (y otra vez si esa primera vez falló)
+function abrirPollo() {
+    if (reporte.pollo === null && !document.getElementById('rpPolloNumeros').classList.contains('cargando')) {
+        const [desde, hasta] = periodoDelAtajo('mes', reporte.hoy);
+        pedirPollo(desde, hasta, 'mes');
+    }
+}
+
+// Una cantidad en una tabla: el número, o una raya si es cero. Se busca y se ordena por su valor
+function celdaCantidad(cantidad, modo) {
+    if (modo !== 'display') {
+        return Number(cantidad) || 0;
+    }
+    return Number(cantidad) ? formatoEntero(cantidad) : '<span class="tenue">—</span>';
+}
+
+// Lo que dijeron los conteos: lo que faltó (en óxido) y lo que sobró (en oliva). Se ordena por la diferencia
+function celdaConteo(sobro, modo, fila) {
+    const falto = Number(fila.falto) || 0;
+    const sobra = Number(sobro) || 0;
+    if (modo !== 'display' && modo !== 'filter') {
+        return sobra - falto;
+    }
+    const partes = [];
+    if (falto > 0) partes.push(modo === 'display' ? '<span class="falto">−' + formatoEntero(falto) + '</span>' : '-' + formatoEntero(falto));
+    if (sobra > 0) partes.push(modo === 'display' ? '<span class="sobro">+' + formatoEntero(sobra) + '</span>' : '+' + formatoEntero(sobra));
+    return partes.length ? partes.join(' ') : (modo === 'display' ? '<span class="tenue">—</span>' : '');
+}
+
+// La merma del día y, al lado, qué parte fue de todo lo que salió ese día
+function celdaMerma(merma, modo, fila) {
+    if (modo !== 'display') {
+        return Number(merma) || 0;
+    }
+    const salio = Number(fila.salio) || 0;
+    return celdaCantidad(merma, modo) + '<span class="porcentaje">' + (Number(merma) && salio > 0 ? formatoPorcentaje(100 * merma / salio) : '') + '</span>';
+}
+
+// Las dos tablas leen de lo que ya está en la pantalla (opción "lista" de crearTabla)
+function crearTablasDelPollo() {
+    const texto = $.fn.dataTable.render.text();
+    reporte.tablasPollo = {};
+    reporte.tablasPollo.dias = crearTabla('#rpTablaPolloDias', {
+        lista: () => reporte.pollo ? reporte.pollo.dias : [],
+        columnas: [
+            // Como en las ventas por día: "Sáb 28/11/2026", una columna de texto que se ordena por la fecha
+            { data: 'fecha', type: 'string', className: 'corto', render: (fecha, modo) => modo === 'display' || modo === 'filter' ? escaparHtml(diaDeLaSemana(fecha) + ' ' + formatoFecha(fecha)) : fecha },
+            { data: 'vendidas', className: 'num', render: celdaCantidad },
+            { data: 'personal', className: 'num', render: celdaCantidad },
+            { data: 'sobrante', className: 'num', render: celdaCantidad },
+            { data: 'danio', className: 'num', render: celdaCantidad },
+            { data: 'sobro', className: 'num', render: celdaConteo },
+            { data: 'cortesia', className: 'num', render: celdaCantidad },
+            { data: 'merma', className: 'num', render: celdaMerma }
+        ],
+        // Del día más reciente al más antiguo
+        orden: [[0, 'desc']],
+        buscar: 'Buscar día…',
+        vacia: 'No salió pollo en este período.',
+        arriba: '#rpVistasEnPolloDias'
+    });
+    reporte.tablasPollo.bebidas = crearTabla('#rpTablaBebidas', {
+        lista: () => reporte.pollo ? reporte.pollo.bebidas : [],
+        columnas: [
+            { data: 'nombre', render: texto },
+            { data: 'vendidas', className: 'num', render: celdaCantidad },
+            { data: 'personal', className: 'num', render: celdaCantidad },
+            { data: 'cortesia', className: 'num', render: celdaCantidad },
+            { data: 'danio', className: 'num', render: celdaCantidad },
+            { data: 'sobro', className: 'num', render: celdaConteo },
+            { data: 'merma', className: 'num', render: celdaCantidad }
+        ],
+        // Primero la que más se vendió
+        orden: [[1, 'desc']],
+        buscar: 'Buscar bebida…',
+        vacia: 'No salieron bebidas en este período.',
+        arriba: '#rpVistasEnBebidas'
+    });
+}
+
+// Cambia entre el pollo día por día y las bebidas
+function mostrarVistaPollo(vista) {
+    const bebidas = vista === 'bebidas';
+    document.getElementById('rpVistaPolloDias').hidden = bebidas;
+    document.getElementById('rpVistaBebidas').hidden = !bebidas;
+    // El botón pulsado quedó escondido con su vista: el foco pasa al mismo botón de la otra
+    document.querySelector((bebidas ? '#rpVistaBebidas' : '#rpVistaPolloDias') + ' .filtro.activo').focus();
 }
 
 // ---------- Arqueos de caja ----------
@@ -338,17 +516,22 @@ if (typeof document !== 'undefined') {
         crearTablasDeVentas();
         mostrarVentas(reporte.ventas);
 
-        document.getElementById('rpAtajos').addEventListener('click', (evento) => {
-            const boton = evento.target.closest('button[data-periodo]');
-            if (boton) {
-                const [desde, hasta] = periodoDelAtajo(boton.dataset.periodo, reporte.hoy);
-                pedirVentas(desde, hasta, boton.dataset.periodo);
-            }
+        // Los atajos de cada parte piden su período
+        [['rpAtajos', pedirVentas], ['rpPolloAtajos', pedirPollo]].forEach(([id, pedir]) => {
+            document.getElementById(id).addEventListener('click', (evento) => {
+                const boton = evento.target.closest('button[data-periodo]');
+                if (boton) {
+                    const [desde, hasta] = periodoDelAtajo(boton.dataset.periodo, reporte.hoy);
+                    pedir(desde, hasta, boton.dataset.periodo);
+                }
+            });
         });
-        ['rpDesde', 'rpHasta'].forEach((id) => {
-            const campo = document.getElementById(id);
-            campo.addEventListener('change', () => alCambiarFecha(campo));
-            campo.addEventListener('blur', alSalirDeLaFecha);
+        Object.keys(PERIODOS).forEach((parte) => {
+            [PERIODOS[parte].desde, PERIODOS[parte].hasta].forEach((id) => {
+                const campo = document.getElementById(id);
+                campo.addEventListener('change', () => alCambiarFecha(campo, parte));
+                campo.addEventListener('blur', () => alSalirDeLaFecha(parte));
+            });
         });
         document.querySelectorAll('.pestana').forEach((boton) => {
             boton.addEventListener('click', () => mostrarParte(boton.dataset.parte));
@@ -359,7 +542,13 @@ if (typeof document !== 'undefined') {
                 mostrarVista(boton.dataset.vista);
             }
         });
+        document.getElementById('rpPolloDetalle').addEventListener('click', (evento) => {
+            const boton = evento.target.closest('button[data-vista-pollo]');
+            if (boton) {
+                mostrarVistaPollo(boton.dataset.vistaPollo);
+            }
+        });
 
-        mostrarParte(location.hash === '#arqueos' ? 'arqueos' : 'ventas');
+        mostrarParte({ '#pollo': 'pollo', '#arqueos': 'arqueos' }[location.hash] || 'ventas');
     });
 }

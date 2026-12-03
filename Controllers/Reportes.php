@@ -8,6 +8,12 @@ class Reportes extends Controllers
     // Un período de ventas no puede pasar de un año
     private const MAX_DIAS = 366;
 
+    // Lo que se cuenta de cada salida del inventario (ReportesModel::salidasDelInventario), en presas o unidades
+    private const SALIDAS = ['vendidas', 'personal', 'sobrante', 'danio', 'cortesia', 'falto', 'sobro'];
+    // La merma: el sobrante del cierre, el daño y lo que faltó en los conteos. El consumo del personal va aparte
+    // (está previsto: no es una pérdida) y las cortesías también
+    private const MERMA = ['sobrante', 'danio', 'falto'];
+
     public function __construct()
     {
         parent::__construct();
@@ -69,6 +75,67 @@ class Reportes extends Controllers
             $this->responder(false, $periodo['error']);
         }
         $this->responder(true, '', $this->ventasDelPeriodo($periodo['desde'], $periodo['hasta']));
+    }
+
+    // El pollo y las bebidas que salieron entre dos días, los dos incluidos (?desde=AAAA-MM-DD&hasta=AAAA-MM-DD)
+    public function getPollo()
+    {
+        $periodo = $this->periodoPedido();
+        if (isset($periodo['error'])) {
+            $this->responder(false, $periodo['error']);
+        }
+        $this->responder(true, '', $this->polloDelPeriodo($periodo['desde'], $periodo['hasta']));
+    }
+
+    // Lo que la parte "Pollo" muestra de un período: los totales del pollo, el pollo día por día y cada bebida, en
+    // presas o unidades (así se pueden comparar); los totales del pollo llevan además su costo en Bs. Solo los
+    // días y las bebidas en los que salió algo. Solo datos: la pantalla les da el formato
+    private function polloDelPeriodo(string $desde, string $hasta): array
+    {
+        $vacio = array_fill_keys(self::SALIDAS, 0);
+        $pollo = $vacio;
+        $dias = [];
+        $bebidas = [];
+        foreach ($this->model->salidasDelInventario($desde, $hasta) as $fila) {
+            $que = (string) $fila['que'];
+            if (!isset($vacio[$que])) {
+                continue;
+            }
+            if ($fila['tipo'] === 'pollo') {
+                $dia = (string) $fila['dia'];
+                $dias[$dia] ??= ['fecha' => $dia] + $vacio;
+                $dias[$dia][$que] += (int) $fila['cuanto'];
+                $pollo[$que] += (int) $fila['cuanto'];
+            } else {
+                $id = (int) $fila['articulo_id'];
+                $bebidas[$id] ??= ['nombre' => (string) $fila['nombre']] + $vacio;
+                $bebidas[$id][$que] += (int) $fila['cuanto'];
+            }
+        }
+        $algo = fn(array $cuentas) => $cuentas['salio'] > 0 || $cuentas['sobro'] > 0;
+        $costo = $this->model->costoDelPolloQueSalio($desde, $hasta);
+        return [
+            'desde' => $desde,
+            'hasta' => $hasta,
+            'pollo' => $this->conMerma($pollo) + [
+                'merma_bs' => round(array_sum(array_intersect_key($costo['bs'], array_flip(self::MERMA))), 2),
+                'personal_bs' => round($costo['bs']['personal'], 2),
+                'cortesia_bs' => round($costo['bs']['cortesia'], 2),
+                // Presas que salieron sin venderse antes de la primera compra: no tienen costo y no suman en Bs
+                'sin_costo' => (int) $costo['sin_costo'],
+            ],
+            'dias' => array_values(array_filter(array_map(fn(array $dia) => $this->conMerma($dia), $dias), $algo)),
+            'bebidas' => array_values(array_filter(array_map(fn(array $bebida) => $this->conMerma($bebida), $bebidas), $algo)),
+        ];
+    }
+
+    // Agrega la merma y todo lo que salió (lo vendido, lo del personal, las cortesías y otros, y la merma): el
+    // porcentaje de merma se saca sobre eso. Una sola regla para los totales, cada día y cada bebida
+    private function conMerma(array $cuentas): array
+    {
+        $cuentas['merma'] = array_sum(array_intersect_key($cuentas, array_flip(self::MERMA)));
+        $cuentas['salio'] = $cuentas['vendidas'] + $cuentas['personal'] + $cuentas['cortesia'] + $cuentas['merma'];
+        return $cuentas;
     }
 
     // Las mismas ventas en PDF, con las fechas en la dirección: solo lee, como el arqueo de una caja

@@ -5,6 +5,15 @@ class ReportesModel extends Mysql
     // Las ventas (v) de un período: desde el inicio del primer día hasta antes del día siguiente al último
     private const ENTRE_FECHAS = "v.fecha_venta >= ? AND v.fecha_venta < ?";
 
+    // Para qué salió del inventario (m) algo que no se vendió: "personal" (almuerzo y cena), "sobrante" (del cierre),
+    // "danio", "cortesia" (cortesía y otros) y, en un conteo, lo que faltó ("falto") o lo que sobró ("sobro").
+    // Una sola regla para el reporte del pollo y para su costo
+    private const PARA_QUE = "CASE WHEN m.tipo = 'conteo' THEN (CASE WHEN m.cantidad < 0 THEN 'falto' ELSE 'sobro' END)
+                                   WHEN m.motivo IN ('almuerzo', 'cena') THEN 'personal'
+                                   WHEN m.motivo = 'sobrante' THEN 'sobrante'
+                                   WHEN m.motivo = 'danio' THEN 'danio'
+                                   ELSE 'cortesia' END";
+
     public function __construct()
     {
         parent::__construct();
@@ -141,6 +150,78 @@ class ReportesModel extends Mysql
                 GROUP BY DATE_FORMAT(v.fecha_venta, '%Y-%m-%d')
                 ORDER BY dia DESC";
         return $this->select_all($sql, $this->limites($desde, $hasta));
+    }
+
+    // El pollo y las bebidas que salieron del inventario entre dos días (los dos incluidos), sumados por artículo,
+    // día y para qué ("que"): "vendidas" y lo de PARA_QUE, siempre en presas o unidades y en positivo.
+    // Lo vendido cuenta el día de la venta, y lo que devolvió su anulación se resta de ese mismo día: una venta
+    // anulada no suma, como en el reporte de ventas. Las salidas y los conteos cuentan el día en que se anotaron
+    public function salidasDelInventario(string $desde, string $hasta)
+    {
+        [$inicio, $fin] = $this->limites($desde, $hasta);
+        $sql = "SELECT s.articulo_id, a.tipo, COALESCE(me.nombre_menu, 'Pollo') AS nombre, s.dia, s.que, s.cuanto
+                FROM (
+                    SELECT x.articulo_id, x.dia, x.que, SUM(x.cuanto) AS cuanto
+                    FROM (
+                        SELECT m.articulo_id, DATE(v.fecha_venta) AS dia, 'vendidas' AS que, -m.cantidad AS cuanto
+                        FROM venta v
+                        INNER JOIN movimiento_inventario m ON m.venta_id = v.id_venta
+                        WHERE " . self::ENTRE_FECHAS . "
+                        UNION ALL
+                        SELECT m.articulo_id, DATE(m.fecha) AS dia, " . self::PARA_QUE . " AS que, ABS(m.cantidad) AS cuanto
+                        FROM movimiento_inventario m
+                        WHERE m.fecha >= ? AND m.fecha < ? AND m.tipo IN ('salida', 'conteo') AND m.cantidad <> 0
+                    ) x
+                    GROUP BY x.articulo_id, x.dia, x.que
+                ) s
+                INNER JOIN articulo a ON a.id_articulo = s.articulo_id
+                LEFT JOIN menu me ON me.id_menu = a.menu_id
+                ORDER BY s.articulo_id, s.dia, s.que";
+        return $this->select_all($sql, [$inicio, $fin, $inicio, $fin]);
+    }
+
+    // Lo que costaron en bolivianos las presas de pollo que salieron sin venderse entre dos días, por para qué
+    // (PARA_QUE): cada presa al costo promedio que tenía el pollo cuando salió. Ese costo solo cambia con las
+    // compras, así que se rehace con ellas, con la misma regla y el mismo redondeo que InventarioModel::registrarCompra.
+    // Las presas que salieron antes de la primera compra no tienen costo conocido: se cuentan aparte ("sin_costo")
+    public function costoDelPolloQueSalio(string $desde, string $hasta): array
+    {
+        $resultado = ['bs' => ['personal' => 0.0, 'sobrante' => 0.0, 'danio' => 0.0, 'cortesia' => 0.0, 'falto' => 0.0], 'sin_costo' => 0];
+        $pollo = $this->select("SELECT id_articulo FROM articulo WHERE tipo = 'pollo'");
+        if (!$pollo) {
+            return $resultado;
+        }
+        [$inicio, $fin] = $this->limites($desde, $hasta);
+        $compras = $this->select_all(
+            "SELECT id_movimiento, cantidad, saldo, costo_total FROM movimiento_inventario
+              WHERE articulo_id = ? AND tipo = 'compra' AND fecha < ? ORDER BY id_movimiento",
+            [$pollo['id_articulo'], $fin]
+        );
+        $salidas = $this->select_all(
+            "SELECT m.id_movimiento, -m.cantidad AS presas, " . self::PARA_QUE . " AS que FROM movimiento_inventario m
+              WHERE m.articulo_id = ? AND m.fecha >= ? AND m.fecha < ? AND m.tipo IN ('salida', 'conteo') AND m.cantidad < 0
+              ORDER BY m.id_movimiento",
+            [$pollo['id_articulo'], $inicio, $fin]
+        );
+        $costo = 0.0;
+        $siguiente = 0;
+        foreach ($salidas as $salida) {
+            // El costo que dejó la última compra anterior a esta salida
+            while ($siguiente < count($compras) && (int) $compras[$siguiente]['id_movimiento'] < (int) $salida['id_movimiento']) {
+                $compra = $compras[$siguiente++];
+                $cantidad = (int) $compra['cantidad'];
+                $antes = (int) $compra['saldo'] - $cantidad;
+                $costo = round($antes > 0 && $costo > 0
+                    ? ($antes * $costo + (float) $compra['costo_total']) / ($antes + $cantidad)
+                    : (float) $compra['costo_total'] / $cantidad, 4);
+            }
+            if ($costo > 0 && isset($resultado['bs'][$salida['que']])) {
+                $resultado['bs'][$salida['que']] += (int) $salida['presas'] * $costo;
+            } else {
+                $resultado['sin_costo'] += (int) $salida['presas'];
+            }
+        }
+        return $resultado;
     }
 
     // Los dos valores de ENTRE_FECHAS para un período que llega como dos días ("2026-11-01", "2026-11-29"):

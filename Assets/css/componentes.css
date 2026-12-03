@@ -716,6 +716,13 @@ table.tabla-sistema td:not(.acciones) > .btn-fila:first-child{ margin-left:0; }
 /* Una parte de la pantalla mientras llegan sus datos nuevos */
 .cargando{ opacity:0.45; }
 
+/* Una frase corta que explica una tabla o un número (Reportes, parte Pollo) */
+.frase-tabla{ margin:12px 0 0; font-size:0.84rem; color:var(--hueso-opaco); }
+/* La merma del día con su porcentaje al lado, y lo que faltó (óxido) o sobró (oliva) en un conteo */
+table.tabla-sistema td .porcentaje{ display:inline-block; min-width:52px; margin-left:8px; font-family:var(--font-mono); font-size:0.8rem; color:var(--hueso-opaco); }
+table.tabla-sistema td .falto{ color:var(--oxido-claro); }
+table.tabla-sistema td .sobro{ color:var(--oliva-claro); }
+
 /* =========================================================
    CAMBIAR PRECIOS (Productos)
    Todos los productos activos con su precio listo para

@@ -170,7 +170,7 @@
     {
         $signo = $cantidad < 0 ? '-' : ($conSigno && $cantidad > 0 ? '+' : '');
         $n = abs($cantidad);
-        $plural = fn(int $c, string $uno, string $varios) => $c . ' ' . ($c === 1 ? $uno : $varios);
+        $plural = fn(int $c, string $uno, string $varios) => number_format($c, 0, SPD, SPM) . ' ' . ($c === 1 ? $uno : $varios);
         if ($tipo !== 'pollo') {
             return $signo . $plural($n, 'unidad', 'unidades');
         }
@@ -180,6 +180,12 @@
             return $signo . $plural($presas, 'presa', 'presas');
         }
         return $signo . $plural($pollos, 'pollo', 'pollos') . ($presas > 0 ? ' y ' . $plural($presas, 'presa', 'presas') : '');
+    }
+
+    // 4.827 → "4.8 %": un porcentaje con un decimal. La misma regla que formatoPorcentaje de comunes.js
+    function formatoPorcentaje($valor): string
+    {
+        return number_format(round((float) $valor, 1) + 0.0, 1, SPD, SPM) . ' %';
     }
 
     function convertirPalabrasAMayuscula($contenido)

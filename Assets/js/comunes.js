@@ -43,7 +43,7 @@ function formatoCantidad(cantidad, tipo, conSigno, enPresas) {
     const c = Math.trunc(Number(cantidad) || 0);
     const signo = c < 0 ? '-' : (conSigno && c > 0 ? '+' : '');
     const n = Math.abs(c);
-    const plural = (k, uno, varios) => k + ' ' + (k === 1 ? uno : varios);
+    const plural = (k, uno, varios) => formatoEntero(k) + ' ' + (k === 1 ? uno : varios);
     if (tipo !== 'pollo') {
         return signo + plural(n, 'unidad', 'unidades');
     }
@@ -58,6 +58,13 @@ function formatoCantidad(cantidad, tipo, conSigno, enPresas) {
 // 1234.5 → "1,235": un monto sin centavos, para los rótulos de una gráfica
 function formatoEntero(monto) {
     return formatoNumero(Math.round(Number(monto) || 0)).slice(0, -3);
+}
+
+// 4.827 → "4.8 %": un porcentaje con un decimal. Redondea como PHP. La misma regla que formatoPorcentaje de Helpers.php
+function formatoPorcentaje(valor) {
+    const n = Number(valor);
+    const redondeado = Number.isFinite(n) ? Math.sign(n) * Math.round(Number((Math.abs(n) * 10).toPrecision(15))) / 10 : 0;
+    return (redondeado === 0 ? 0 : redondeado).toFixed(1) + ' %';
 }
 
 // "2026-11-26 23:14:05" (como lo guarda la base) → "26/11/2026 23:14"; "2026-11-26" → "26/11/2026".
