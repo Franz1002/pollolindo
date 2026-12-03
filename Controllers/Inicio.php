@@ -117,12 +117,19 @@ class Inicio extends Controllers
         return $dias === 0 ? 'menos de 1 día' : ($dias === 1 ? '1 día' : "$dias días");
     }
 
-    // "Para mirar hoy": lo que pide atención, en este orden: los cierres de hoy y de ayer que quedaron para
-    // revisar, las cajas abiertas de un día anterior, el pollo, las bebidas y lo que sobró ayer. Cada aviso lleva
-    // a donde se mira o se resuelve; "alerta" es para los que piden hacer algo (el sobrante de ayer solo informa)
+    // "Para mirar hoy": lo que pide atención, en este orden: la hora de la PC, los cierres de hoy y de ayer que
+    // quedaron para revisar, las cajas abiertas de un día anterior, el pollo, las bebidas, el respaldo de la base y
+    // lo que sobró ayer. Cada aviso lleva a donde se mira o se resuelve; "alerta" es para los que piden hacer algo
+    // (el sobrante de ayer solo informa)
     private function paraMirarHoy(array $cajas, array $pollo): array
     {
         $avisos = [];
+        // Sin internet, nadie corrige la hora de la PC: si está mal, las ventas quedan con otra fecha
+        require_once __DIR__ . '/../Models/ConfiguracionModel.php';
+        $horas = (new ConfiguracionModel())->horasDeLaBase();
+        if (problemaDeHora($horas['ahora'], $horas['ultima_venta']) !== '') {
+            $avisos[] = ['tipo' => 'hora', 'texto' => 'Revisar la hora de la PC', 'enlace' => '/configuracion#hora', 'alerta' => true];
+        }
         $revisar = $this->model->cierresParaRevisar();
         $cuantos = (int) $revisar['cuantos'];
         if ($cuantos > 0) {
@@ -146,6 +153,11 @@ class Inicio extends Controllers
         }
         if ($pollo['reponer'] !== '') {
             $avisos[] = ['tipo' => 'bebidas', 'texto' => $pollo['reponer'], 'enlace' => '/inventario', 'alerta' => true];
+        }
+        // El respaldo de la base: sin configurar, el último falló o no hay uno de las últimas 48 horas
+        $respaldo = Respaldo::aviso();
+        if ($respaldo !== '') {
+            $avisos[] = ['tipo' => 'respaldo', 'texto' => $respaldo, 'enlace' => '/respaldos', 'alerta' => true];
         }
         if ($pollo['sobro_ayer'] > 0) {
             $texto = 'Ayer ' . ($pollo['sobro_ayer'] === 1 ? 'sobró ' : 'sobraron ') . formatoCantidad($pollo['sobro_ayer'], 'pollo', false, true);

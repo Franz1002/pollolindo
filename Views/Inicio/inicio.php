@@ -10,7 +10,8 @@
                             <h1>Inicio <span class="estado <?= $data['estado_caja']['clase']; ?>"><?= $data['estado_caja']['texto']; ?></span></h1>
                             <?php // Para mirar hoy: solo sale si hay algo; cada aviso lleva a donde se mira o se resuelve
                             if ($data['avisos']) {
-                                $iconos = ['caja' => 'mdi-cash-register', 'pollo' => 'mdi-fridge-outline', 'bebidas' => 'mdi-cup', 'sobrante' => 'mdi-food-variant']; ?>
+                                $iconos = ['hora' => 'mdi-clock-alert-outline', 'caja' => 'mdi-cash-register', 'pollo' => 'mdi-fridge-outline', 'bebidas' => 'mdi-cup',
+                                    'respaldo' => 'mdi-database-export', 'sobrante' => 'mdi-food-variant']; ?>
                                 <section class="para-mirar" aria-label="Para mirar hoy">
                                     <span class="rotulo" aria-hidden="true">Para mirar hoy</span>
                                     <?php foreach ($data['avisos'] as $aviso) { ?>
