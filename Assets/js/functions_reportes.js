@@ -483,7 +483,8 @@ function crearTablaDeArqueos() {
             { data: 'contado', className: 'num', render: celdaMonto },
             { data: 'diferencia', className: 'num', render: celdaDiferencia },
             { data: 'id_caja', className: 'acciones', orderable: false, searchable: false,
-                render: (id, modo, caja) => modo === 'display' ? enlaceFila('file-pdf-box', caja.abierta ? 'Ver parcial' : 'Ver arqueo', base_url + '/Reportes/arqueoCaja/' + id) : id }
+                // El mismo nombre que en Inicio y en Caja: "Arqueo parcial" si la caja sigue abierta
+                render: (id, modo, caja) => modo === 'display' ? enlaceFila('file-pdf-box', caja.abierta ? 'Arqueo parcial' : 'Ver arqueo', base_url + '/Reportes/arqueoCaja/' + id) : id }
         ],
         // De la caja más nueva a la más antigua
         orden: [[0, 'desc']],
