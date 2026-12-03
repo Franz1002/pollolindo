@@ -1,6 +1,17 @@
 <?php
 require_once("Config/Config.php");
 require_once("Helpers/Helpers.php");
+// En la PC del local los errores van al registro de PHP y no a la pantalla: ahí mostrarían rutas y consultas
+if (MODO_PRODUCCION) {
+	ini_set('display_errors', '0');
+	ini_set('log_errors', '1');
+}
+// El sistema se abre solo desde la misma PC: aunque Apache aceptara conexiones de la red, otra computadora no entra
+if (SOLO_ESTA_PC && !in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1', '::ffff:127.0.0.1'], true)) {
+	http_response_code(403);
+	header('Content-Type: text/plain; charset=utf-8');
+	exit('El sistema solo se abre desde la PC del local.');
+}
 // Una sola sesión para todo el sistema
 // Una sola sesión para todo el sistema, con la cookie protegida
 if (session_status() === PHP_SESSION_NONE) {
