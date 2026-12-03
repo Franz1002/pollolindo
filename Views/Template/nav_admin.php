@@ -21,6 +21,7 @@ if ($esAdminMenu) {
     'Administración' => [
       ['Usuarios', '/usuarios', 'mdi-account-multiple'],
       ['Configuración', '/configuracion', 'mdi-settings'],
+      ['Respaldos', '/respaldos', 'mdi-database-export'],
     ],
   ];
 } else {
