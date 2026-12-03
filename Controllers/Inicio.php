@@ -6,6 +6,9 @@ class Inicio extends Controllers
 
     // Cuántos días muestra la gráfica, contando hoy
     private const DIAS_GRAFICA = 14;
+    // Con cuántos días hacia atrás se calcula para cuántos días alcanza el pollo: una semana, porque
+    // cada día de la semana se vende distinto
+    private const DIAS_RITMO = 7;
 
     public function __construct()
     {
@@ -53,7 +56,102 @@ class Inicio extends Controllers
             'motivo' => (string) $cierre['motivo_anomalia'],
         ] + $this->resultadoDelCierre($cierre['diferencia']);
 
+        // El pollo y "Para mirar hoy" (solo sale lo que pide atención)
+        $data['pollo'] = $this->tarjetaDelPollo();
+        $data['avisos'] = $this->paraMirarHoy($cajas, $data['pollo']);
+
         $this->views->getView($this, "inicio", $data);
+    }
+
+    // La tarjeta "Pollo": cuánto queda, para cuántos días alcanza y cuántas bebidas hay que reponer. El estado
+    // es el de Inventario: sin contar (lo que diría el sistema no es real), agotado, poco (llegó al mínimo que
+    // puso el dueño) o bien
+    private function tarjetaDelPollo(): array
+    {
+        $bebidas = $this->model->bebidasPorReponer();
+        $tarjeta = [
+            'estado' => 'sin_contar', 'queda' => '', 'nota' => '', 'alcanza' => null, 'ritmo' => '', 'dias' => null,
+            'reponer' => $bebidas === 0 ? '' : ($bebidas === 1 ? '1 bebida por reponer' : "$bebidas bebidas por reponer"),
+            'sobro_ayer' => 0,
+        ];
+        $pollo = $this->model->pollo();
+        if ($pollo === null) {
+            return $tarjeta;
+        }
+        $idPollo = (int) $pollo['id_articulo'];
+        $tarjeta['sobro_ayer'] = $this->model->sobranteDeAyer($idPollo);
+        if ($pollo['dias_controlado'] === null) {
+            return $tarjeta;
+        }
+        $stock = (int) $pollo['stock'];
+        if ($stock <= 0) {
+            // Si da negativo, se vendió más de lo anotado: falta anotar una compra o contar lo que hay
+            return ['estado' => 'agotado', 'queda' => 'Agotado', 'nota' => $stock < 0 ? 'Se vendió más de lo anotado' : ''] + $tarjeta;
+        }
+        // "23 pollos y 4 presas" (el texto de formatoCantidad): los pollos en grande y las presas sueltas debajo
+        $partes = explode(' y ', formatoCantidad($stock, 'pollo'), 2);
+        $tarjeta['estado'] = $stock <= (int) $pollo['minimo'] ? 'poco' : 'bien';
+        $tarjeta['queda'] = $partes[0];
+        $tarjeta['nota'] = isset($partes[1]) ? 'y ' . $partes[1] : '';
+
+        // Para cuántos días alcanza: lo que hay entre lo que salió por día en los últimos días completos (una
+        // semana, o los días que lleva controlado si son menos). Se redondea hacia abajo: es mejor comprar un
+        // día antes que quedarse sin pollo
+        $dias = min(self::DIAS_RITMO, (int) $pollo['dias_controlado']);
+        if ($dias === 0) {
+            return ['alcanza' => '—', 'ritmo' => 'se calcula desde mañana'] + $tarjeta;
+        }
+        $salio = $this->model->presasQueSalieron($idPollo, $dias);
+        if ($salio <= 0) {
+            return ['alcanza' => '—', 'ritmo' => $dias === 1 ? 'ayer no salió pollo' : "no salió pollo en los últimos $dias días"] + $tarjeta;
+        }
+        $tarjeta['dias'] = intdiv($stock * $dias, $salio);
+        $tarjeta['alcanza'] = ucfirst($this->textoDeDias($tarjeta['dias']));
+        $tarjeta['ritmo'] = $dias === 1 ? 'al ritmo de ayer' : "al ritmo de los últimos $dias días";
+        return $tarjeta;
+    }
+
+    // 0 → "menos de 1 día", 1 → "1 día", 5 → "5 días"
+    private function textoDeDias(int $dias): string
+    {
+        return $dias === 0 ? 'menos de 1 día' : ($dias === 1 ? '1 día' : "$dias días");
+    }
+
+    // "Para mirar hoy": lo que pide atención, en este orden: los cierres de hoy y de ayer que quedaron para
+    // revisar, las cajas abiertas de un día anterior, el pollo, las bebidas y lo que sobró ayer. Cada aviso lleva
+    // a donde se mira o se resuelve; "alerta" es para los que piden hacer algo (el sobrante de ayer solo informa)
+    private function paraMirarHoy(array $cajas, array $pollo): array
+    {
+        $avisos = [];
+        $revisar = $this->model->cierresParaRevisar();
+        $cuantos = (int) $revisar['cuantos'];
+        if ($cuantos > 0) {
+            $texto = $cuantos > 1 ? "$cuantos cierres para revisar" : ((int) $revisar['hace_dias'] === 0 ? 'Cierre de hoy: revisar' : 'Cierre de ayer: revisar');
+            $avisos[] = ['tipo' => 'caja', 'texto' => $texto, 'enlace' => '/reportes/rventas#arqueos', 'alerta' => true];
+        }
+        $olvidadas = array_values(array_filter($cajas, fn($caja) => (int) $caja['dias_abierta'] > 0));
+        if ($olvidadas) {
+            $dias = (int) $olvidadas[0]['dias_abierta'];
+            $texto = count($olvidadas) > 1 ? count($olvidadas) . ' cajas abiertas de días anteriores'
+                : 'Caja abierta desde ' . ($dias === 1 ? 'ayer' : 'el ' . substr(formatoFecha($olvidadas[0]['fecha_apertura']), 0, 5));
+            $avisos[] = ['tipo' => 'caja', 'texto' => $texto, 'enlace' => '/reportes/rventas#arqueos', 'alerta' => true];
+        }
+        $delPollo = [
+            'sin_contar' => 'Pollo sin contar',
+            'agotado' => 'Pollo agotado',
+            'poco' => $pollo['dias'] === null ? 'Queda poco pollo' : 'Pollo para ' . $this->textoDeDias($pollo['dias']),
+        ];
+        if (isset($delPollo[$pollo['estado']])) {
+            $avisos[] = ['tipo' => 'pollo', 'texto' => $delPollo[$pollo['estado']], 'enlace' => '/inventario', 'alerta' => true];
+        }
+        if ($pollo['reponer'] !== '') {
+            $avisos[] = ['tipo' => 'bebidas', 'texto' => $pollo['reponer'], 'enlace' => '/inventario', 'alerta' => true];
+        }
+        if ($pollo['sobro_ayer'] > 0) {
+            $texto = 'Ayer ' . ($pollo['sobro_ayer'] === 1 ? 'sobró ' : 'sobraron ') . formatoCantidad($pollo['sobro_ayer'], 'pollo', false, true);
+            $avisos[] = ['tipo' => 'sobrante', 'texto' => $texto, 'enlace' => '/reportes/rventas#pollo', 'alerta' => false];
+        }
+        return $avisos;
     }
 
     // Los días de la gráfica, del más antiguo a hoy. La base entrega solo los días con ventas:

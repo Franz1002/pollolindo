@@ -83,4 +83,58 @@ class InicioModel extends Mysql
         $filas = $this->select_all($sql);
         return $filas ? $filas[0] : null;
     }
+
+    // Los cierres de hoy y de ayer que quedaron para revisar: cuántos son y hace cuántos días fue el más nuevo
+    // (0 = hoy, 1 = ayer)
+    public function cierresParaRevisar()
+    {
+        $sql = "SELECT COUNT(*) AS cuantos, MIN(DATEDIFF(CURDATE(), DATE(fecha_cierre))) AS hace_dias
+                FROM caja
+                WHERE estado = 'cerrada' AND es_anomalia = 1 AND fecha_cierre >= CURDATE() - INTERVAL 1 DAY";
+        return $this->select_all($sql)[0];
+    }
+
+    // El pollo del inventario: lo que hay (en presas), el mínimo que puso el dueño y cuántos días de calendario
+    // lleva controlado ("dias_controlado": 0 si se contó o se compró por primera vez hoy; null si todavía no).
+    // Devuelve null si el inventario no tiene el pollo.
+    public function pollo()
+    {
+        $sql = "SELECT id_articulo, stock, minimo, DATEDIFF(CURDATE(), DATE(controlado_desde)) AS dias_controlado
+                FROM articulo
+                WHERE tipo = 'pollo' AND estado = 'activo'";
+        $filas = $this->select_all($sql);
+        return $filas ? $filas[0] : null;
+    }
+
+    // Las presas que salieron en los últimos $dias días completos (hoy no cuenta: todavía no terminó), por
+    // ventas (lo que devolvió una anulación se descuenta) y por salidas sin venta (personal, cortesía, daño,
+    // sobrante del cierre y otro). Las compras y los conteos no cuentan: no son lo que se usa cada día.
+    public function presasQueSalieron(int $idArticulo, int $dias): int
+    {
+        $sql = "SELECT COALESCE(-SUM(cantidad), 0) AS salio
+                FROM movimiento_inventario
+                WHERE articulo_id = ? AND tipo IN ('venta', 'anulacion', 'salida')
+                  AND fecha >= CURDATE() - INTERVAL ? DAY AND fecha < CURDATE()";
+        return (int) $this->select_all($sql, [$idArticulo, $dias])[0]['salio'];
+    }
+
+    // Las presas cocidas que sobraron ayer, anotadas al cerrar las cajas
+    public function sobranteDeAyer(int $idArticulo): int
+    {
+        $sql = "SELECT COALESCE(-SUM(cantidad), 0) AS sobro
+                FROM movimiento_inventario
+                WHERE articulo_id = ? AND tipo = 'salida' AND motivo = 'sobrante'
+                  AND fecha >= CURDATE() - INTERVAL 1 DAY AND fecha < CURDATE()";
+        return (int) $this->select_all($sql, [$idArticulo])[0]['sobro'];
+    }
+
+    // Cuántas bebidas hay que reponer: las que se cuentan y llegaron a su mínimo o se acabaron. Es la regla del
+    // filtro "Para reponer" de Inventario; como el mínimo nunca es negativo, "se acabó" ya entra en "stock <= minimo".
+    public function bebidasPorReponer(): int
+    {
+        $sql = "SELECT COUNT(*) AS cuantas
+                FROM articulo
+                WHERE tipo = 'bebida' AND estado = 'activo' AND controlado_desde IS NOT NULL AND stock <= minimo";
+        return (int) $this->select_all($sql)[0]['cuantas'];
+    }
 }

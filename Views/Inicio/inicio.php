@@ -8,6 +8,16 @@
                     <div class="card-body">
                         <div class="pantalla-cabecera">
                             <h1>Inicio <span class="estado <?= $data['estado_caja']['clase']; ?>"><?= $data['estado_caja']['texto']; ?></span></h1>
+                            <?php // Para mirar hoy: solo sale si hay algo; cada aviso lleva a donde se mira o se resuelve
+                            if ($data['avisos']) {
+                                $iconos = ['caja' => 'mdi-cash-register', 'pollo' => 'mdi-fridge-outline', 'bebidas' => 'mdi-cup', 'sobrante' => 'mdi-food-variant']; ?>
+                                <section class="para-mirar" aria-label="Para mirar hoy">
+                                    <span class="rotulo" aria-hidden="true">Para mirar hoy</span>
+                                    <?php foreach ($data['avisos'] as $aviso) { ?>
+                                        <a class="aviso<?= $aviso['alerta'] ? ' alerta' : ''; ?>" href="<?= base_url() . $aviso['enlace']; ?>"><i class="mdi <?= $iconos[$aviso['tipo']]; ?>" aria-hidden="true"></i> <?= escapar($aviso['texto']); ?></a>
+                                    <?php } ?>
+                                </section>
+                            <?php } ?>
                         </div>
 
                         <?php // Lo de hoy: lo vendido es el número principal; las anuladas salen solo si hubo ?>
@@ -46,7 +56,7 @@
         </div>
 
         <div class="row">
-            <div class="col-lg-8 grid-margin stretch-card">
+            <div class="col-lg-5 grid-margin stretch-card">
                 <div class="card">
                     <div class="card-body">
                         <div class="seccion-con-dato">
@@ -95,6 +105,47 @@
                             <?php } elseif (!$data['cajas']) { ?>
                                 <p class="frase">Todavía no se cerró ninguna caja.</p>
                             <?php } ?>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <?php // El pollo: cuánto queda y para cuántos días alcanza; al pie, las bebidas por reponer
+            $pollo = $data['pollo']; ?>
+            <div class="col-lg-3 grid-margin stretch-card">
+                <div class="card">
+                    <div class="card-body">
+                        <h2 class="pantalla-seccion">Pollo</h2>
+                        <div class="datos-en-columna">
+                            <?php if ($pollo['estado'] === 'sin_contar') { ?>
+                                <p class="frase">Todavía no se contó el pollo.</p>
+                            <?php } else { ?>
+                                <div class="dato-grande<?= $pollo['estado'] === 'bien' ? '' : ' alerta'; ?>">
+                                    <span class="rotulo">Queda</span>
+                                    <span class="numero"><?= $pollo['queda']; ?></span>
+                                    <span class="pie">
+                                        <span class="nota"><?= $pollo['nota']; ?></span>
+                                        <?php if ($pollo['estado'] === 'poco') { ?>
+                                            <span class="estado alerta">Poco</span>
+                                        <?php } ?>
+                                    </span>
+                                </div>
+                                <?php if ($pollo['alcanza'] !== null) { ?>
+                                    <div class="dato-grande">
+                                        <span class="rotulo">Alcanza para</span>
+                                        <span class="numero"><?= $pollo['alcanza']; ?></span>
+                                        <span class="nota"><?= $pollo['ritmo']; ?></span>
+                                    </div>
+                                <?php } ?>
+                            <?php } ?>
+                        </div>
+                        <div class="pie-tarjeta">
+                            <?php if ($pollo['reponer'] !== '') { ?>
+                                <span class="estado alerta"><?= $pollo['reponer']; ?></span>
+                            <?php } ?>
+                            <a class="btn-fila" href="<?= base_url(); ?>/inventario">
+                                <i class="mdi mdi-package-variant" aria-hidden="true"></i> Inventario
+                            </a>
                         </div>
                     </div>
                 </div>

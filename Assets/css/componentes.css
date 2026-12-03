@@ -646,6 +646,27 @@ table.tabla-sistema td:not(.acciones) > .btn-fila:first-child{ margin-left:0; }
 .seccion-con-dato .dato{ font-size:0.9rem; color:var(--hueso-tenue); }
 .seccion-con-dato .dato b{ margin-left:6px; font-family:var(--font-display); font-size:1.2rem; font-weight:600; color:var(--hueso); }
 
+/* "Para mirar hoy" (Inicio): los avisos del día en su propia línea, debajo del título, con forma de píldora;
+   cada uno lleva a donde se mira o se resuelve. En brasa los que piden hacer algo; en gris el que solo
+   informa. Si no hay nada, no sale */
+.para-mirar{ display:flex; flex-wrap:wrap; align-items:center; flex-basis:100%; gap:8px; }
+.para-mirar .rotulo{ margin-right:2px; font-family:var(--font-mono); font-size:0.72rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--hueso-opaco); }
+.aviso{
+  display:inline-flex; align-items:center; gap:6px; padding:5px 12px;
+  border:1px solid var(--carbon-borde); border-radius:999px;
+  font-size:0.84rem; font-weight:600; line-height:1.3; color:var(--hueso-tenue); white-space:nowrap; text-decoration:none;
+}
+.aviso .mdi{ font-size:1.05rem; line-height:1; }
+.aviso:hover{ border-color:var(--hueso-opaco); color:var(--hueso); text-decoration:none; }
+.aviso.alerta{ border-color:rgba(199,81,31,0.55); background:rgba(199,81,31,0.10); color:var(--brasa-viva); }
+.aviso.alerta:hover{ background:rgba(199,81,31,0.2); color:var(--hueso); }
+
+/* En una tarjeta angosta, un número que no entra en una línea ("Menos de 1 día") se parte en dos renglones parejos */
+.datos-en-columna .dato-grande .numero{ text-wrap:balance; }
+/* El pie de una tarjeta, separado de sus datos por una línea: un estado y un botón (la tarjeta "Pollo" de Inicio) */
+.pie-tarjeta{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin-top:18px; padding-top:14px; border-top:1px solid var(--carbon-borde); }
+.pie-tarjeta .btn-fila{ margin-left:0; }
+
 /* =========================================================
    GRÁFICA DE BARRAS (Inicio: lo vendido cada día)
    La dibuja el script de la pantalla con los datos del servidor.
