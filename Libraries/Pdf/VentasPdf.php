@@ -1,7 +1,7 @@
 <?php
 // Ventas de un período en hoja carta: cuánto se vendió y cómo se cobró, las anulaciones y los
-// descuentos, los productos al precio cobrado y lo vendido cada día. Son los números de la pantalla
-// de Reportes, con el estilo del arqueo.
+// descuentos, el pollo que salió, los productos al precio cobrado y lo vendido cada día. Son los
+// números de la pantalla de Reportes, con el estilo del arqueo.
 require_once __DIR__ . '/DocumentoPdf.php';
 
 class VentasPdf extends DocumentoPdf
@@ -35,7 +35,9 @@ class VentasPdf extends DocumentoPdf
         $this->lineaDeMarca(36);
         $this->tarjetasDeVentas(42, $datos['ventas'], $datos['total'], $datos['efectivo'], $datos['qr']);
         $this->anuladasYDescuentos(65);
-        $y = $this->seccionDeProductos(87, $datos['productos'], $datos['descuentos']['monto'], $datos['total']);
+        // El pollo, solo si en el período salió algo del refrigerador
+        $y = ($datos['pollo'] ?? null) !== null ? $this->pollo(87) + 7 : 87;
+        $y = $this->seccionDeProductos($y, $datos['productos'], $datos['descuentos']['monto'], $datos['total']);
         // Con un solo día no hace falta la lista de días: ya está todo arriba
         if (!$unDia) {
             $this->dias($y + 8);
@@ -56,6 +58,42 @@ class VentasPdf extends DocumentoPdf
             self::cuantosYCuanto($d['anuladas'], $d['monto_anulado'], 'Ninguna'));
         $this->tarjeta(self::IZQ + $ancho + 4, $y, $ancho, 15, 'Descuentos',
             self::cuantosYCuanto($d['descuentos']['cantidad'], $d['descuentos']['monto'], 'Ninguno'));
+    }
+
+    // El pollo que salió en el período, en presas, con los números de la parte "Pollo" de Reportes: la merma (con
+    // su porcentaje de todo lo que salió y su costo), lo vendido, lo del personal y las cortesías y otros. Debajo, qué
+    // es la merma y, si hubo, las presas sin costo conocido. Devuelve dónde terminó
+    private function pollo(float $y): float
+    {
+        $p = $this->d['pollo'];
+        $presas = fn(int $cantidad) => formatoCantidad($cantidad, 'pollo', false, true);
+        $tarjetas = [
+            ['Merma', $presas($p['merma']), ($p['salio'] > 0 ? formatoPorcentaje(100 * $p['merma'] / $p['salio']) . ' · ' : '') . 'Bs ' . self::bs($p['merma_bs']), self::BRASA],
+            // En pollos solo si llega a uno, como en la pantalla
+            ['Vendidas', $presas($p['vendidas']), $p['vendidas'] >= 8 ? formatoCantidad($p['vendidas'], 'pollo') : '', self::CARBON],
+            // El monto primero: si el detalle no entra, se corta la palabra y no el número
+            ['Personal', $presas($p['personal']), 'Bs ' . self::bs($p['personal_bs']) . ' · almuerzo y cena', self::CARBON],
+            ['Cortesías y otros', $presas($p['cortesia']), 'Bs ' . self::bs($p['cortesia_bs']), self::CARBON],
+        ];
+        $ancho = (self::ANCHO - 3 * 4) / 4;
+        $letra = $this->letraQueEntra(array_column($tarjetas, 1), $ancho);
+        $this->seccion(self::IZQ, $y, 'Pollo del período');
+        foreach ($tarjetas as $i => [$titulo, $valor, $detalle, $color]) {
+            $this->tarjeta(self::IZQ + $i * ($ancho + 4), $y + 7, $ancho, 19, $titulo, $valor, $detalle, $color, $letra);
+        }
+        $notas = ['La merma es el sobrante del cierre, el daño y lo que faltó en los conteos; el porcentaje es sobre todo lo que salió.'];
+        if ($p['sin_costo'] > 0) {
+            $notas[] = ($p['sin_costo'] === 1 ? '1 presa salió' : $presas($p['sin_costo']) . ' salieron') . ' antes de la primera compra: no tienen costo y no suman en Bs.';
+        }
+        $fin = $y + 7 + 19 + 1.5;
+        foreach ($notas as $nota) {
+            $this->SetXY(self::IZQ, $fin);
+            $this->SetFont('Helvetica', '', 7.8);
+            $this->tc(self::GRIS);
+            $this->Cell(self::ANCHO, 4, $this->ajustar(self::texto($nota), self::ANCHO));
+            $fin += 4;
+        }
+        return $fin;
     }
 
     // Lo vendido cada día (solo los días con ventas), en dos columnas

@@ -94,6 +94,28 @@ class ReportesModel extends Mysql
         return $this->select_all($sql, [$idCaja]);
     }
 
+    // El pollo de una caja, en presas: lo que salió con sus ventas (lo que devolvió una anulación ya está restado, con
+    // la misma regla del reporte del pollo) y lo que sobró al cerrarla. "movimientos" dice si la caja movió el pollo:
+    // las cajas de antes del inventario no lo movieron, y su arqueo no lleva esta parte
+    public function polloDeCaja(int $idCaja): array
+    {
+        $sql = "SELECT COUNT(*) AS movimientos, COALESCE(SUM(x.vendidas), 0) AS vendidas, COALESCE(SUM(x.sobrante), 0) AS sobrante
+                FROM (
+                    SELECT -m.cantidad AS vendidas, 0 AS sobrante
+                    FROM venta v
+                    INNER JOIN movimiento_inventario m ON m.venta_id = v.id_venta
+                    INNER JOIN articulo a ON a.id_articulo = m.articulo_id
+                    WHERE v.caja_id = ? AND a.tipo = 'pollo'
+                    UNION ALL
+                    SELECT 0, -m.cantidad
+                    FROM movimiento_inventario m
+                    INNER JOIN articulo a ON a.id_articulo = m.articulo_id
+                    WHERE m.caja_id = ? AND m.motivo = 'sobrante' AND a.tipo = 'pollo'
+                ) x";
+        $fila = $this->select($sql, [$idCaja, $idCaja]);
+        return ['movimientos' => (int) ($fila['movimientos'] ?? 0), 'vendidas' => (int) ($fila['vendidas'] ?? 0), 'sobrante' => (int) ($fila['sobrante'] ?? 0)];
+    }
+
     // Descuentos de una caja en bolivianos: lo que sumaban los productos menos lo que se cobró
     public function descuentosDeCaja(int $idCaja)
     {

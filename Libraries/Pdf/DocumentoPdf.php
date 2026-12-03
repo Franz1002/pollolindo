@@ -134,8 +134,9 @@ class DocumentoPdf extends Fpdf
         $this->Cell(120, 5.2, self::texto($titulo));
     }
 
-    // Recuadro con un título chico, un número grande y, si hay, una línea de detalle
-    function tarjeta(float $x, float $y, float $w, float $h, string $titulo, string $valor, string $detalle = '', array $colorValor = self::CARBON)
+    // Recuadro con un título chico, un número grande y, si hay, una línea de detalle. La letra del número va según
+    // el alto del recuadro, salvo que se diga otra ($letra: ver letraQueEntra)
+    function tarjeta(float $x, float $y, float $w, float $h, string $titulo, string $valor, string $detalle = '', array $colorValor = self::CARBON, ?float $letra = null)
     {
         $this->fc(self::FONDO);
         $this->dc(self::BORDE);
@@ -146,7 +147,7 @@ class DocumentoPdf extends Fpdf
         $this->tc(self::GRIS);
         $this->Cell($w - 8, 3.8, self::texto($titulo));
         $this->SetXY($x + 4, $y + 6.8);
-        $this->SetFont('Helvetica', 'B', $h >= 18 ? 16 : 12.5);
+        $this->SetFont('Helvetica', 'B', $letra ?? ($h >= 18 ? 16 : 12.5));
         $this->tc($colorValor);
         $this->Cell($w - 8, 7, $this->ajustar(self::texto($valor), $w - 6));
         if ($detalle !== '') {
@@ -155,6 +156,19 @@ class DocumentoPdf extends Fpdf
             $this->tc(self::GRIS);
             $this->Cell($w - 8, 3.6, $this->ajustar(self::texto($detalle), $w - 6));
         }
+    }
+
+    // La letra para los números de una fila de tarjetas altas del mismo ancho: la grande si todos entran, si no la
+    // chica para todos (un número no se corta, y los de una misma fila se ven parejos)
+    function letraQueEntra(array $valores, float $ancho): float
+    {
+        $this->SetFont('Helvetica', 'B', 16);
+        foreach ($valores as $valor) {
+            if ($this->GetStringWidth(self::texto($valor)) > $ancho - 6 - 2 * $this->cMargin) {
+                return 12.5;
+            }
+        }
+        return 16;
     }
 
     // Fila de tabla: textos, anchos y alineaciones; los textos que no entran se recortan

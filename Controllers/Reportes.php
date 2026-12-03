@@ -152,6 +152,8 @@ class Reportes extends Controllers
 
         // Las mismas consultas que usa la pantalla: el papel y la pantalla no pueden dar números distintos
         $resumen = $this->model->resumenEntreFechas($desde, $hasta);
+        // El pollo, como en la parte "Pollo" de la pantalla; solo si en el período salió algo del refrigerador
+        $pollo = $this->polloDelPeriodo($desde, $hasta)['pollo'];
         $pdf = new VentasPdf('P', 'mm', 'Letter');
         $pdf->generar(array_merge($this->datosDelDocumento(), [
             'desde' => $desde,
@@ -165,6 +167,7 @@ class Reportes extends Controllers
             'descuentos' => $this->model->descuentosEntreFechas($desde, $hasta),
             'productos' => $this->model->productosEntreFechas($desde, $hasta),
             'dias' => $this->model->diasEntreFechas($desde, $hasta),
+            'pollo' => $pollo['salio'] > 0 ? $pollo : null,
         ]));
         $pdf->Output('I', 'ventas_' . $desde . ($hasta !== $desde ? '_a_' . $hasta : '') . '.pdf');
         die();
@@ -268,6 +271,9 @@ class Reportes extends Controllers
         $centavosVigentes = array_sum(array_map(fn(array $s) => $s['estado'] === 'vigente' ? (int) round((float) $s['monto'] * 100) : 0, $detalleSalidas));
         $salidas = $abierta ? $centavosVigentes / 100 : (float) $caja['total_salidas'];
         $fondo = (float) $caja['fondo_inicial'];
+        // El pollo del turno, en presas: solo si la caja movió el pollo (las de antes del inventario no lo movieron)
+        $movido = $this->model->polloDeCaja($idCaja);
+        $pollo = $movido['movimientos'] > 0 ? ['vendidas' => $movido['vendidas'], 'sobrante' => $movido['sobrante']] : null;
 
         $pdf = new ArqueoPdf('P', 'mm', 'Letter');
         $pdf->generar(array_merge($this->datosDelDocumento(), [
@@ -299,14 +305,15 @@ class Reportes extends Controllers
             }, $detalleSalidas),
             'descuentos' => $this->model->descuentosDeCaja($idCaja),
             'productos' => $productos,
-            'codigo' => $abierta ? '' : $this->codigoDeVerificacion($caja, $resumen, $anuladas, $productos, $fondo, $salidas),
+            'pollo' => $pollo,
+            'codigo' => $abierta ? '' : $this->codigoDeVerificacion($caja, $resumen, $anuladas, $productos, $fondo, $salidas, $pollo),
         ]));
         $pdf->Output('I', sprintf('arqueo_caja_%06d.pdf', $idCaja));
         die();
     }
 
     // Huella de una caja cerrada: si después cambia algún dato de esa caja, el código del papel ya no coincide
-    private function codigoDeVerificacion(array $caja, array $resumen, array $anuladas, array $productos, float $fondo, float $salidas): string
+    private function codigoDeVerificacion(array $caja, array $resumen, array $anuladas, array $productos, float $fondo, float $salidas, ?array $pollo): string
     {
         $partes = [
             $caja['id_caja'], $caja['fecha_apertura'], $caja['fecha_cierre'],
@@ -319,6 +326,10 @@ class Reportes extends Controllers
         if (round($fondo, 2) != 0 || round($salidas, 2) != 0) {
             $partes[] = number_format($fondo, 2, '.', '');
             $partes[] = number_format($salidas, 2, '.', '');
+        }
+        // El pollo del turno, igual: solo en las cajas que lo movieron (las de antes conservan su código)
+        if ($pollo !== null) {
+            $partes[] = 'pollo ' . $pollo['vendidas'] . ' ' . $pollo['sobrante'];
         }
         return strtoupper(implode('-', str_split(substr(hash('sha256', implode('|', $partes)), 0, 12), 4)));
     }

@@ -1,5 +1,5 @@
 <?php
-// Arqueo de una caja en hoja carta: cuánto se vendió, cómo se cobró, el cuadre del cajón,
+// Arqueo de una caja en hoja carta: cuánto se vendió, cómo se cobró, el cuadre del cajón, el pollo del turno,
 // las anulaciones y los productos al precio cobrado. Pocas palabras: lo importante son los números.
 require_once __DIR__ . '/DocumentoPdf.php';
 
@@ -159,7 +159,24 @@ class ArqueoPdf extends DocumentoPdf
         $this->tarjeta($x, $y + 19, $ancho, 15, 'Descuentos',
             self::cuantosYCuanto($d['descuentos']['cantidad'], $d['descuentos']['monto'], 'Ninguno'));
 
-        return max($fin, $y + 34);
+        // Debajo, el pollo del turno (solo si la caja movió el pollo)
+        $finDerecha = ($d['pollo'] ?? null) !== null ? $this->polloDelTurno($x, $y + 38, $ancho) : $y + 34;
+        return max($fin, $finDerecha);
+    }
+
+    // El pollo del turno, en presas: lo que salió con las ventas de esta caja y lo que sobró al cerrarla (la merma
+    // del turno). Con la caja abierta todavía no se sabe lo que sobró. Devuelve dónde terminó
+    private function polloDelTurno(float $x, float $y, float $ancho): float
+    {
+        $pollo = $this->d['pollo'];
+        $anchos = [$ancho - 30, 30];
+        $this->seccion($x, $y, 'Pollo del turno');
+        $this->SetY($y + 7);
+        $this->fila($x, ['Vendidas', formatoCantidad($pollo['vendidas'], 'pollo', false, true)], $anchos, ['L', 'R'], 6.2);
+        $this->lineaBajo($x, $ancho);
+        $this->fila($x, ['Sobraron al cerrar', $this->d['abierta'] ? '-' : formatoCantidad($pollo['sobrante'], 'pollo', false, true)],
+            $anchos, ['L', 'R'], 6.2);
+        return $this->GetY();
     }
 
     // Detalle de las anuladas: motivo y quién la autorizó. Devuelve dónde terminó
