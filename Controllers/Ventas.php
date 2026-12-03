@@ -360,6 +360,24 @@ class Ventas extends Controllers
 		die();
 	}
 
+	// La impresora de los tickets, la que se eligió en Configuración. Sin ninguna elegida no se imprime (la
+	// venta ya quedó guardada): la pantalla avisa que el papel no salió
+	private function conectorDeTickets(): WindowsPrintConnector
+	{
+		$nombre = Impresoras::deTickets();
+		if ($nombre === '') {
+			throw new \RuntimeException('no hay ninguna impresora elegida en Configuración');
+		}
+		return new WindowsPrintConnector($nombre);
+	}
+
+	// Lo que sale en el ticket del cliente además del nombre: sucursal, teléfono y dirección (Configuración)
+	private function datosDelNegocio(): array
+	{
+		require_once __DIR__ . '/../Models/ConfiguracionModel.php';
+		return (new ConfiguracionModel())->datosDelNegocio();
+	}
+
 	// Ticket del cliente. Devuelve true si se pudo imprimir
 
 	private function imprimirTicket($ticket_id, bool $esCopia = false)
@@ -372,7 +390,8 @@ class Ventas extends Controllers
 			$ticket_details = $this->model->getTicketById($ticket_id);
 
 			if ($ticket_details) {
-				$printer = new WindowsPrintConnector(NOMBRE_IMPRESORA);
+				$negocio = $this->datosDelNegocio();
+				$printer = $this->conectorDeTickets();
 				$escpos = new Printer($printer);
 
 				// Encabezado
@@ -384,7 +403,13 @@ class Ventas extends Controllers
 				$escpos->text("CHICKEN LINDO A LA LEÑA" . "\n");
 				$escpos->setTextSize(1, 1);
 
-				$escpos->text("Pedidos: 68461425" . "\n");
+				// La sucursal y el teléfono los escribe el dueño en Configuración
+				if ($negocio['sucursal'] !== '') {
+					$escpos->text($negocio['sucursal'] . "\n");
+				}
+				if ($negocio['telefono'] !== '') {
+					$escpos->text("Pedidos: " . $negocio['telefono'] . "\n");
+				}
 				if ($esCopia) {
 					// Reimpresión: se marca para que no pase por un ticket nuevo
 					$escpos->text("*** COPIA ***\n");
@@ -428,7 +453,9 @@ class Ventas extends Controllers
 				$escpos->setTextSize(2, 2);
 				$escpos->text("TICKET: " . "#" . $ticket_details[0]['numero_pedido'] . "\n");
 				$escpos->setTextSize(1, 1);
-				$escpos->text("Shinahota frente a la terminal, Av. Panamaricana" . "\n");
+				if ($negocio['direccion'] !== '') {
+					$escpos->text($negocio['direccion'] . "\n");
+				}
 
 				// Finalizar
 				$escpos->text("  ¡Gracias por su compra!  \n");
@@ -471,7 +498,7 @@ class Ventas extends Controllers
 			$ticket_details = $this->model->getTicketById($ticket_id);
 
 			if ($ticket_details) {
-				$printer = new WindowsPrintConnector(NOMBRE_IMPRESORA);
+				$printer = $this->conectorDeTickets();
 				$escpos = new Printer($printer);
 
 				$escpos->setJustification(Printer::JUSTIFY_CENTER); //Centrar el texto

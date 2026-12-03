@@ -21,7 +21,7 @@
 	$configLocal = require $rutaConfigLocal;
 
 	// Datos obligatorios: sin ellos el sistema no puede arrancar
-	foreach (['base_url', 'db_host', 'db_nombre', 'db_usuario', 'impresora'] as $datoObligatorio) {
+	foreach (['base_url', 'db_host', 'db_nombre', 'db_usuario'] as $datoObligatorio) {
 		if (!is_array($configLocal) || !isset($configLocal[$datoObligatorio]) || $configLocal[$datoObligatorio] === '') {
 			http_response_code(500);
 			header('Content-Type: text/plain; charset=utf-8');
@@ -43,9 +43,21 @@
 	define('DB_PASSWORD', (string) ($configLocal['db_clave'] ?? ''));
 	const DB_CHARSET = "charset=utf8mb4"; // el mismo juego de caracteres que las tablas
 
-	// Impresora de tickets y servicio de IA de caja
-	define('NOMBRE_IMPRESORA', $configLocal['impresora']);
+	// Impresora de tickets y servicio de IA de caja. La impresora se elige en Configuración; la de este
+	// archivo (ahí la tenían las instalaciones anteriores) solo se usa mientras no se elija ninguna
+	define('NOMBRE_IMPRESORA', (string) ($configLocal['impresora'] ?? ''));
 	define('URL_SERVICIO_IA', rtrim($configLocal['url_servicio_ia'] ?? 'http://127.0.0.1:5001', '/'));
+
+	// Respaldo de la base: la carpeta donde se guardan (fuera del sistema; mejor en otra unidad, por ejemplo D:)
+	// y el programa que los saca, el mysqldump del propio servidor MySQL
+	define('CARPETA_RESPALDOS', trim((string) ($configLocal['carpeta_respaldos'] ?? '')));
+	define('PROGRAMA_MYSQLDUMP', trim((string) ($configLocal['mysqldump'] ?? 'C:/Program Files/MySQL/MySQL Server 8.4/bin/mysqldump.exe')));
+
+	// En la PC del local los errores técnicos no se muestran en pantalla (van al registro de PHP) y el sistema
+	// solo se abre desde esa misma PC. Si no se dice nada, rige lo más seguro; en la PC de desarrollo se pone
+	// 'modo' => 'desarrollo', y 'solo_esta_pc' => false si alguna vez se quiere abrir desde otro equipo de la red
+	define('MODO_PRODUCCION', ($configLocal['modo'] ?? 'produccion') !== 'desarrollo');
+	define('SOLO_ESTA_PC', (bool) ($configLocal['solo_esta_pc'] ?? true));
 
 	// Los datos ya quedaron en constantes: no se dejan sueltos como variables
 	unset($rutaConfigLocal, $configLocal, $datoObligatorio);

@@ -339,14 +339,14 @@ class Reportes extends Controllers
     private function datosDelDocumento(): array
     {
         require_once __DIR__ . '/../Models/ConfiguracionModel.php';
-        $config = new ConfiguracionModel();
-        $telefono = $config->leerValor('negocio_telefono');
+        // Sucursal, dirección y teléfono: los escribe el dueño en Configuración (lo que falta no sale). En el
+        // encabezado van en dos líneas: la sucursal con el teléfono y, debajo, la dirección
+        $negocio = (new ConfiguracionModel())->datosDelNegocio();
         return [
             'negocio' => 'Chicken Lindo a la Leña',
-            'detalle_negocio' => implode(' · ', array_filter([
-                $config->leerValor('negocio_sucursal'),
-                $config->leerValor('negocio_direccion'),
-                $telefono !== '' ? 'Tel. ' . $telefono : '',
+            'detalle_negocio' => implode("\n", array_filter([
+                implode(' · ', array_filter([$negocio['sucursal'], $negocio['telefono'] !== '' ? 'Tel. ' . $negocio['telefono'] : ''])),
+                $negocio['direccion'],
             ])),
             'logo' => __DIR__ . '/../Assets/images/logo_documentos.jpg',
             'emitido' => date('Y-m-d H:i:s'),

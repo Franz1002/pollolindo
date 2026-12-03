@@ -224,16 +224,18 @@ class DocumentoPdf extends Fpdf
         if (is_file($this->logo)) {
             $this->Image($this->logo, self::IZQ, 12, 20, 20);
         }
-        // Sin datos de la sucursal, el nombre queda centrado a la altura del logo
-        $this->SetXY(39, $detalle !== '' ? 14.5 : 18.5);
+        // Debajo del nombre, los datos de la sucursal en una o dos líneas (una por renglón de $detalle). Sin
+        // ellos, el nombre queda centrado a la altura del logo
+        $lineas = array_slice(array_values(array_filter(explode("\n", $detalle), fn($linea) => trim($linea) !== '')), 0, 2);
+        $this->SetXY(39, [18.5, 14.5, 12.5][count($lineas)]);
         $this->SetFont('Helvetica', 'B', 16);
         $this->tc(self::CARBON);
         $this->Cell(90, 7, $this->ajustar(self::texto($negocio), 90));
-        if ($detalle !== '') {
-            $this->SetXY(39, 22);
-            $this->SetFont('Helvetica', '', 8.5);
-            $this->tc(self::GRIS);
-            $this->Cell(90, 4.5, $this->ajustar(self::texto($detalle), 90));
+        $this->SetFont('Helvetica', '', 8.5);
+        $this->tc(self::GRIS);
+        foreach ($lineas as $i => $linea) {
+            $this->SetXY(39, (count($lineas) === 1 ? 22 : 20) + $i * 4.5);
+            $this->Cell(90, 4.5, $this->ajustar(self::texto($linea), 90));
         }
 
         $this->SetXY(130, 13);

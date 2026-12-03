@@ -1063,3 +1063,37 @@ table.tabla-sistema td .sobro{ color:var(--oliva-claro); }
 .confirmar-en-ventana .btn{ display:inline-flex; align-items:center; gap:8px; }
 #compraCampos[hidden]{ display:none; }
 @media (max-width:1000px){ .conteo{ columns:1; } }
+
+/* =========================================================
+   CONFIGURACIÓN Y RESPALDOS
+   Un formulario en partes, la impresora de los tickets y los
+   datos de la pantalla Respaldos.
+   ========================================================= */
+
+/* Cada parte del formulario con su título (fieldset y legend: así la agrupan también los lectores de pantalla) */
+.seccion-formulario{ min-width:0; margin:0 0 26px; padding:0; border:0; }
+.seccion-formulario legend.pantalla-seccion{ width:auto; padding:0; }
+.seccion-formulario .nota-seccion{ margin:-6px 0 14px; font-size:0.85rem; color:var(--hueso-opaco); }
+/* Un aviso arriba de la pantalla que pide arreglar algo fuera del sistema (la hora de la PC) */
+.aviso-pantalla{
+  display:flex; align-items:flex-start; gap:10px; margin:0 0 20px; padding:12px 16px;
+  background:rgba(199,81,31,0.12); border:1px solid var(--brasa); border-radius:var(--radius);
+  color:var(--hueso);
+}
+.aviso-pantalla .mdi{ font-size:1.3rem; line-height:1.2; color:var(--brasa-viva); }
+.aviso-pantalla[hidden]{ display:none; }
+/* La impresora: la lista y "Probar" en una línea; debajo, cómo está y lo que se puede hacer */
+.fila-impresora{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.fila-impresora select.form-control{ flex:1 1 240px; width:auto; }
+.fila-impresora .btn{ display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+.estado-impresora{ margin:10px 0 6px; font-size:0.9rem; color:var(--hueso-tenue); }
+.estado-impresora.bien{ color:var(--oliva-claro); }
+.estado-impresora.alerta{ color:var(--brasa-viva); }
+.acciones-impresora{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+.acciones-impresora .btn-fila{ margin-left:0; }
+/* Un teléfono: con números parejos */
+.form-control.campo-telefono{ max-width:240px; font-family:var(--font-mono); }
+/* Una carpeta (dónde se guardan los respaldos): letra pareja y, si es larga, baja de línea */
+.dato-grande .numero.ruta{ font-family:var(--font-mono); font-size:1rem; font-weight:500; line-height:1.4; word-break:break-all; }
+/* La lista de respaldos, separada de los datos de arriba */
+.datos-grandes + .pantalla-seccion{ margin-top:28px; }

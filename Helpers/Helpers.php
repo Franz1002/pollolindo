@@ -188,6 +188,28 @@
         return number_format(round((float) $valor, 1) + 0.0, 1, SPD, SPM) . ' %';
     }
 
+    // Revisa la hora de la PC, que sin internet nadie corrige: la de la base (MySQL toma la zona horaria de
+    // Windows) tiene que coincidir con la del sistema (PHP usa siempre la de Bolivia), y la última venta no puede
+    // figurar más adelante que ahora. Devuelve qué está mal, o '' si está bien. Lo usan Configuración e Inicio
+    function problemaDeHora(string $ahoraBase, ?string $ultimaVenta, ?int $ahoraSistema = null): string
+    {
+        $sistema = $ahoraSistema ?? time();
+        $base = strtotime($ahoraBase);
+        if ($ahoraBase === '' || $base === false) {
+            return '';
+        }
+        if (abs($base - $sistema) > 120) {
+            return 'La hora de la base (' . formatoFecha(date('Y-m-d H:i:s', $base)) . ') no coincide con la del sistema ('
+                . formatoFecha(date('Y-m-d H:i:s', $sistema)) . '): en Windows, la zona horaria tiene que ser la de La Paz (UTC-04:00).';
+        }
+        $venta = $ultimaVenta !== null ? strtotime($ultimaVenta) : false;
+        if ($venta !== false && $venta > $base + 300) {
+            return 'La hora de la PC está atrasada: la última venta figura el ' . formatoFecha($ultimaVenta) . ' y la PC dice '
+                . formatoFecha(date('Y-m-d H:i:s', $base)) . '. Corrige la fecha y la hora de Windows.';
+        }
+        return '';
+    }
+
     function convertirPalabrasAMayuscula($contenido)
 {
     // Divide el contenido en palabras usando espacios en blanco como delimitador

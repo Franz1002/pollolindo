@@ -9,13 +9,27 @@ return [
 	// Base de datos
 	'db_host' => 'localhost',
 	'db_puerto' => 3306,
-	'db_nombre' => 'pollo',
+	'db_nombre' => 'chickenlindo',
 	'db_usuario' => 'usuario_de_la_base',
 	'db_clave' => 'clave_de_la_base',
 
-	// Impresora de tickets: el nombre exacto que muestra Windows en "Impresoras y escáneres"
-	'impresora' => 'Nombre de la impresora',
-
 	// Servicio de IA de caja (ia_caja/app.py). Normalmente no hace falta cambiarlo
 	'url_servicio_ia' => 'http://127.0.0.1:5001',
+
+	// Respaldo de la base: carpeta donde se guardan, fuera de la carpeta del sistema (mejor en otra unidad).
+	// Tiene que existir. Se usan barras normales, también en Windows
+	'carpeta_respaldos' => 'D:/respaldos-chickenlindo',
+	// El programa que saca el respaldo: el mysqldump que viene con el servidor MySQL
+	'mysqldump' => 'C:/Program Files/MySQL/MySQL Server 8.4/bin/mysqldump.exe',
+
+	// 'produccion' en la PC del local: los errores técnicos no salen en pantalla (van al registro de PHP).
+	// 'desarrollo' solo en la PC donde se programa
+	'modo' => 'produccion',
+	// true: el sistema solo se abre desde esta misma PC (nadie conectado al WiFi del local puede entrar).
+	// false: también desde otros equipos de la red
+	'solo_esta_pc' => true,
+
+	// La impresora de los tickets se elige en el sistema, en Configuración. Solo las instalaciones
+	// anteriores la tenían aquí ('impresora' => 'Nombre compartido de la impresora'), y se usa mientras
+	// no se elija otra en Configuración
 ];
