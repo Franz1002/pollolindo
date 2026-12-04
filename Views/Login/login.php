@@ -45,11 +45,8 @@
           <label for="password">Contraseña</label>
           <input type="password" id="password" class="fadeIn second" name="password" placeholder="Tu contraseña" autocomplete="current-password">
         </div>
-        <?php if (!empty($data['expirada'])) { ?>
-          <div class="alert alert-danger text-center" id="alerta" role="alert">Tu sesión se cerró por inactividad. Vuelve a entrar.</div>
-        <?php } else { ?>
-          <div class="alert alert-danger text-center d-none" id="alerta" role="alert"></div>
-        <?php } ?>
+        <!-- Si el sistema cerró la sesión, el porqué (inactividad, usuario dado de baja, contraseña cambiada) -->
+        <div class="alert alert-danger text-center<?= $data['aviso'] === '' ? ' d-none' : ''; ?>" id="alerta" role="alert"><?= escapar($data['aviso']); ?></div>
         <div class="fadeIn fourth">
           <button class="button-login" type="submit" onclick="enterLogin(event);">Entrar</button>
         </div>

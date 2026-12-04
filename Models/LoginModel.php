@@ -6,21 +6,12 @@ class LoginModel extends Mysql
         parent::__construct();
     }
 
-    public function getUsuario(string $user)
+    // Lo que hace falta para comprobar la entrada. Lo que queda en la sesión lo pone Sesion::abrir (sin la contraseña)
+    public function getUsuario(string $cedula)
     {
-        $sql = "SELECT id, tipo, password, estado FROM usuario WHERE cedula = ?";
-        $data = $this->select($sql, [$user]);
+        $sql = "SELECT id, password, cambiar_clave, estado FROM usuario WHERE cedula = ?";
+        $data = $this->select($sql, [$cedula]);
         return $data ?: null;
-    }
-
-    // Datos que quedan en la sesión: sin la contraseña
-    public function sessionLogin(int $idusuario)
-    {
-        $sql = "SELECT u.id, u.nombre, u.apellido, u.email, u.tipo, u.estado, t.nombre_tipo
-                FROM usuario u
-                INNER JOIN tipo t ON u.tipo = t.id_tipo
-                WHERE u.id = ?";
-        return $this->select($sql, [$idusuario]);
     }
 
     // Devuelve cuántos minutos faltan para poder intentar de nuevo (0 = puede intentar ya)

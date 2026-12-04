@@ -1097,3 +1097,27 @@ table.tabla-sistema td .sobro{ color:var(--oliva-claro); }
 .dato-grande .numero.ruta{ font-family:var(--font-mono); font-size:1rem; font-weight:500; line-height:1.4; word-break:break-all; }
 /* La lista de respaldos, separada de los datos de arriba */
 .datos-grandes + .pantalla-seccion{ margin-top:28px; }
+
+/* =========================================================
+   CUENTA Y USUARIOS
+   Cambiar la propia contraseña y la ventana de un usuario.
+   Un dato mal escrito se marca debajo de su campo (lo dice
+   el servidor: comunes.js, "Datos mal escritos").
+   ========================================================= */
+/* El campo con el borde en óxido y, debajo, qué corregir (sin el ícono de Bootstrap) */
+.form-control.is-invalid{ border-color:var(--oxido-claro) !important; background-image:none !important; padding-right:12px; }
+.invalid-feedback{ margin-top:6px; color:var(--oxido-claro); font-size:0.85rem; }
+/* Cambiar la contraseña: un formulario angosto, con su explicación si la contraseña es temporal */
+.form-cuenta{ max-width:440px; }
+.frase-cuenta{ margin:0 0 20px; padding:10px 14px; border-left:3px solid var(--brasa-viva); border-radius:0 var(--radius) var(--radius) 0; background:rgba(229,114,47,0.08); color:var(--hueso-tenue); font-size:0.95rem; }
+.form-cuenta .pantalla-acciones{ margin:18px 0 0; }
+/* "Mostrar lo que escribo": las contraseñas se ven mientras se escriben, si la persona quiere */
+.mostrar-claves{ display:inline-flex; align-items:center; gap:8px; margin:0; font-size:0.9rem; color:var(--hueso-tenue); cursor:pointer; }
+.mostrar-claves input{ width:16px; height:16px; margin:0; accent-color:var(--brasa); cursor:pointer; }
+/* Elegir entre pocas opciones (el rol, el estado): botones de opción con forma de píldora, como en Caja */
+.grupo-opciones{ min-width:0; margin:0 0 1rem; padding:0; border:0; }
+.grupo-opciones legend{ width:auto; margin:0 0 .5rem; font-size:0.875rem; line-height:1; color:inherit; }
+.fila-opciones{ display:flex; flex-wrap:wrap; gap:8px; }
+.grupo-opciones .text-muted{ display:block; margin-top:6px; }
+/* Si falta elegir (por ejemplo el rol), las píldoras se marcan como un campo mal escrito */
+.opcion-chip input.is-invalid + span{ border-color:var(--oxido-claro); }

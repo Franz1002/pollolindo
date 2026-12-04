@@ -22,19 +22,19 @@ if (!preg_match('/^[A-Za-z]+$/', $controller) || !preg_match('/^[A-Za-z][A-Za-z0
 }
 
 // Peticiones hechas desde JavaScript (fetch, jQuery) y no al abrir una pantalla
-$esPeticionJs = (isset($_SERVER['HTTP_SEC_FETCH_MODE']) && $_SERVER['HTTP_SEC_FETCH_MODE'] !== 'navigate')
-	|| !empty($_SERVER['HTTP_X_REQUESTED_WITH']);
+$esPeticionJs = esPeticionJs();
 
-// Si pasó mucho tiempo sin usar el sistema, la sesión se cierra sola
-$sesionExpirada = false;
+// La sesión se revisa en cada petición: si pasó mucho tiempo sin usar el sistema se cierra sola, y si a la
+// persona la dieron de baja o le cambiaron la contraseña se cierra en ese momento (Sesion::revisar)
+$motivoSalida = '';
 if (!empty($_SESSION['login'])) {
 	$ultimaActividad = $_SESSION['ultima_actividad'] ?? time();
 	if (time() - $ultimaActividad > MINUTOS_INACTIVIDAD * 60) {
-		$_SESSION = [];
-		session_regenerate_id(true);
-		$sesionExpirada = true;
+		$motivoSalida = 'inactividad';
+		Sesion::terminar($motivoSalida);
 	} else {
 		$_SESSION['ultima_actividad'] = time();
+		$motivoSalida = Sesion::revisar();
 	}
 }
 
@@ -44,7 +44,18 @@ if (!in_array($controller, $controladoresPublicos, true) && empty($_SESSION['log
 	if ($esPeticionJs) {
 		cortarPeticion(401, 'Tu sesión terminó. Vuelve a iniciar sesión.', true);
 	}
-	header('Location: ' . base_url() . '/login' . ($sesionExpirada ? '?expirada=1' : ''));
+	header('Location: ' . base_url() . '/login' . ($motivoSalida !== '' ? '?expirada=1' : ''));
+	exit;
+}
+
+// Con una contraseña temporal (la puso el administrador), lo primero es elegir la propia: hasta entonces solo
+// se puede usar Cuenta (para elegirla) y Login (para salir)
+if (!empty($_SESSION['idUsuario']['cambiar_clave']) && !in_array($controller, ['Cuenta', 'Login'], true)) {
+	if ($esPeticionJs) {
+		header('X-Cambiar-Clave: 1');
+		cortarPeticion(403, 'Antes de seguir, elige tu contraseña.', true);
+	}
+	header('Location: ' . base_url() . '/cuenta');
 	exit;
 }
 

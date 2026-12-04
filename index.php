@@ -5,6 +5,8 @@ require_once("Helpers/Helpers.php");
 if (MODO_PRODUCCION) {
 	ini_set('display_errors', '0');
 	ini_set('log_errors', '1');
+	// Y sin los datos que recibía cada función (cédulas, nombres, montos): el registro dice dónde falló, no con qué
+	ini_set('zend.exception_ignore_args', '1');
 }
 // El sistema se abre solo desde la misma PC: aunque Apache aceptara conexiones de la red, otra computadora no entra
 if (SOLO_ESTA_PC && !in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1', '::ffff:127.0.0.1'], true)) {

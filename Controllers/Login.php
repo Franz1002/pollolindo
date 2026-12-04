@@ -2,6 +2,9 @@
 
 class Login extends Controllers
 {
+    // Una contraseña cifrada que no es de nadie (costo 10, el mismo de password_hash): ver log()
+    private const CLAVE_DE_RELLENO = '$2y$10$u8hKU0a7o7js9h.9R7JLG.rmk.HGb3T1ijodwWbXKOhlO8zN5oGiq';
+
     public function __construct()
     {
         parent::__construct();
@@ -14,7 +17,8 @@ class Login extends Controllers
             header('Location: ' . base_url() . '/inicio');
             exit;
         }
-        $data['expirada'] = isset($_GET['expirada']);
+        // Si el sistema cerró la sesión (inactividad, baja, contraseña cambiada), se dice por qué
+        $data['aviso'] = Sesion::avisoDeSalida(isset($_GET['expirada']));
         $this->views->getView($this, "login", $data);
     }
 
@@ -24,37 +28,44 @@ class Login extends Controllers
             die();
         }
 
-        $strUser = strtolower(trim($_POST['user'] ?? ''));
-        $strPassword = $_POST['password'] ?? '';
-        if ($strUser === '' || $strPassword === '') {
+        // La cédula se busca como se guarda (sin espacios y con el complemento en mayúsculas)
+        $cedula = ReglasDeUsuario::normalizarCedula($_POST['user'] ?? '');
+        $clave = $_POST['password'] ?? '';
+        if ($cedula === '' || !is_string($clave) || $clave === '') {
             $this->responder(false, 'Escribe tu cédula y tu contraseña.');
         }
 
         // Si alguien falló muchas veces seguidas con este usuario, tiene que esperar
-        $minutos = $this->model->minutosDeBloqueo($strUser);
+        $minutos = $this->model->minutosDeBloqueo($cedula);
         if ($minutos > 0) {
             $this->responder(false, "Demasiados intentos fallidos. Espera {$minutos} min y vuelve a intentar.");
         }
 
-        $requestUser = $this->model->getUsuario($strUser);
-        if (empty($requestUser) || !password_verify($strPassword, $requestUser['password'])) {
-            $this->model->registrarIntentoFallido($strUser, $_SERVER['REMOTE_ADDR'] ?? '');
+        $usuario = $this->model->getUsuario($cedula);
+        // Con una cédula que no existe también se compara la contraseña (contra una cifrada de relleno, del mismo
+        // costo que las de verdad): así el tiempo de la respuesta no dice qué cédulas existen
+        $correcta = password_verify($clave, $usuario['password'] ?? self::CLAVE_DE_RELLENO);
+        if (empty($usuario) || !$correcta) {
+            $this->model->registrarIntentoFallido($cedula, $_SERVER['REMOTE_ADDR'] ?? '');
             $this->responder(false, 'La cédula o la contraseña no son correctas.');
         }
-        if ((int)$requestUser['estado'] !== 1) {
+        if ((int)$usuario['estado'] !== 1) {
             $this->responder(false, 'Tu usuario está dado de baja. Habla con el administrador.');
         }
 
-        $this->model->limpiarIntentos($strUser);
+        $this->model->limpiarIntentos($cedula);
+        // La sesión se abre con la contraseña que se acaba de comprobar: si justo en este momento lo dieron de baja
+        // o su contraseña cambió (por ejemplo, la cambió porque otra persona la conocía), no se abre
+        $motivo = Sesion::abrir((int)$usuario['id'], $usuario['password']);
+        if ($motivo === 'baja') {
+            $this->responder(false, 'Tu usuario está dado de baja. Habla con el administrador.');
+        }
+        if ($motivo !== '') {
+            $this->responder(false, Sesion::MOTIVOS[$motivo]);
+        }
 
-        // Identificador de sesión nuevo al entrar: así no sirve uno que alguien haya copiado antes
-        session_regenerate_id(true);
-        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-        $_SESSION['login'] = true;
-        $_SESSION['idUsuario'] = $this->model->sessionLogin((int)$requestUser['id']);
-        $_SESSION['ultima_actividad'] = time();
-
-        $this->responder(true, 'Bienvenido.');
+        // Con una contraseña temporal (la puso el administrador), lo primero es elegir la propia
+        $this->responder(true, 'Bienvenido.', ['destino' => !empty($usuario['cambiar_clave']) ? '/cuenta' : '/inicio']);
     }
     // Entrega un token nuevo a la pantalla de login cuando el suyo ya venció
     public function token()
@@ -84,9 +95,9 @@ class Login extends Controllers
         exit;
     }
 
-    private function responder(bool $status, string $msg)
+    private function responder(bool $status, string $msg, array $mas = [])
     {
-        echo json_encode(['status' => $status, 'msg' => $msg], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['status' => $status, 'msg' => $msg] + $mas, JSON_UNESCAPED_UNICODE);
         die();
     }
 }

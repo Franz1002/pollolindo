@@ -97,6 +97,22 @@ if (typeof Swal !== 'undefined') {
     });
 }
 
+// Un aviso que sale encima de una ventana abierta (por ejemplo, "El usuario cambió" al guardar): la ventana de
+// Bootstrap 4 devuelve a sí misma todo foco que sale de ella, así que el aviso se quedaba sin teclado (Enter no
+// hacía nada y Esc cerraba la ventana de abajo). Aquí, antes que la ventana, se frenan los avisos de foco que nacen
+// dentro del aviso: la ventana no se entera y el foco se queda en el botón del aviso. Son los dos, "focus" y
+// "focusin", porque el jQuery de la plantilla (3.7) arma su "focusin" con el "focus" del navegador. SweetAlert no
+// escucha ninguno de los dos. Al cerrarse, el aviso devuelve el foco a donde estaba, dentro de la ventana
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    ['focus', 'focusin'].forEach(function (tipo) {
+        window.addEventListener(tipo, function (evento) {
+            if (evento.target instanceof Element && evento.target.closest('.swal2-container')) {
+                evento.stopPropagation();
+            }
+        }, true);
+    });
+}
+
 // ---------- Envíos ----------
 // Corre un envío con su botón apagado, para que un doble clic no mande lo mismo dos veces.
 // "envio" es una función que devuelve la promesa del envío (un fetch con sus then y su catch);
@@ -113,6 +129,43 @@ function enviarUnaVez(boton, envio) {
             boton.disabled = false;
         }
     });
+}
+
+// ---------- Datos mal escritos ----------
+// Las reglas las revisa el servidor y responde en qué campo está el problema ("campo"): el mensaje va debajo
+// de ese campo (un <div class="invalid-feedback" data-error-de="nombre del campo">) y el foco, al campo
+
+// Quita las marcas de todos los campos del formulario
+function limpiarErrores(formulario) {
+    formulario.querySelectorAll('.is-invalid').forEach(function (campo) {
+        campo.classList.remove('is-invalid');
+        campo.removeAttribute('aria-invalid');
+    });
+    formulario.querySelectorAll('[data-error-de]').forEach(function (aviso) {
+        aviso.textContent = '';
+        aviso.classList.remove('d-block');
+    });
+}
+
+// Marca el campo con su mensaje debajo y le lleva el foco. Devuelve false si el formulario no tiene ese campo a la
+// vista (entonces el aviso va en una ventana). Un grupo de botones de opción se marca entero
+function marcarError(formulario, nombre, mensaje) {
+    const campos = Array.from(formulario.elements).filter(function (campo) {
+        return campo.name === nombre && !campo.disabled && !campo.closest('[hidden]');
+    });
+    const aviso = Array.from(formulario.querySelectorAll('[data-error-de]')).find(function (div) { return div.dataset.errorDe === nombre; });
+    if (campos.length === 0 || !aviso) {
+        return false;
+    }
+    campos.forEach(function (campo) {
+        campo.classList.add('is-invalid');
+        campo.setAttribute('aria-invalid', 'true');
+    });
+    aviso.textContent = mensaje;
+    aviso.classList.add('d-block');
+    const enfocar = campos.find(function (campo) { return campo.checked; }) || campos[0];
+    enfocar.focus();
+    return true;
 }
 
 // ---------- Tablas ----------
@@ -268,8 +321,12 @@ function crearTabla(selector, opciones) {
                 return Array.isArray(filas) ? filas : [];
             },
             error: function (xhr) {
-                // Con la sesión vencida ya se está volviendo al login; una carga cancelada tampoco es un error
-                if (xhr.status === 401 || xhr.statusText === 'abort') {
+                // Con la sesión vencida ya se está volviendo al login, y lo que avisa sesion.js con un 403 (la página
+                // se desactualizó, hay que elegir la contraseña, ya no hay permiso) también lo atiende sesion.js;
+                // una carga cancelada tampoco es un error
+                const loAtiendeSesion = xhr.status === 403
+                    && ['X-CSRF-Invalido', 'X-Cambiar-Clave', 'X-Sin-Permiso'].some(function (cabecera) { return !!xhr.getResponseHeader(cabecera); });
+                if (xhr.status === 401 || loAtiendeSesion || xhr.statusText === 'abort') {
                     return;
                 }
                 avisarQueNoCargo();

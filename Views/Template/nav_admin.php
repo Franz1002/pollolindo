@@ -1,8 +1,12 @@
 <?php
 // Menú lateral según el rol: el cajero solo ve lo que usa; el admin ve todo, por grupos
 $esAdminMenu = !empty($_SESSION['idUsuario']['tipo']) && $_SESSION['idUsuario']['tipo'] == 1;
+// Con una contraseña temporal no se puede usar nada hasta elegir la propia (Load.php): solo queda "Cerrar sesión"
+$claveTemporalMenu = !empty($_SESSION['idUsuario']['cambiar_clave']);
 
-if ($esAdminMenu) {
+if ($claveTemporalMenu) {
+  $gruposMenu = [];
+} elseif ($esAdminMenu) {
   $gruposMenu = [
     'Día a día' => [
       ['Inicio', '/inicio', 'mdi-view-dashboard'],
@@ -104,6 +108,18 @@ if ($esAdminMenu) {
           </a>
           <div class="dropdown-menu dropdown-menu-right navbar-dropdown preview-list" aria-labelledby="profileDropdown">
             <h6 class="p-3 mb-0"><?= escapar($_SESSION['idUsuario']['nombre_tipo']); ?></h6>
+            <div class="dropdown-divider"></div>
+            <!-- Cada persona cambia aquí su propia contraseña (los dos roles) -->
+            <a class="dropdown-item preview-item" href="<?= base_url(); ?>/cuenta">
+              <div class="preview-thumbnail">
+                <div class="preview-icon bg-dark rounded-circle">
+                  <i class="mdi mdi-key-variant"></i>
+                </div>
+              </div>
+              <div class="preview-item-content">
+                <p class="preview-subject mb-1">Cambiar contraseña</p>
+              </div>
+            </a>
             <div class="dropdown-divider"></div>
             <a class="dropdown-item preview-item" href="<?= base_url(); ?>/login/logout">
               <div class="preview-thumbnail">

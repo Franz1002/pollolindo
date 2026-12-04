@@ -14,6 +14,30 @@
         }
     }
 
+    // Con una contraseña temporal el sistema solo deja elegir la propia (por ejemplo, una pestaña que quedó
+    // abierta de antes): se va a esa pantalla
+    function irAElegirClave() {
+        irAlLogin(base_url + '/cuenta');
+    }
+    const pideElegirClave = (codigo, cabecera) => codigo === 403 && !!cabecera('X-Cambiar-Clave');
+
+    // Una pantalla del administrador que quedó abierta cuando a esta persona le quitaron el rol: el servidor ya no
+    // le responde (403 con "X-Sin-Permiso"). Se avisa una vez y se va a la pantalla de inicio (la cajera, a Vender)
+    const sinPermiso = (codigo, cabecera) => codigo === 403 && !!cabecera('X-Sin-Permiso');
+    function irAlInicio() {
+        if (saliendo) {
+            return;
+        }
+        saliendo = true;
+        window.sesionTerminada = true;
+        const ir = function () { window.location.href = base_url + '/inicio'; };
+        if (window.Swal) {
+            Swal.fire({ icon: 'warning', title: 'Ya no tienes permiso', text: 'Esta pantalla es solo para el administrador (te cambiaron el rol). Vuelves a tu pantalla de inicio.' }).then(ir);
+        } else {
+            ir();
+        }
+    }
+
     // Si el token ya no sirve (por ejemplo, se volvió a iniciar sesión en otra pestaña), se recarga la pantalla
     function tokenVencido() {
         if (saliendo) {
@@ -60,11 +84,17 @@
         return fetchOriginal(recurso, opciones).then(function (respuesta) {
             const sesionTerminada = respuesta.status === 401;
             const tokenInvalido = respuesta.status === 403 && respuesta.headers.get('X-CSRF-Invalido');
-            if (!sesionTerminada && !tokenInvalido) {
+            const elegirClave = pideElegirClave(respuesta.status, (nombre) => respuesta.headers.get(nombre));
+            const sinRol = sinPermiso(respuesta.status, (nombre) => respuesta.headers.get(nombre));
+            if (!sesionTerminada && !tokenInvalido && !elegirClave && !sinRol) {
                 return respuesta;
             }
             if (sesionTerminada) {
                 irAlLogin(urlSalida);
+            } else if (elegirClave) {
+                irAElegirClave();
+            } else if (sinRol) {
+                irAlInicio();
             } else {
                 tokenVencido();
             }
@@ -93,13 +123,19 @@
         $j(document).ajaxError(function (evento, xhr) {
             if (xhr.status === 401) {
                 irAlLogin(urlSalida);
+            } else if (pideElegirClave(xhr.status, (nombre) => xhr.getResponseHeader(nombre))) {
+                irAElegirClave();
+            } else if (sinPermiso(xhr.status, (nombre) => xhr.getResponseHeader(nombre))) {
+                irAlInicio();
             } else if (xhr.status === 403 && xhr.getResponseHeader('X-CSRF-Invalido')) {
                 tokenVencido();
             }
         });
         // Si la sesión terminó, DataTables no muestra su propio aviso de error: ya se está volviendo al login
+        // (o a elegir la contraseña, o al inicio si ya no hay permiso)
         $j(document).on('xhr.dt', function (evento, ajustes, json, xhr) {
-            if (xhr && xhr.status === 401) {
+            const cabecera = (nombre) => xhr.getResponseHeader(nombre);
+            if (xhr && (xhr.status === 401 || pideElegirClave(xhr.status, cabecera) || sinPermiso(xhr.status, cabecera))) {
                 return true;
             }
         });

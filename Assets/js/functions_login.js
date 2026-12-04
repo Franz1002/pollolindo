@@ -5,6 +5,10 @@ const alerta = document.getElementById('alerta');
 try {
     const motivo = window.location.search.indexOf('expirada') !== -1 ? 'expirada' : 'salida';
     localStorage.setItem('chickenlindo_sin_sesion', motivo + ':' + Date.now());
+    // El porqué de la salida ya está en pantalla: sin "expirada" en la dirección, al recargar ya no se repite
+    if (motivo === 'expirada' && window.history && window.history.replaceState) {
+        window.history.replaceState(null, '', window.location.pathname);
+    }
 } catch (e) { }
 
 function mostrarAlerta(mensaje) {
@@ -48,7 +52,8 @@ async function enterLogin(e) {
 
         const result = await respuesta.json();
         if (result.status) {
-            window.location = baseUrl + '/inicio';
+            // Con una contraseña temporal, el servidor manda primero a elegir la propia
+            window.location = baseUrl + (result.destino || '/inicio');
             return;
         }
         mostrarAlerta(result.msg);

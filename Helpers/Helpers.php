@@ -228,6 +228,14 @@
 }
 
 
+    // La petición la hizo el JavaScript de una pantalla (fetch, jQuery) y no el navegador al abrir una pantalla:
+    // a esas se les responde con un código y nunca con una redirección (que llegaría como una página entera)
+    function esPeticionJs(): bool
+    {
+        return (isset($_SERVER['HTTP_SEC_FETCH_MODE']) && $_SERVER['HTTP_SEC_FETCH_MODE'] !== 'navigate')
+            || !empty($_SERVER['HTTP_X_REQUESTED_WITH']);
+    }
+
     // Token contra CSRF: uno por sesión. Va en cada formulario y en cada petición POST
     function csrfToken()
     {
