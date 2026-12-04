@@ -1,0 +1,7 @@
+# Para comparar los métodos de pronóstico (comparar_metodos.py), además de ../requirements.txt.
+# Chronos-2 necesita torch y chronos-forecasting; los modelos se bajan aparte (ver metodos_chronos.py).
+# Con el entorno del servicio de IA: venv\Scripts\python.exe -m pip install -r evaluacion\requirements.txt
+scipy==1.18.1
+pandas==3.1.2
+torch==2.15.0
+chronos-forecasting==2.3.2
