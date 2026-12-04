@@ -164,7 +164,11 @@ En el sistema, con el administrador:
    - En el sistema: **Configuración** → "Impresora de tickets" → elígela → **Guardar** → **Probar**. Tiene que
      salir una hoja con "Si lees esto, la impresora está lista" y las tildes bien escritas.
 3. **Respaldos** → **Respaldar ahora**. Arriba tiene que decir "Al día".
-4. **Usuarios**: crea a cada cajera con su cédula y su clave.
+4. **Usuarios**: crea a cada cajera con su cédula y una **contraseña temporal**. La primera vez que entre, el
+   sistema le pide que elija la suya: así cada venta y cada cierre quedan a nombre de quien los hizo (que nadie
+   use la cédula de otra persona). Conviene que haya **dos administradores** (por ejemplo, el dueño y quien
+   instaló): si uno olvida su clave, el otro le pone una temporal (si hay uno solo, mira "El administrador olvidó
+   su clave" en la tabla del final).
 5. **Productos** y **Cambiar precios**: los precios del local.
 6. **Inventario** → **Contar**: el primer conteo del pollo y de las bebidas es el punto de partida del
    inventario.
@@ -199,10 +203,10 @@ Cuando haya una versión nueva:
    ```
 
 4. Si la versión nueva trae una migración (un archivo nuevo en `base de datos\migraciones`, por ejemplo
-   `09_....sql`), córrela con la clave de root, en orden si son varias:
+   `10_....sql`), córrela con la clave de root, en orden si son varias:
 
    ```powershell
-   & "C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe" -u root -p chickenlindo -e "source C:/xampp/htdocs/pollo/base de datos/migraciones/09_....sql"
+   & "C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe" -u root -p chickenlindo -e "source C:/xampp/htdocs/pollo/base de datos/migraciones/10_....sql"
    ```
 
    (con el nombre completo del archivo; no muestra nada si sale bien).
@@ -234,7 +238,10 @@ después de ese respaldo (las ventas de después también).
 | No salen los tickets | Revisa que la impresora esté prendida y con papel. En **Configuración**, **Probar**; si hay papeles esperando, cancélalos desde ahí. |
 | Inicio dice "Revisar la hora de la PC" | Corrige la hora de Windows (paso 3). |
 | Inicio avisa que el respaldo es viejo | La PC estaba apagada a la hora del respaldo: **Respaldos** → **Respaldar ahora**. |
-| Una cajera olvidó su clave | El administrador le pone una nueva en **Usuarios**. |
+| Una cajera olvidó su clave | El administrador, en **Usuarios** → **Editar**, le pone una contraseña temporal nueva. Al entrar con ella, elige la suya. |
+| El administrador olvidó su clave y no hay otro | En PowerShell, en la carpeta del sistema: `..\..\php\php.exe "base de datos\instalacion\crear_admin.php"`. Escribe su cédula y una contraseña temporal; al entrar con ella, elige la suya. |
+| Alguien dejó de trabajar en el local | **Usuarios** → **Dar de baja**. Ya no puede entrar y, si tenía el sistema abierto, se le cierra. Sus ventas y cierres se conservan. Si tiene una caja abierta, el sistema no lo deja: primero esa persona cierra su caja. Si ya no está, ponle una contraseña temporal nueva (así no puede entrar) y avisa a quien instaló el sistema. |
+| Al entrar dice "Tu contraseña cambió" | Alguien le puso una contraseña temporal (o la cambió desde otra PC): entra con la nueva. |
 
 El servicio de IA (carpeta `ia_caja`) todavía no se instala: llega con su módulo. Mientras tanto, el cierre de
 caja usa la tolerancia que se pone en Configuración.

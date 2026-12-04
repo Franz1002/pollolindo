@@ -12,7 +12,7 @@ getModal('modalUsuarios', $data); ?>
             <div class="pantalla-cabecera">
               <h1>Usuarios <span class="cuantos" id="cuantosUsuarios"></span></h1>
               <button type="button" class="btn-primario" onclick="openModalUsuario();">
-                <i class="mdi mdi-plus" aria-hidden="true"></i>Nuevo usuario
+                <i class="mdi mdi-plus" aria-hidden="true"></i> Nuevo usuario
               </button>
             </div>
             <!-- Las filas las pone el script de la pantalla con crearTabla() -->
@@ -22,7 +22,7 @@ getModal('modalUsuarios', $data); ?>
                   <th>Nombre</th>
                   <th>Cédula</th>
                   <th>Celular</th>
-                  <th>Cargo</th>
+                  <th>Rol</th>
                   <th>Estado</th>
                   <th class="acciones"><span class="sr-only">Acciones</span></th>
                 </tr>
