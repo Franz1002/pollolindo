@@ -19,7 +19,7 @@ require 'Helpers/Helpers.php';
 require 'Libraries/Core/Autoload.php';
 require 'Models/ConfiguracionModel.php';
 
-// Las tablas de una instalación al día (01_estructura.sql, con todas las migraciones hasta la 08)
+// Las tablas de una instalación al día (01_estructura.sql, con todas las migraciones hasta la 09)
 const TABLAS = ['articulo', 'caja', 'categoria', 'cliente', 'configuracion', 'detalle_venta', 'historial_precio', 'intento_login',
     'menu', 'movimiento_inventario', 'salida_caja', 'ticket', 'tipo', 'usuario', 'venta'];
 const LLAVES = 22;
@@ -117,12 +117,13 @@ if ($pdo) {
         '06' => $existe('salida_caja') && $existe('caja', 'fondo_inicial'),
         '07' => str_contains($motivos, "'gasto'") && !str_contains($motivos, "'compra'"),
         '08' => $existe('articulo') && $existe('movimiento_inventario') && $existe('menu', 'presas'),
+        '09' => $existe('usuario', 'cambiar_clave') && !$existe('usuario', 'email'),
     ];
     $pendientes = array_keys(array_filter($migraciones, fn($aplicada) => !$aplicada));
     if ($pendientes) {
         linea('FALTA', 'Migraciones sin correr: ' . implode(', ', $pendientes) . ' (base de datos/migraciones/, en orden y después de respaldar)');
     } else {
-        linea('bien', 'Al día con la última migración (08, inventario)');
+        linea('bien', 'Al día con la última migración (09, usuarios)');
     }
 
     // Permisos del usuario del sistema: los que necesita y ninguno más

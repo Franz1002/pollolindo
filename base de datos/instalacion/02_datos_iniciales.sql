@@ -2,7 +2,7 @@
 -- Chicken Lindo a la Leña — datos iniciales
 --
 -- Se carga DESPUÉS de 01_estructura.sql, en una base recién creada.
--- Trae lo mínimo para empezar a trabajar: tipos de usuario, categorías, la carta
+-- Trae lo mínimo para empezar a trabajar: los dos roles, categorías, la carta
 -- con sus precios, lo que se cuenta en el inventario y la configuración. No trae
 -- ventas ni usuarios: el primer administrador se crea con crear_admin.php.
 --
@@ -11,17 +11,9 @@
 
 SET NAMES utf8mb4;
 
--- Tipos de usuario. El 1 es el administrador y el 2 el cajero; el sistema solo distingue esos dos.
-INSERT IGNORE INTO `tipo` (`id_tipo`, `nombre_tipo`, `descripcion_tipo`) VALUES (1,'Admin','Administrador del sistema');
-INSERT IGNORE INTO `tipo` (`id_tipo`, `nombre_tipo`, `descripcion_tipo`) VALUES (2,'Cajero','Encargado de procesar ventas');
-INSERT IGNORE INTO `tipo` (`id_tipo`, `nombre_tipo`, `descripcion_tipo`) VALUES (3,'Cocinero','Encargado de la preparación de alimentos');
-INSERT IGNORE INTO `tipo` (`id_tipo`, `nombre_tipo`, `descripcion_tipo`) VALUES (4,'Mesero','Encargado de atender a los clientes');
-INSERT IGNORE INTO `tipo` (`id_tipo`, `nombre_tipo`, `descripcion_tipo`) VALUES (5,'Repartidor','Encargado de entregas a domicilio');
-INSERT IGNORE INTO `tipo` (`id_tipo`, `nombre_tipo`, `descripcion_tipo`) VALUES (6,'Supervisor','Encargado de controlar operaciones');
-INSERT IGNORE INTO `tipo` (`id_tipo`, `nombre_tipo`, `descripcion_tipo`) VALUES (7,'Contador','Encargado de finanzas');
-INSERT IGNORE INTO `tipo` (`id_tipo`, `nombre_tipo`, `descripcion_tipo`) VALUES (8,'Gerente','Administrador general del restaurante');
-INSERT IGNORE INTO `tipo` (`id_tipo`, `nombre_tipo`, `descripcion_tipo`) VALUES (9,'Limpieza','Encargado del mantenimiento del local');
-INSERT IGNORE INTO `tipo` (`id_tipo`, `nombre_tipo`, `descripcion_tipo`) VALUES (10,'Seguridad','Encargado de la vigilancia');
+-- Los dos roles: el sistema no conoce otros (la base no admite un tercero en usuario.tipo)
+INSERT IGNORE INTO `tipo` (`id_tipo`, `nombre_tipo`, `descripcion_tipo`) VALUES (1,'Administrador','Ve y maneja todo el sistema: ventas, caja, carta, inventario, reportes, usuarios y configuración');
+INSERT IGNORE INTO `tipo` (`id_tipo`, `nombre_tipo`, `descripcion_tipo`) VALUES (2,'Cajero','Vende, abre y cierra su caja y anota en Inventario lo que sale sin venderse');
 
 -- Categorías de la carta
 INSERT IGNORE INTO `categoria` (`id_categoria`, `nombre_categoria`, `descripcion_categoria`) VALUES (1,'Platos','Platos principales');

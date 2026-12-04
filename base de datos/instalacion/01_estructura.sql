@@ -6,7 +6,7 @@
 --
 -- Orden de instalación:
 --   1) este archivo
---   2) 02_datos_iniciales.sql   (tipos de usuario, categorías, productos, configuración)
+--   2) 02_datos_iniciales.sql   (los dos roles, categorías, productos, configuración)
 --   3) crear_admin.php          (crea el primer administrador, desde la consola)
 --
 -- Las tablas van en un orden que respeta las llaves foráneas:
@@ -16,7 +16,7 @@
 SET NAMES utf8mb4;
 
 -- ---------------------------------------------------------------------
--- Usuarios y su tipo (rol). El tipo 1 es el administrador.
+-- Usuarios y su rol (tipo): 1 = administrador, 2 = cajero. No hay otros.
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `tipo` (
   `id_tipo` INT NOT NULL AUTO_INCREMENT,
@@ -29,15 +29,18 @@ CREATE TABLE IF NOT EXISTS `usuario` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `nombre` VARCHAR(30) NOT NULL,
   `apellido` VARCHAR(30) NOT NULL,
-  `email` VARCHAR(30) NOT NULL,
   `password` VARCHAR(255) NOT NULL COMMENT 'Clave cifrada con bcrypt; nunca en texto',
-  `cedula` VARCHAR(30) NOT NULL COMMENT 'Con la cédula se inicia sesión',
-  `celular` INT NOT NULL,
-  `tipo` INT NOT NULL COMMENT '1 = administrador',
-  `estado` INT NOT NULL COMMENT '1 = activo; otro valor = dado de baja',
+  `cambiar_clave` BOOLEAN NOT NULL DEFAULT FALSE COMMENT 'La contraseña es temporal (la puso el administrador): al entrar, la persona elige la suya',
+  `cedula` VARCHAR(30) NOT NULL COMMENT 'Con ella se inicia sesión: no se repite',
+  `celular` INT DEFAULT NULL COMMENT 'Opcional',
+  `tipo` INT NOT NULL COMMENT '1 = administrador; 2 = cajero',
+  `estado` INT NOT NULL COMMENT '1 = activo; 0 = dado de baja (no se borra: sus ventas y sus cierres lo nombran)',
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_usuario_cedula` (`cedula`),
   KEY `idx_usuario_tipo` (`tipo`),
-  CONSTRAINT `fk_usuario_tipo` FOREIGN KEY (`tipo`) REFERENCES `tipo` (`id_tipo`)
+  CONSTRAINT `fk_usuario_tipo` FOREIGN KEY (`tipo`) REFERENCES `tipo` (`id_tipo`),
+  CONSTRAINT `chk_usuario_tipo` CHECK (`tipo` IN (1, 2)),
+  CONSTRAINT `chk_usuario_estado` CHECK (`estado` IN (0, 1))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
 
 -- Intentos fallidos de inicio de sesión: frenan a quien prueba claves una y otra vez
