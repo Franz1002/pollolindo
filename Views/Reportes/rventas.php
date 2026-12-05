@@ -1,4 +1,5 @@
-<?php headerAdmin($data); ?>
+<?php headerAdmin($data);
+getModal('modalRevisarCierre', $data); ?>
 
 <!-- partial -->
 <div class="main-panel">
@@ -9,10 +10,11 @@
           <div class="card-body">
             <div class="pantalla-cabecera">
               <h1>Reportes</h1>
-              <!-- Las tres partes de la pantalla -->
+              <!-- Las cuatro partes de la pantalla -->
               <div class="pestanas">
                 <button type="button" class="pestana activa" data-parte="ventas" aria-pressed="true">Ventas</button>
                 <button type="button" class="pestana" data-parte="pollo" aria-pressed="false">Pollo</button>
+                <button type="button" class="pestana" data-parte="pronostico" aria-pressed="false">Pronóstico</button>
                 <button type="button" class="pestana" data-parte="arqueos" aria-pressed="false">Arqueos de caja</button>
               </div>
               <!-- El período que se ve en pantalla, en PDF -->
@@ -107,6 +109,65 @@
                 </div>
               </div>
               <p class="frase-tabla" id="rpSinCosto" hidden></p>
+            </div>
+
+            <!-- El pronóstico del pollo (la IA lo calcula cada mañana con las ventas hasta la noche anterior): los
+                 próximos días y, en un período, lo que se pronosticó contra lo que se vendió. Se pide al abrir esta
+                 parte (getPronostico) -->
+            <div id="rpPronostico" hidden>
+              <div class="seccion-con-dato">
+                <h2 class="pantalla-seccion">Próximos días</h2>
+                <span class="dato" id="rpProximosDato"></span>
+              </div>
+              <div class="semana-pronostico" id="rpProximos" role="list" aria-label="Pronóstico de los próximos días"></div>
+              <p class="pronostico-vacio" id="rpSinProximos" hidden></p>
+              <div class="estado-pronostico">
+                <p id="rpEstadoPronostico" role="status"></p>
+                <button type="button" class="btn-fila" id="btnCalcularPronostico" hidden>
+                  <i class="mdi mdi-refresh" aria-hidden="true"></i> Calcular ahora
+                </button>
+              </div>
+
+              <div class="separador"></div>
+              <!-- Hoy no tiene atajo: un día se compara recién cuando terminó. Abre con las últimas 4 semanas -->
+              <div class="periodo">
+                <div class="filtros" id="rpPronosticoAtajos">
+                  <button type="button" class="filtro" data-periodo="ayer" aria-pressed="false">Ayer</button>
+                  <button type="button" class="filtro" data-periodo="semana" aria-pressed="false">Esta semana</button>
+                  <button type="button" class="filtro" data-periodo="4-semanas" aria-pressed="false">Últimas 4 semanas</button>
+                  <button type="button" class="filtro" data-periodo="mes" aria-pressed="false">Este mes</button>
+                  <button type="button" class="filtro" data-periodo="mes-pasado" aria-pressed="false">Mes pasado</button>
+                </div>
+                <div class="rango-fechas">
+                  <label for="rpPronosticoDesde">Desde</label>
+                  <input type="date" id="rpPronosticoDesde" class="form-control" value="<?= escapar($data['ventas']['desde']); ?>">
+                  <label for="rpPronosticoHasta">Hasta</label>
+                  <input type="date" id="rpPronosticoHasta" class="form-control" value="<?= escapar($data['ventas']['hasta']); ?>">
+                </div>
+              </div>
+
+              <div class="datos-grandes con-principal" id="rpPronosticoNumeros">
+                <div class="dato-grande principal">
+                  <span class="rotulo">Error medio</span>
+                  <span class="numero" id="rpErrorMedio"></span>
+                  <span class="nota" id="rpErrorMedioNota"></span>
+                </div>
+                <div class="dato-grande">
+                  <span class="rotulo" title="El promedio de los últimos 7 días: la cuenta de siempre, para comparar">Regla de 7 días</span>
+                  <span class="numero" id="rpErrorRegla"></span>
+                  <span class="nota" id="rpErrorReglaNota"></span>
+                </div>
+                <div class="dato-grande">
+                  <span class="rotulo">Dentro del rango</span>
+                  <span class="numero" id="rpDentro"></span>
+                  <span class="nota" id="rpDentroNota"></span>
+                </div>
+                <div class="dato-grande">
+                  <span class="rotulo" title="Si se hubiera preparado lo que sugirió Inicio">Con lo sugerido</span>
+                  <span class="numero" id="rpConLoSugerido"></span>
+                  <span class="nota" id="rpConLoSugeridoNota"></span>
+                </div>
+              </div>
             </div>
 
             <!-- Arqueo de cada caja: la que sigue abierta sale como parcial. La lista se pide al abrir esta parte -->
@@ -227,6 +288,41 @@
               </table>
               <p class="frase-tabla">En unidades. La merma de una bebida es el daño y lo que faltó en los conteos.</p>
             </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- El pronóstico contra lo vendido, día por día: la gráfica la dibuja el script y la tabla tiene lo mismo en números -->
+    <div class="row" id="rpPronosticoDetalle" hidden>
+      <div class="col-12 grid-margin">
+        <div class="card">
+          <div class="card-body">
+            <div class="seccion-con-dato">
+              <h2 class="pantalla-seccion">Pronóstico contra lo vendido</h2>
+              <div class="leyenda" aria-hidden="true">
+                <span><i class="marca-vendido"></i>Vendido</span>
+                <span><i class="marca-medio"></i>Lo más probable</span>
+                <span><i class="marca-rango"></i>Rango (8 de cada 10 días)</span>
+              </div>
+            </div>
+            <div class="grafica grafica-rango" id="graficaPronostico"></div>
+            <p class="frase-tabla" id="rpFraseGrafica" hidden></p>
+            <div class="separador"></div>
+            <table class="table tabla-sistema" id="rpTablaPronostico">
+              <thead>
+                <tr>
+                  <th>Día</th>
+                  <th class="num">Lo más probable</th>
+                  <th class="num" title="De 1 de cada 10 días que se vende menos a 1 de cada 10 que se vende más">Rango</th>
+                  <th class="num" title="Lo que sugirió Inicio: con el almuerzo y la cena del personal">Preparar</th>
+                  <th class="num">Vendidas</th>
+                  <th class="num" title="Lo vendido menos lo más probable">Diferencia</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+            <p class="frase-tabla">En presas; "Preparar", en pollos, con el almuerzo y la cena del personal. Cada día, lo que se pronosticó la noche anterior. Hoy no cuenta: se compara cuando termina.</p>
           </div>
         </div>
       </div>

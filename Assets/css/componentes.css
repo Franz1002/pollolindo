@@ -745,6 +745,50 @@ table.tabla-sistema td .falto{ color:var(--oxido-claro); }
 table.tabla-sistema td .sobro{ color:var(--oliva-claro); }
 
 /* =========================================================
+   PRONÓSTICO (Reportes, parte "Pronóstico")
+   Los próximos días, uno al lado del otro, y la gráfica de
+   rango: por día, el rango del pronóstico (barra gris), lo más
+   probable (raya clara) y lo vendido (punto brasa, con un
+   anillo del color del fondo para leerse encima de la barra).
+   Una sola escala; la leyenda nombra las tres marcas. Se arma
+   sobre la gráfica de barras de Inicio
+   ========================================================= */
+.semana-pronostico{ display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:10px; }
+@media (max-width: 991px){ .semana-pronostico{ grid-template-columns:repeat(4, minmax(0, 1fr)); } }
+.dia-pronostico{ display:flex; flex-direction:column; gap:2px; min-width:0; padding:12px 14px; border:1px solid var(--carbon-borde); border-radius:var(--radius); background:var(--carbon); }
+.dia-pronostico .rotulo{ font-family:var(--font-mono); font-size:0.72rem; letter-spacing:0.06em; text-transform:uppercase; color:var(--hueso-opaco); white-space:nowrap; }
+.dia-pronostico .numero{ font-family:var(--font-display); font-size:1.6rem; font-weight:600; line-height:1.15; color:var(--hueso); }
+.dia-pronostico .nota{ font-size:0.78rem; color:var(--hueso-opaco); }
+.dia-pronostico .preparar{ display:flex; flex-direction:column; margin-top:8px; padding-top:8px; border-top:1px solid var(--carbon-borde); font-size:0.9rem; font-weight:600; color:var(--hueso); }
+/* Sin pronóstico todavía: una frase en su lugar */
+.pronostico-vacio{ margin:0; font-size:1rem; color:var(--hueso-tenue); }
+/* Cómo salió el último cálculo y el botón para calcular ahora */
+.estado-pronostico{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; margin-top:14px; }
+.estado-pronostico p{ margin:0; font-size:0.86rem; color:var(--hueso-opaco); }
+.estado-pronostico p.alerta{ color:var(--brasa-viva); }
+.estado-pronostico .btn-fila{ margin-left:0; }
+/* Una línea que separa dos partes de una misma tarjeta */
+.separador{ margin:24px 0 20px; border-top:1px solid var(--carbon-borde); }
+
+/* La leyenda de la gráfica de rango: las tres marcas con su nombre */
+.leyenda{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 18px; font-size:0.8rem; color:var(--hueso-tenue); }
+.leyenda span{ display:inline-flex; align-items:center; gap:7px; }
+.leyenda i{ display:inline-block; }
+.marca-vendido{ width:8px; height:8px; border-radius:50%; background:var(--brasa-viva); }
+.marca-medio{ width:14px; height:2px; background:var(--hueso); }
+.marca-rango{ width:8px; height:16px; border-radius:4px; background:rgba(138,126,112,0.45); }
+/* La gráfica de rango: cada día es una columna de alto completo y sus tres marcas van encima, a su altura */
+.grafica-rango .grafica-plano{ height:220px; }
+.grafica-rango .grafica-dia{ position:relative; display:block; border-radius:4px; }
+.grafica-rango .rango{ position:absolute; left:50%; width:min(8px, 60%); transform:translateX(-50%); border-radius:4px; background:rgba(138,126,112,0.45); }
+.grafica-rango .medio{ position:absolute; left:50%; width:min(14px, 100%); height:2px; transform:translate(-50%, 50%); background:var(--hueso); }
+.grafica-rango .vendido{ position:absolute; left:50%; width:8px; height:8px; transform:translate(-50%, 50%); border-radius:50%; background:var(--brasa-viva); box-shadow:0 0 0 2px var(--carbon-alto); }
+.grafica-rango .grafica-pie span{ font-size:0.6rem; }
+.grafica-rango .grafica-pie span b{ font-size:0.68rem; }
+/* El domingo, que suele vender más, se encuentra a simple vista */
+.grafica-rango .grafica-pie span.domingo b{ font-weight:700; color:var(--hueso); }
+
+/* =========================================================
    CAMBIAR PRECIOS (Productos)
    Todos los productos activos con su precio listo para
    escribir encima, en dos columnas.
@@ -1121,3 +1165,62 @@ table.tabla-sistema td .sobro{ color:var(--oliva-claro); }
 .grupo-opciones .text-muted{ display:block; margin-top:6px; }
 /* Si falta elegir (por ejemplo el rol), las píldoras se marcan como un campo mal escrito */
 .opcion-chip input.is-invalid + span{ border-color:var(--oxido-claro); }
+
+/* =========================================================
+    REVISAR UN CIERRE (Reportes, Arqueos de caja)
+   ========================================================= */
+/* En la lista, debajo de la diferencia: el botón para revisar un cierre que quedó para revisar (en brasa) o, si ya
+   se revisó, cómo quedó ("Era cierto" en óxido, "Falsa alarma" en gris), que vuelve a abrir la ventana */
+.btn-fila.pendiente{ border-color:rgba(199,81,31,0.55); color:var(--brasa-viva); }
+.btn-fila.revisado{ border-color:transparent; padding-left:0; padding-right:0; color:var(--hueso-opaco); }
+.btn-fila.revisado.cierto{ color:var(--oxido-claro); }
+.btn-fila.revisado:hover{ background:transparent; border-color:transparent; color:var(--hueso); }
+/* En Inicio, el último cierre ya revisado: "Era cierto" en óxido (como en la lista) */
+.estado.cierto{ color:var(--oxido-claro); }
+table.tabla-sistema td .btn-fila.pendiente,
+table.tabla-sistema td .btn-fila.revisado{ display:flex; margin:4px 0 0 auto; }
+
+/* La ventana: el resultado, la causa probable, la verificación del turno y cómo quedó. Con menos margen arriba que
+   las demás ventanas: así, con una causa y una verificación de dos líneas, entra entera en una pantalla de 768 */
+#modalRevisar .modal-dialog{ max-width:760px; margin-top:16px; margin-bottom:16px; }
+.revision-resultado{ margin-bottom:12px; }
+.revision-resultado .motivo{ color:var(--brasa-viva); }
+.revision-resultado .motivo:not(:empty)::before{ content:" · "; color:var(--hueso-opaco); }
+.causa-probable{
+  display:flex; gap:12px; align-items:flex-start; padding:14px 16px;
+  border:1px solid rgba(199,81,31,0.45); border-radius:var(--radius); background:rgba(199,81,31,0.08);
+}
+.causa-probable .mdi{ font-size:1.4rem; line-height:1.1; color:var(--brasa-viva); }
+.causa-probable .rotulo{
+  display:block; margin-bottom:3px; font-family:var(--font-mono); font-size:0.72rem; letter-spacing:0.08em;
+  text-transform:uppercase; color:var(--hueso-opaco);
+}
+.causa-probable p{ margin:0; font-size:0.98rem; color:var(--hueso); }
+.causa-probable p + p{ margin-top:6px; font-size:0.88rem; color:var(--hueso-tenue); }
+.causa-probable p:empty{ display:none; }
+.rotulo-seccion{
+  margin:16px 0 2px; font-family:var(--font-mono); font-size:0.72rem; letter-spacing:0.08em;
+  text-transform:uppercase; color:var(--hueso-opaco);
+}
+/* Cada parte del turno en una línea: ícono, qué, lo que dice y cómo salió */
+.verificacion{ list-style:none; margin:0; padding:0; }
+.verificacion li{
+  display:grid; grid-template-columns:22px 78px minmax(0, 1fr) auto; align-items:center; gap:12px;
+  padding:8px 2px; border-bottom:1px solid var(--carbon-borde); font-size:0.92rem;
+}
+.verificacion li:last-child{ border-bottom:0; }
+.verificacion .mdi{ font-size:1.15rem; line-height:1; color:var(--hueso-opaco); }
+.verificacion .que{ font-weight:600; color:var(--hueso); }
+.verificacion .dice{ color:var(--hueso-tenue); }
+.revision-veredicto{ margin-top:12px; padding-top:12px; border-top:1px solid var(--carbon-borde); }
+/* La pregunta y sus dos píldoras en una sola línea: la leyenda flota para entrar en la fila */
+.revision-veredicto .grupo-opciones{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-bottom:12px; }
+/* "¿Qué pasó?" al lado de su campo; el error, debajo de los dos */
+.revision-veredicto .fila-nota{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; margin-bottom:12px; }
+.revision-veredicto .fila-nota label{ margin:0; }
+.revision-veredicto .fila-nota .form-control{ flex:1 1 300px; max-width:440px; }
+.revision-veredicto .fila-nota .invalid-feedback{ flex-basis:100%; }
+.revision-veredicto .grupo-opciones legend{ float:left; margin:0; font-size:0.95rem; font-weight:600; line-height:1.4; color:var(--hueso); }
+.revision-veredicto .grupo-opciones .text-muted,
+.revision-veredicto .grupo-opciones .invalid-feedback{ flex-basis:100%; margin-top:0; }
+.nota-revision{ margin:0 0 12px; font-size:0.85rem; color:var(--hueso-opaco); }

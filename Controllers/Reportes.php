@@ -55,8 +55,12 @@ class Reportes extends Controllers
                 'esperado' => $abierta ? null : $monto($caja['efectivo_esperado']),
                 'contado' => $abierta ? null : $monto($caja['efectivo_declarado']),
                 'diferencia' => $abierta ? null : $monto($caja['diferencia']),
+                // Quedó para revisar (por la tolerancia, por las ventas o por la IA) y, si ya se revisó, cómo quedó:
+                // "cierto" (faltó o sobró dinero, o algo se anotó mal) o "falsa" (falsa alarma), con lo que pasó
                 'revisar' => !$abierta && (int) $caja['es_anomalia'] === 1,
                 'motivo' => $abierta ? '' : (string) $caja['motivo_anomalia'],
+                'revision' => $abierta ? null : $caja['revision'],
+                'nota' => $abierta ? '' : (string) ($caja['revision_nota'] ?? ''),
                 // Lo que explica el "debe haber": el cambio inicial y las salidas del cajón
                 'fondo' => (float) $caja['fondo_inicial'],
                 'salidas' => (float) $caja['salidas'],
@@ -65,6 +69,85 @@ class Reportes extends Controllers
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode($arqueos, JSON_UNESCAPED_UNICODE);
         die();
+    }
+
+    // Lo que muestra la ventana "Revisar cierre" de un cierre que quedó para revisar: el resultado, quién cerró y
+    // cuándo, por qué quedó para revisar, la causa probable y la verificación del turno (las mismas reglas que el
+    // cierre y que el arqueo en PDF), el ejemplo de "¿Qué pasó?" y, si ya se revisó, cómo quedó. Solo datos
+    public function getRevision($idCaja)
+    {
+        $idCaja = intval($idCaja);
+        $caja = $idCaja > 0 ? $this->model->cajaParaArqueo($idCaja) : false;
+        if (!$caja) {
+            $this->responder(false, 'Esa caja no existe.');
+        }
+        if ($caja['estado'] !== 'cerrada' || (int) $caja['es_anomalia'] !== 1) {
+            $this->responder(false, 'Este cierre no quedó para revisar.');
+        }
+        $explicacion = $this->explicacionDelCierre($idCaja);
+        $this->responder(true, '', [
+            'id_caja' => $idCaja,
+            'diferencia' => $caja['diferencia'] === null ? null : (float) $caja['diferencia'],
+            'cerro' => (string) $caja['cerro'],
+            'cierre' => (string) $caja['fecha_cierre'],
+            'motivo' => (string) $caja['motivo_anomalia'],
+            'causa' => $explicacion['causa'],
+            'verificacion' => $explicacion['verificacion'],
+            'ejemplo' => $explicacion['causa']['ejemplo'] ?? RevisionCierre::EJEMPLO,
+        ] + $this->model->revisionDeCaja($idCaja));
+    }
+
+    // Guarda cómo quedó la revisión de un cierre (POST: id_caja; revision, "cierto" o "falsa"; nota, opcional, hasta
+    // 200 letras; version, la huella de la revisión que mostró la ventana). Quién y cuándo los pone el servidor. Si
+    // mientras tanto otra persona la cambió, no se guarda encima: responde cambio con la revisión de ahora
+    public function guardarRevision()
+    {
+        $id = $_POST['id_caja'] ?? null;
+        $idCaja = is_string($id) && preg_match('/\A\d{1,9}\z/', $id) ? (int) $id : 0;
+        $version = $_POST['version'] ?? null;
+        if ($idCaja <= 0 || !is_string($version) || !preg_match('/\A[0-9a-f]{16}\z/', $version)) {
+            $this->responder(false, 'La página está desactualizada. Recárgala (F5) e inténtalo de nuevo.');
+        }
+        $revision = $_POST['revision'] ?? '';
+        if (!is_string($revision) || !in_array($revision, ['cierto', 'falsa'], true)) {
+            $this->responder(false, 'Elige cómo quedó: Era cierto o Falsa alarma.', ['campo' => 'revision']);
+        }
+        $nota = $_POST['nota'] ?? '';
+        if (!is_string($nota)) {
+            $this->responder(false, 'La página está desactualizada. Recárgala (F5) e inténtalo de nuevo.');
+        }
+        // Los espacios de más no cuentan
+        $nota = trim(preg_replace('/\s+/u', ' ', $nota) ?? '');
+        if (mb_strlen($nota) > 200) {
+            $this->responder(false, 'Escribe qué pasó en 200 letras como máximo.', ['campo' => 'nota']);
+        }
+        try {
+            $resultado = $this->model->guardarRevision($idCaja, $revision, $nota === '' ? null : $nota, (int) $_SESSION['idUsuario']['id'], $version);
+        } catch (\Throwable $e) {
+            error_log('No se pudo guardar la revisión de la caja ' . $idCaja . ': ' . $e->getMessage());
+            $this->responder(false, 'No se pudo guardar la revisión. Inténtalo de nuevo.');
+        }
+        if ($resultado === 'no_existe') {
+            $this->responder(false, 'Esa caja no existe.');
+        }
+        if ($resultado === 'no_se_revisa') {
+            $this->responder(false, 'Este cierre no quedó para revisar.');
+        }
+        $ahora = $this->model->revisionDeCaja($idCaja);
+        if ($resultado === 'cambio') {
+            $this->responder(false, 'Este cierre ya se había revisado: la ventana muestra cómo quedó. Si quieres cambiarlo, elige otra vez y guarda.', ['cambio' => true] + $ahora);
+        }
+        $this->responder(true, 'Quedó como "' . ($revision === 'cierto' ? 'Era cierto' : 'Falsa alarma') . '".', $ahora);
+    }
+
+    // La causa probable y la verificación del turno de una caja cerrada (RevisionCierre), con los datos que guardó el
+    // cierre: las mismas en la ventana "Revisar cierre" y en el arqueo en PDF
+    private function explicacionDelCierre(int $idCaja): array
+    {
+        require_once __DIR__ . '/../Models/CajaModel.php';
+        $turno = (new CajaModel())->turnoParaRevisar($idCaja);
+        return $turno === null ? ['causa' => null, 'verificacion' => []]
+            : ['causa' => RevisionCierre::causaProbable($turno), 'verificacion' => RevisionCierre::verificacion($turno)];
     }
 
     // Las ventas entre dos días, los dos incluidos (?desde=AAAA-MM-DD&hasta=AAAA-MM-DD)
@@ -85,6 +168,103 @@ class Reportes extends Controllers
             $this->responder(false, $periodo['error']);
         }
         $this->responder(true, '', $this->polloDelPeriodo($periodo['desde'], $periodo['hasta']));
+    }
+
+    // El pronóstico del pollo entre dos días, los dos incluidos (?desde=AAAA-MM-DD&hasta=AAAA-MM-DD): lo que se
+    // pronosticó contra lo que se vendió, los próximos días y cómo salió el último cálculo
+    public function getPronostico()
+    {
+        $periodo = $this->periodoPedido();
+        if (isset($periodo['error'])) {
+            $this->responder(false, $periodo['error']);
+        }
+        $this->responder(true, '', $this->pronosticoDelPeriodo($periodo['desde'], $periodo['hasta']));
+    }
+
+    // Calcula ahora el pronóstico, lo mismo que hace cada mañana la tarea de Windows (tarda alrededor de un minuto),
+    // y responde la parte con el período que se estaba viendo (en la dirección, como en getPronostico)
+    public function calcularPronostico()
+    {
+        $periodo = $this->periodoPedido();
+        if (isset($periodo['error'])) {
+            $this->responder(false, $periodo['error']);
+        }
+        require_once __DIR__ . '/../Libraries/IA/Pronostico.php';
+        // Mientras calcula, las demás pantallas de esta sesión siguen andando
+        session_write_close();
+        $resultado = Pronostico::calcular();
+        $this->responder($resultado['ok'], $resultado['msg'], $this->pronosticoDelPeriodo($periodo['desde'], $periodo['hasta']));
+    }
+
+    // Lo que la parte "Pronóstico" muestra de un período: cada día que el local abrió, lo que se pronosticó la noche
+    // anterior contra lo que se vendió (hoy no cuenta: todavía no terminó), y los números del período, sacados sobre
+    // los mismos días para el modelo y para la regla de 7 días. Además, los próximos días (el último pronóstico) y cómo
+    // salió el último cálculo. Todo en presas; lo que se prepara, en pollos. Solo datos: la pantalla les da el formato
+    private function pronosticoDelPeriodo(string $desde, string $hasta): array
+    {
+        require_once __DIR__ . '/../Libraries/IA/Pronostico.php';
+        $modelo = new PronosticoModel();
+        $hoy = $modelo->hoy();
+        $ayer = date('Y-m-d', strtotime("$hoy -1 day"));
+        $hastaAyer = min($hasta, $ayer);
+        $dias = [];
+        foreach ($hastaAyer >= $desde ? $modelo->comparacion($desde, $hastaAyer) : [] as $fila) {
+            $dias[] = $fila + ['pollos' => Pronostico::pollosParaPreparar($fila)];
+        }
+
+        // Los números del período. El error es lo vendido menos lo más probable, sin el signo; el porcentaje, sobre
+        // lo vendido (WAPE). "Dentro del rango", con el rango como se ve (en presas enteras). "Faltó" y "sobró" son
+        // con lo que sugirió Inicio: sus pollos enteros, menos el almuerzo y la cena del personal
+        $paraVender = fn(array $dia) => $dia['pollos'] * Pronostico::PRESAS - $dia['personal'];
+        $cuantos = count($dias);
+        $suma = fn(callable $cuenta) => array_sum(array_map($cuenta, $dias));
+        $vendidas = $suma(fn(array $dia) => $dia['vendidas']);
+        $error = $suma(fn(array $dia) => abs($dia['vendidas'] - $dia['p50']));
+        $errorRegla = $suma(fn(array $dia) => abs($dia['vendidas'] - $dia['regla']));
+        $resumen = [
+            'dias' => $cuantos,
+            'error_medio' => $cuantos ? $error / $cuantos : null,
+            'wape' => $vendidas > 0 ? 100 * $error / $vendidas : null,
+            'error_regla' => $cuantos ? $errorRegla / $cuantos : null,
+            'wape_regla' => $vendidas > 0 ? 100 * $errorRegla / $vendidas : null,
+            'dentro' => count(array_filter($dias, fn(array $dia) => $dia['vendidas'] >= round($dia['p10']) && $dia['vendidas'] <= round($dia['p90']))),
+            'falto' => count(array_filter($dias, fn(array $dia) => $dia['vendidas'] > $paraVender($dia))),
+            'sobra' => $cuantos ? $suma(fn(array $dia) => max(0.0, $paraVender($dia) - $dia['vendidas'])) / $cuantos : null,
+        ];
+
+        // Los próximos días: el último pronóstico, de hoy en adelante
+        $ultimo = $modelo->ultimoPronostico($hoy);
+        $proximos = array_map(fn(array $fila) => [
+            'fecha' => $fila['fecha'],
+            'p10' => $fila['p10'],
+            'p50' => $fila['p50'],
+            'p90' => $fila['p90'],
+            'pollos' => Pronostico::pollosParaPreparar($fila),
+        ], $ultimo);
+
+        // Cómo salió el último cálculo: el último bueno y, si después falló, cuándo y por qué
+        $faltan = Pronostico::diasQueFaltan($modelo->primeraVenta(), $ayer);
+        $estado = Pronostico::estado();
+        $fallo = $estado['fallo'] !== '' && $estado['fallo'] > $estado['bien'];
+        return [
+            'desde' => $desde,
+            'hasta' => $hasta,
+            'hoy' => $hoy,
+            'resumen' => $resumen,
+            'dias' => $dias,
+            'proximos' => $proximos,
+            'noche' => $ultimo[0]['noche'] ?? null,
+            'estado' => [
+                'faltan' => $faltan,
+                'minimo' => Pronostico::MINIMO_DIAS,
+                'bien' => $estado['bien'],
+                'noche' => $estado['noche'],
+                'fallo' => $fallo ? $estado['fallo'] : '',
+                'motivo' => $fallo ? $estado['motivo'] : '',
+                'programado' => Pronostico::programado(),
+                'aviso' => Pronostico::aviso($estado, $hoy, $faltan),
+            ],
+        ];
     }
 
     // Lo que la parte "Pollo" muestra de un período: los totales del pollo, el pollo día por día y cada bebida, en
@@ -274,6 +454,9 @@ class Reportes extends Controllers
         // El pollo del turno, en presas: solo si la caja movió el pollo (las de antes del inventario no lo movieron)
         $movido = $this->model->polloDeCaja($idCaja);
         $pollo = $movido['movimientos'] > 0 ? ['vendidas' => $movido['vendidas'], 'sobrante' => $movido['sobrante']] : null;
+        // Si quedó para revisar: la causa probable (la misma que la revisión en Reportes) y cómo quedó la revisión.
+        // No entran en el código de verificación: revisar un cierre no cambia el papel que ya se imprimió
+        $revisar = !$abierta && (int) $caja['es_anomalia'] === 1;
 
         $pdf = new ArqueoPdf('P', 'mm', 'Letter');
         $pdf->generar(array_merge($this->datosDelDocumento(), [
@@ -295,8 +478,10 @@ class Reportes extends Controllers
             'tolerancia' => $abierta || $caja['tolerancia'] === null ? null : (float) $caja['tolerancia'],
             'contado' => $abierta ? null : (float) $caja['efectivo_declarado'],
             'diferencia' => $abierta ? null : (float) $caja['diferencia'],
-            'revisar' => !$abierta && (int) $caja['es_anomalia'] === 1,
+            'revisar' => $revisar,
             'motivo' => $abierta ? '' : (string) $caja['motivo_anomalia'],
+            'causa' => $revisar ? $this->explicacionDelCierre($idCaja)['causa'] : null,
+            'revision' => $revisar ? $this->model->revisionDeCaja($idCaja)['revision'] : null,
             'anuladas' => $anuladas,
             // Cada salida del cajón, con su motivo como se dice en las pantallas (gasto, retiro del dueño u otro)
             'detalle_salidas' => array_map(function (array $salida) {

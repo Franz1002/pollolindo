@@ -259,6 +259,7 @@ class ReportesModel extends Mysql
     {
         $sql = "SELECT c.id_caja, c.estado, c.fecha_apertura, c.fecha_cierre, c.efectivo_esperado,
                        c.efectivo_declarado, c.diferencia, c.es_anomalia, c.motivo_anomalia, c.fondo_inicial,
+                       c.revision, c.revision_nota,
                        (SELECT COALESCE(SUM(s.monto), 0) FROM salida_caja s
                          WHERE s.caja_id = c.id_caja AND s.estado = 'vigente') AS salidas,
                        DATEDIFF(CURDATE(), DATE(c.fecha_apertura)) AS dias_abierta,
@@ -271,5 +272,56 @@ class ReportesModel extends Mysql
                 LEFT JOIN usuario uc ON uc.id = c.cerrado_por
                 ORDER BY c.id_caja DESC";
         return $this->select_all($sql);
+    }
+
+    // Lo que dijo el administrador al revisar un cierre: 'revision' (cómo quedó, qué pasó, quién y cuándo; null si
+    // todavía no se revisó) y 'version', la huella de la revisión tal como está (también sin revisar): la ventana la
+    // manda al guardar y, si mientras tanto otra persona la cambió, no se guarda encima
+    public function revisionDeCaja(int $idCaja): array
+    {
+        $fila = $this->select("SELECT c.revision, c.revision_nota, c.revisada_por, c.fecha_revision, CONCAT(u.nombre, ' ', u.apellido) AS quien
+                               FROM caja c LEFT JOIN usuario u ON u.id = c.revisada_por
+                               WHERE c.id_caja = ?", [$idCaja]);
+        if (!$fila) {
+            return ['revision' => null, 'version' => ''];
+        }
+        return [
+            'revision' => $fila['revision'] === null ? null : ['valor' => (string) $fila['revision'], 'nota' => (string) ($fila['revision_nota'] ?? ''),
+                'quien' => (string) $fila['quien'], 'cuando' => (string) $fila['fecha_revision']],
+            'version' => self::huellaDeRevision($fila),
+        ];
+    }
+
+    // Guarda la revisión de un cierre: "cierto" (faltó o sobró dinero, o algo se anotó mal) o "falsa" (falsa alarma),
+    // con lo que pasó (opcional), quién y cuándo. Con la caja bloqueada: solo un cierre que quedó para revisar (la
+    // base tampoco admite otra cosa) y solo si la revisión sigue como la vio la ventana ($version). Una revisión se
+    // puede corregir: queda la última, con quién y cuándo. Devuelve 'bien', 'cambio' (otra persona la cambió mientras
+    // tanto: no se guardó), 'no_existe' o 'no_se_revisa'
+    public function guardarRevision(int $idCaja, string $revision, ?string $nota, int $usuarioId, string $version): string
+    {
+        return $this->transaccion(function () use ($idCaja, $revision, $nota, $usuarioId, $version) {
+            $caja = $this->select("SELECT estado, es_anomalia, revision, revision_nota, revisada_por, fecha_revision
+                                   FROM caja WHERE id_caja = ? FOR UPDATE", [$idCaja]);
+            if (!$caja) {
+                return 'no_existe';
+            }
+            if ($caja['estado'] !== 'cerrada' || (int) $caja['es_anomalia'] !== 1) {
+                return 'no_se_revisa';
+            }
+            if (!hash_equals(self::huellaDeRevision($caja), $version)) {
+                // El mismo guardado enviado otra vez (la respuesta no llegó): ya quedó como se quería
+                return $caja['revision'] === $revision && (string) ($caja['revision_nota'] ?? '') === (string) ($nota ?? '') ? 'bien' : 'cambio';
+            }
+            $this->update("UPDATE caja SET revision = ?, revision_nota = ?, revisada_por = ?, fecha_revision = NOW() WHERE id_caja = ?",
+                [$revision, $nota, $usuarioId, $idCaja]);
+            return 'bien';
+        });
+    }
+
+    // 16 caracteres de un SHA-256 de cómo quedó la revisión, quién y cuándo (vacío si no se revisó)
+    private static function huellaDeRevision(array $fila): string
+    {
+        return substr(hash('sha256', implode('|', [$fila['revision'] ?? '', $fila['revision_nota'] ?? '',
+            $fila['revisada_por'] ?? '', $fila['fecha_revision'] ?? ''])), 0, 16);
     }
 }

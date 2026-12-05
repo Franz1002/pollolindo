@@ -62,7 +62,7 @@ if (!empty($_SESSION['idUsuario']['cambiar_clave']) && !in_array($controller, ['
 $esPost = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
 
 // Las acciones que guardan, cambian o borran datos solo se aceptan por POST
-if (!$esPost && preg_match('/^(registrar|actualizar|edit|delet|eliminar|guardar|abrir|cerrar|set|reentrenar|anular|reimprimir|probar|respaldar)/i', $method)) {
+if (!$esPost && preg_match('/^(registrar|actualizar|edit|delet|eliminar|guardar|abrir|cerrar|set|reentrenar|anular|reimprimir|probar|respaldar|calcular)/i', $method)) {
 	cortarPeticion(405, 'Acción no permitida.', $esPeticionJs);
 }
 

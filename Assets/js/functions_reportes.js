@@ -1,13 +1,15 @@
-// Pantalla Reportes: sus tres partes. Ventas (los números de un período, por producto y por día), Pollo (lo que
+// Pantalla Reportes: sus cuatro partes. Ventas (los números de un período, por producto y por día), Pollo (lo que
 // salió del inventario en un período: la merma, lo vendido, lo del personal y las cortesías, día por día y por
-// bebida) y Arqueos de caja.
+// bebida), Pronóstico (los próximos días y, en un período, lo que se pronosticó contra lo que se vendió) y Arqueos
+// de caja.
 
-const ATAJOS_DE_PERIODO = ['hoy', 'ayer', 'semana', 'mes', 'mes-pasado'];
+const ATAJOS_DE_PERIODO = ['hoy', 'ayer', 'semana', 'mes', 'mes-pasado', '4-semanas'];
 
-// Las dos partes con período: dónde están sus fechas y sus atajos
+// Las partes con período: dónde están sus fechas y sus atajos
 const PERIODOS = {
     ventas: { desde: 'rpDesde', hasta: 'rpHasta', atajos: '#rpAtajos .filtro' },
-    pollo: { desde: 'rpPolloDesde', hasta: 'rpPolloHasta', atajos: '#rpPolloAtajos .filtro' }
+    pollo: { desde: 'rpPolloDesde', hasta: 'rpPolloHasta', atajos: '#rpPolloAtajos .filtro' },
+    pronostico: { desde: 'rpPronosticoDesde', hasta: 'rpPronosticoHasta', atajos: '#rpPronosticoAtajos .filtro' }
 };
 
 const reporte = {
@@ -20,6 +22,11 @@ const reporte = {
     atajoPollo: null,   // lo mismo que "atajo" y "pedido", para el período del pollo
     pedidoPollo: 0,
     tablasPollo: null,  // las dos tablas del pollo: se crean cuando llega lo primero
+    pronostico: null,       // lo último que entregó el servidor del pronóstico: { desde, hasta, hoy, resumen, dias, proximos, noche, estado }
+    atajoPronostico: null,  // lo mismo que "atajo" y "pedido", para el período del pronóstico
+    pedidoPronostico: 0,
+    tablaPronostico: null,  // la tabla del pronóstico: se crea cuando llega lo primero
+    calculando: false,      // "Calcular ahora" está en camino
     arqueos: null   // la tabla de arqueos: se crea la primera vez que se abre esa parte
 };
 
@@ -32,7 +39,7 @@ function fechaMasDias(fecha, dias) {
 }
 
 // El período de cada atajo, contado desde "hoy": [desde, hasta], los dos días incluidos.
-// La semana empieza el lunes
+// La semana empieza el lunes. "4-semanas" son los 28 días que terminaron (sin hoy): el del pronóstico
 function periodoDelAtajo(atajo, hoy) {
     const primeroDelMes = hoy.slice(0, 8) + '01';
     if (atajo === 'hoy') {
@@ -53,6 +60,9 @@ function periodoDelAtajo(atajo, hoy) {
     if (atajo === 'mes-pasado') {
         const ultimoDia = fechaMasDias(primeroDelMes, -1);
         return [ultimoDia.slice(0, 8) + '01', ultimoDia];
+    }
+    if (atajo === '4-semanas') {
+        return [fechaMasDias(hoy, -28), fechaMasDias(hoy, -1)];
     }
     return null;
 }
@@ -164,6 +174,11 @@ function pedirVentas(desde, hasta, atajo) {
         () => mostrarVentas(reporte.ventas));
 }
 
+// Lo que se está viendo en una parte con período (null si todavía no llegó nada)
+function vistoEn(parte) {
+    return { ventas: reporte.ventas, pollo: reporte.pollo, pronostico: reporte.pronostico }[parte];
+}
+
 // Al cambiar una de las dos fechas de una parte. Si quedan cruzadas, manda la que se acaba de cambiar
 function alCambiarFecha(cambiada, parte = 'ventas') {
     const desde = document.getElementById(PERIODOS[parte].desde);
@@ -174,9 +189,9 @@ function alCambiarFecha(cambiada, parte = 'ventas') {
     if (desde.value > hasta.value) {
         (cambiada === desde ? hasta : desde).value = cambiada.value;
     }
-    const visto = parte === 'pollo' ? reporte.pollo : reporte.ventas;
+    const visto = vistoEn(parte);
     if (!visto || desde.value !== visto.desde || hasta.value !== visto.hasta) {
-        (parte === 'pollo' ? pedirPollo : pedirVentas)(desde.value, hasta.value, null);
+        ({ ventas: pedirVentas, pollo: pedirPollo, pronostico: pedirPronostico })[parte](desde.value, hasta.value, null);
     }
 }
 
@@ -184,21 +199,23 @@ function alCambiarFecha(cambiada, parte = 'ventas') {
 function alSalirDeLaFecha(parte = 'ventas') {
     const desde = document.getElementById(PERIODOS[parte].desde);
     const hasta = document.getElementById(PERIODOS[parte].hasta);
-    const visto = parte === 'pollo' ? reporte.pollo : reporte.ventas;
+    const visto = vistoEn(parte);
     if (visto && (!fechaLista(desde.value) || !fechaLista(hasta.value))) {
         desde.value = visto.desde;
         hasta.value = visto.hasta;
     }
 }
 
-// Muestra una de las tres partes de la pantalla. La dirección la recuerda (#pollo, #arqueos): al recargar, o
-// al llegar desde Caja, se abre esa
+// Muestra una de las cuatro partes de la pantalla. La dirección la recuerda (#pollo, #pronostico, #arqueos): al
+// recargar, o al llegar desde Caja o desde un aviso de Inicio, se abre esa
 function mostrarParte(parte) {
-    const elegida = ['pollo', 'arqueos'].includes(parte) ? parte : 'ventas';
+    const elegida = ['pollo', 'pronostico', 'arqueos'].includes(parte) ? parte : 'ventas';
     document.getElementById('rpVentas').hidden = elegida !== 'ventas';
     document.getElementById('rpDetalle').hidden = elegida !== 'ventas';
     document.getElementById('rpPollo').hidden = elegida !== 'pollo';
     document.getElementById('rpPolloDetalle').hidden = elegida !== 'pollo';
+    document.getElementById('rpPronostico').hidden = elegida !== 'pronostico';
+    document.getElementById('rpPronosticoDetalle').hidden = elegida !== 'pronostico';
     document.getElementById('rpArqueos').hidden = elegida !== 'arqueos';
     // El botón del PDF es de las ventas: en las otras partes no se ve, pero guarda su lugar (la cabecera no salta)
     document.getElementById('rpPdf').classList.toggle('invisible', elegida !== 'ventas');
@@ -213,6 +230,9 @@ function mostrarParte(parte) {
     }
     if (elegida === 'pollo') {
         abrirPollo();
+    }
+    if (elegida === 'pronostico') {
+        abrirPronostico();
     }
 }
 
@@ -416,6 +436,383 @@ function mostrarVistaPollo(vista) {
     document.querySelector((bebidas ? '#rpVistaBebidas' : '#rpVistaPolloDias') + ' .filtro.activo').focus();
 }
 
+// ---------- Pronóstico ----------
+// Lo calcula cada mañana la IA (Chronos-2) con las ventas hasta la noche anterior: aquí solo se lee. Todo en presas;
+// lo que conviene preparar, en pollos (con el almuerzo y la cena del personal). Las cuentas las hace el servidor
+
+// La gráfica muestra como mucho los últimos 62 días del período (dos meses): con más, las marcas no se distinguen.
+// La tabla los tiene todos
+const DIAS_EN_LA_GRAFICA = 62;
+const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+// "1 pollo" o "38 pollos"
+function enPollos(pollos) {
+    return Number(pollos) === 1 ? '1 pollo' : formatoEntero(pollos) + ' pollos';
+}
+
+// "1 día" o "47 días"
+function enDias(dias) {
+    return Number(dias) === 1 ? '1 día' : formatoEntero(dias) + ' días';
+}
+
+// Un día de los próximos: "Hoy 04/12", "Mañana 05/12" o "Sáb 06/12"
+function rotuloDelProximo(fecha, hoy) {
+    const corta = formatoFecha(fecha).slice(0, 5);
+    if (fecha === hoy) return 'Hoy ' + corta;
+    if (fecha === fechaMasDias(hoy, 1)) return 'Mañana ' + corta;
+    return diaDeLaSemana(fecha) + ' ' + corta;
+}
+
+// Cuándo se calculó: "hoy a las 06:00", "ayer a las 06:00" o "el 01/12/2026 a las 06:00"
+function cuandoSeCalculo(fechaHora, hoy) {
+    const dia = String(fechaHora).slice(0, 10);
+    const hora = formatoFecha(fechaHora).slice(-5);
+    if (dia === hoy) return 'hoy a las ' + hora;
+    if (dia === fechaMasDias(hoy, -1)) return 'ayer a las ' + hora;
+    return 'el ' + formatoFecha(dia) + ' a las ' + hora;
+}
+
+// Lo que se lee de un día de la gráfica al pasar el mouse o al llegar con el teclado
+function textoDelPronostico(dia) {
+    return diaDeLaSemana(dia.fecha, true) + ' ' + formatoFecha(dia.fecha) + ' · lo más probable ' + formatoEntero(dia.p50)
+        + ', de ' + formatoEntero(dia.p10) + ' a ' + formatoEntero(dia.p90);
+}
+
+// Los próximos días, uno al lado del otro: lo más probable (en presas), el rango y cuánto preparar (en pollos)
+function mostrarProximos(datos) {
+    const lista = document.getElementById('rpProximos');
+    const vacio = document.getElementById('rpSinProximos');
+    lista.textContent = '';
+    datos.proximos.forEach((dia) => {
+        const tarjeta = crearPieza('div', 'dia-pronostico');
+        tarjeta.setAttribute('role', 'listitem');
+        tarjeta.appendChild(crearPieza('span', 'rotulo', rotuloDelProximo(dia.fecha, datos.hoy)));
+        tarjeta.appendChild(crearPieza('span', 'numero', formatoEntero(dia.p50)));
+        tarjeta.appendChild(crearPieza('span', 'nota', 'de ' + formatoEntero(dia.p10) + ' a ' + formatoEntero(dia.p90)));
+        const preparar = crearPieza('span', 'preparar');
+        preparar.appendChild(crearPieza('span', 'rotulo', 'Preparar'));
+        preparar.appendChild(document.createTextNode(enPollos(dia.pollos)));
+        tarjeta.appendChild(preparar);
+        lista.appendChild(tarjeta);
+    });
+    lista.hidden = datos.proximos.length === 0;
+    document.getElementById('rpProximosDato').textContent = datos.noche
+        ? 'En presas · con las ventas hasta el ' + diaDeLaSemana(datos.noche, true).toLowerCase() + ' ' + formatoFecha(datos.noche)
+        : '';
+    const e = datos.estado;
+    vacio.textContent = datos.proximos.length ? ''
+        : (e.faltan > 0
+            ? 'Todavía no hay pronóstico: el primero sale cuando haya ' + e.minimo + ' días de ventas (' + (e.faltan === 1 ? 'falta 1' : 'faltan ' + e.faltan) + ').'
+            : 'No hay pronóstico para hoy: falta el cálculo de anoche.');
+    vacio.hidden = datos.proximos.length > 0;
+}
+
+// Cómo salió el último cálculo, y el botón para calcular ahora (cuando ya hay días de ventas suficientes)
+function mostrarEstadoDelPronostico(datos) {
+    const e = datos.estado;
+    const partes = [];
+    let alerta = false;
+    if (reporte.calculando) {
+        partes.push('Calculando… tarda alrededor de un minuto.');
+    } else if (e.faltan > 0) {
+        partes.push('Cada mañana se calcula con las ventas hasta la noche anterior.');
+    } else if (e.fallo) {
+        partes.push('El cálculo del ' + formatoFecha(e.fallo) + ' no se hizo. ' + e.motivo);
+        alerta = true;
+    } else if (!e.noche) {
+        partes.push('Todavía no se calculó: pulsa "Calcular ahora".');
+        alerta = true;
+    } else {
+        partes.push('Calculado ' + cuandoSeCalculo(e.bien, datos.hoy) + ', con las ventas hasta el ' + formatoFecha(e.noche) + '.');
+        if (e.aviso) {
+            partes.push('Ya no es de anoche: pulsa "Calcular ahora".');
+            alerta = true;
+        }
+    }
+    if (e.programado === false) {
+        partes.push('Falta programar la tarea de Windows que lo calcula cada mañana (está en la guía de instalación).');
+        alerta = true;
+    } else if (e.programado === true && e.faltan === 0 && !alerta && !reporte.calculando) {
+        partes.push('Se calcula solo cada mañana.');
+    }
+    const texto = document.getElementById('rpEstadoPronostico');
+    texto.textContent = partes.join(' ');
+    texto.classList.toggle('alerta', alerta);
+    document.getElementById('btnCalcularPronostico').hidden = e.faltan > 0 && !reporte.calculando;
+}
+
+// Escribe en la pantalla el pronóstico de un período y deja las fechas y el atajo en ese período
+function mostrarPronostico(datos) {
+    reporte.pronostico = datos;
+    mostrarProximos(datos);
+    mostrarEstadoDelPronostico(datos);
+
+    const r = datos.resumen;
+    const hay = r.dias > 0;
+    const poner = (id, texto) => { document.getElementById(id).textContent = texto; };
+    poner('rpErrorMedio', hay ? enPresas(Math.round(r.error_medio)) : '—');
+    poner('rpErrorMedioNota', hay ? 'por día' + (r.wape === null ? '' : ' · ' + formatoPorcentaje(r.wape) + ' de lo vendido') : 'no hay días para comparar');
+    poner('rpErrorRegla', hay ? enPresas(Math.round(r.error_regla)) : '—');
+    poner('rpErrorReglaNota', hay ? 'por día' + (r.wape_regla === null ? '' : ' · ' + formatoPorcentaje(r.wape_regla)) : '');
+    poner('rpDentro', hay ? formatoEntero(r.dentro) + ' de ' + enDias(r.dias) : '—');
+    poner('rpDentroNota', 'el rango es para 8 de cada 10');
+    poner('rpConLoSugerido', hay ? (r.falto === 0 ? 'No faltó' : 'Faltó ' + enDias(r.falto)) : '—');
+    poner('rpConLoSugeridoNota', hay ? 'de ' + enDias(r.dias) + ' · sobraron ' + enPresas(Math.round(r.sobra)) + ' por día' : '');
+    marcarPeriodo('pronostico', datos.desde, datos.hasta, reporte.atajoPronostico);
+
+    dibujarGraficaDeRango(document.getElementById('graficaPronostico'), datos.dias);
+    // La tabla lee lo que acaba de llegar; se crea con lo primero que llega
+    if (reporte.tablaPronostico) {
+        reporte.tablaPronostico.ajax.reload();
+    } else {
+        reporte.tablaPronostico = crearTablaDelPronostico();
+    }
+}
+
+// Pide el pronóstico de un período. Si es lo primero que se pide y falla, la parte queda sin números: se vuelve a
+// pedir con un atajo o al volver a abrirla
+function pedirPronostico(desde, hasta, atajo) {
+    const pedido = ++reporte.pedidoPronostico;
+    return pedirPeriodo('getPronostico', desde, hasta, ['rpPronosticoNumeros', 'rpPronosticoDetalle'], () => pedido === reporte.pedidoPronostico,
+        (datos) => {
+            reporte.atajoPronostico = atajo || null;
+            mostrarPronostico(datos);
+        },
+        () => {
+            if (reporte.pronostico) {
+                mostrarPronostico(reporte.pronostico);
+            }
+        });
+}
+
+// La primera vez que se abre esta parte se piden las últimas 4 semanas (y otra vez si esa primera vez falló): un
+// período que siempre tiene días terminados para comparar, también a principio de mes
+function abrirPronostico() {
+    if (reporte.pronostico === null && !document.getElementById('rpPronosticoNumeros').classList.contains('cargando')) {
+        const [desde, hasta] = periodoDelAtajo('4-semanas', reporte.hoy);
+        pedirPronostico(desde, hasta, '4-semanas');
+    }
+}
+
+// "Calcular ahora": lo mismo que hace cada mañana la tarea de Windows. Tarda alrededor de un minuto; la respuesta trae
+// la parte con el período que se estaba viendo
+function calcularPronostico(boton) {
+    const visto = reporte.pronostico;
+    // Sin nada a la vista, o con un cálculo en camino (el botón apagado), no se hace nada: un segundo pedido contado
+    // aquí dejaría sin dueño la respuesta del primero
+    if (!visto || boton.disabled) {
+        return;
+    }
+    // Mientras se calcula, la línea lo dice (también si en ese minuto llega otro período)
+    reporte.calculando = true;
+    mostrarEstadoDelPronostico(visto);
+    // Un período que se estaba pidiendo al pulsar ya no se muestra: esta respuesta trae la parte entera, del período
+    // que se ve. Si mientras se calcula se pide otro período, lo que se ve es ese
+    const pedido = ++reporte.pedidoPronostico;
+    const apagadas = ['rpPronosticoNumeros', 'rpPronosticoDetalle'].map((id) => document.getElementById(id));
+    enviarUnaVez(boton, () => fetch(base_url + '/Reportes/calcularPronostico?desde=' + encodeURIComponent(visto.desde) + '&hasta=' + encodeURIComponent(visto.hasta), { method: 'POST' })
+        .then((respuesta) => {
+            if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status);
+            return respuesta.json();
+        })
+        .then((datos) => {
+            reporte.calculando = false;
+            if (pedido === reporte.pedidoPronostico) {
+                apagadas.forEach((parte) => parte.classList.remove('cargando'));
+                if (datos.estado) {
+                    mostrarPronostico(datos);
+                } else {
+                    mostrarEstadoDelPronostico(reporte.pronostico);
+                }
+            } else if (reporte.pronostico) {
+                // De esta respuesta vale lo que no depende del período: los próximos días y cómo salió el cálculo
+                if (datos.estado) {
+                    reporte.pronostico = Object.assign({}, reporte.pronostico, { proximos: datos.proximos, noche: datos.noche, estado: datos.estado });
+                    mostrarProximos(reporte.pronostico);
+                }
+                mostrarEstadoDelPronostico(reporte.pronostico);
+            }
+            const sinDias = datos.status && datos.estado && datos.estado.faltan > 0;
+            Swal.fire({
+                icon: datos.status ? (sinDias ? 'info' : 'success') : 'error',
+                title: datos.status ? (sinDias ? 'Todavía no hay pronóstico' : 'Pronóstico calculado') : 'No se calculó el pronóstico',
+                text: datos.msg
+            });
+        })
+        .catch((error) => {
+            reporte.calculando = false;
+            mostrarEstadoDelPronostico(reporte.pronostico);
+            console.error('No se pudo calcular el pronóstico:', error);
+            Swal.fire({
+                icon: 'error',
+                title: 'Sin respuesta',
+                text: 'No se pudo saber si el pronóstico se calculó. La línea de arriba dice cuándo fue el último cálculo.'
+            });
+            // Se vuelve a leer lo que se ve (la línea de arriba se pone al día), salvo que mientras tanto se haya
+            // pedido otro período: esa respuesta ya trae cómo salió
+            if (pedido === reporte.pedidoPronostico) {
+                return pedirPronostico(visto.desde, visto.hasta, reporte.atajoPronostico);
+            }
+        }));
+}
+
+// La gráfica de rango: por día, el rango del pronóstico (barra), lo más probable (raya) y lo vendido (punto). El
+// detalle de cada día sale en un recuadro con el mouse o con el teclado: una sola parada del tabulador y las flechas
+// recorren los días. La tabla de abajo tiene lo mismo en números
+function dibujarGraficaDeRango(grafica, todos) {
+    // Si se estaba recorriendo con el teclado, el foco vuelve al mismo día (o al más reciente) después de redibujar
+    const enfocado = grafica.contains(document.activeElement) ? document.activeElement.dataset.fecha || '' : null;
+    grafica.textContent = '';
+    const frase = document.getElementById('rpFraseGrafica');
+    const dias = todos.slice(-DIAS_EN_LA_GRAFICA);
+    frase.textContent = todos.length > dias.length
+        ? 'La gráfica muestra los últimos ' + dias.length + ' días del período; la tabla, los ' + formatoEntero(todos.length) + '.'
+        : '';
+    frase.hidden = frase.textContent === '';
+    if (!dias.length) {
+        grafica.appendChild(crearPieza('p', 'frase', 'No hay días para comparar en este período: cada día se compara cuando termina.'));
+        return;
+    }
+
+    const eje = ejeDeLaGrafica(Math.max.apply(null, dias.map((dia) => Math.max(dia.vendidas, dia.p90))));
+    const altura = (valor) => (valor / eje.techo * 100) + '%';
+    const plano = crearPieza('div', 'grafica-plano');
+    eje.marcas.forEach((marca) => {
+        const linea = crearPieza('div', 'grafica-linea');
+        linea.setAttribute('aria-hidden', 'true');
+        linea.style.bottom = altura(marca);
+        linea.appendChild(crearPieza('span', '', formatoEntero(marca)));
+        plano.appendChild(linea);
+    });
+    const barras = crearPieza('div', 'grafica-barras');
+    barras.setAttribute('role', 'list');
+    barras.setAttribute('aria-label', 'Pronóstico y lo vendido cada día; las flechas recorren los días');
+    const pie = crearPieza('div', 'grafica-pie');
+    pie.setAttribute('aria-hidden', 'true');
+    const recuadro = crearPieza('div', 'grafica-recuadro');
+    recuadro.setAttribute('aria-hidden', 'true');
+    recuadro.hidden = true;
+
+    // El recuadro va encima de las marcas del día; si arriba no entra (los días más altos), va al costado, a la
+    // derecha de la columna o, si tampoco entra, a la izquierda: nunca tapa las marcas del día que se mira
+    function mostrarRecuadro(columna, dia) {
+        recuadro.textContent = '';
+        recuadro.appendChild(crearPieza('strong', '', 'Vendió ' + enPresas(dia.vendidas)));
+        recuadro.appendChild(crearPieza('span', '', textoDelPronostico(dia)));
+        recuadro.hidden = false;
+        const ancho = recuadro.offsetWidth;
+        const alto = recuadro.offsetHeight;
+        const izquierdaColumna = plano.offsetLeft + columna.offsetLeft;
+        const base = grafica.clientHeight - plano.offsetTop - plano.offsetHeight;
+        const cima = Math.max(dia.vendidas, dia.p90) / eje.techo * plano.offsetHeight;
+        if (cima + 12 + alto <= plano.offsetHeight) {
+            const centro = izquierdaColumna + columna.offsetWidth / 2;
+            recuadro.style.left = Math.min(Math.max(centro - ancho / 2, 0), grafica.clientWidth - ancho) + 'px';
+            recuadro.style.bottom = (base + cima + 12) + 'px';
+        } else {
+            const derecha = izquierdaColumna + columna.offsetWidth + 8;
+            recuadro.style.left = Math.max(0, derecha + ancho <= grafica.clientWidth ? derecha : izquierdaColumna - 8 - ancho) + 'px';
+            recuadro.style.bottom = (base + Math.max(0, Math.min(cima - alto / 2, plano.offsetHeight - alto))) + 'px';
+        }
+    }
+    function esconderRecuadro() {
+        recuadro.hidden = true;
+    }
+
+    const columnas = [];
+    dias.forEach((dia, i) => {
+        const columna = crearPieza('div', 'grafica-dia');
+        // Una sola parada del tabulador: la del día más reciente; las flechas pasan a los demás
+        columna.tabIndex = i === dias.length - 1 ? 0 : -1;
+        columna.dataset.fecha = dia.fecha;
+        columna.setAttribute('role', 'listitem');
+        columna.setAttribute('aria-label', 'Vendió ' + enPresas(dia.vendidas) + '. ' + textoDelPronostico(dia));
+        const rango = crearPieza('span', 'rango');
+        rango.style.bottom = altura(dia.p10);
+        rango.style.height = ((dia.p90 - dia.p10) / eje.techo * 100) + '%';
+        const medio = crearPieza('span', 'medio');
+        medio.style.bottom = altura(dia.p50);
+        const punto = crearPieza('span', 'vendido');
+        punto.style.bottom = altura(dia.vendidas);
+        columna.append(rango, medio, punto);
+        ['pointerenter', 'focus'].forEach((evento) => columna.addEventListener(evento, () => mostrarRecuadro(columna, dia)));
+        ['pointerleave', 'blur'].forEach((evento) => columna.addEventListener(evento, esconderRecuadro));
+        columna.addEventListener('keydown', (evento) => {
+            const destino = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: dias.length - 1 }[evento.key];
+            if (evento.key === 'Escape') {
+                esconderRecuadro();
+            } else if (destino !== undefined && columnas[destino]) {
+                evento.preventDefault();
+                columna.tabIndex = -1;
+                columnas[destino].tabIndex = 0;
+                columnas[destino].focus();
+            }
+        });
+        columnas.push(columna);
+        barras.appendChild(columna);
+
+        // Debajo: el número del día (el domingo, que suele vender más, resaltado) y el mes donde empieza la gráfica
+        // y donde cambia (aunque falte el día 1)
+        const numero = Number(dia.fecha.slice(8, 10));
+        const mes = dia.fecha.slice(5, 7);
+        const rotulo = crearPieza('span', diaDeLaSemana(dia.fecha, true) === 'Domingo' ? 'domingo' : '');
+        rotulo.appendChild(crearPieza('b', '', String(numero)));
+        rotulo.appendChild(document.createTextNode(i === 0 || mes !== dias[i - 1].fecha.slice(5, 7) ? MESES_CORTOS[Number(mes) - 1] : ''));
+        pie.appendChild(rotulo);
+    });
+    plano.appendChild(barras);
+    grafica.appendChild(plano);
+    grafica.appendChild(pie);
+    grafica.appendChild(recuadro);
+    if (enfocado !== null) {
+        const volver = columnas.find((columna) => columna.dataset.fecha === enfocado) || columnas[columnas.length - 1];
+        columnas.forEach((columna) => { columna.tabIndex = columna === volver ? 0 : -1; });
+        volver.focus();
+    }
+}
+
+// Una cantidad de presas en la tabla: se ve con separador de miles y se ordena por su valor
+function celdaPresas(presas, modo) {
+    return modo === 'display' ? formatoEntero(presas) : Number(presas);
+}
+
+// Lo vendido menos lo más probable, con su signo; si quedó fuera del rango, lo dice debajo. Con los números como se
+// ven en la fila: todo en presas enteras
+function celdaDiferenciaDelPronostico(vendidas, modo, dia) {
+    const vendidasEnteras = Math.round(Number(vendidas));
+    const diferencia = vendidasEnteras - Math.round(Number(dia.p50));
+    if (modo !== 'display' && modo !== 'filter') {
+        return diferencia;
+    }
+    const fuera = vendidasEnteras < Math.round(dia.p10) || vendidasEnteras > Math.round(dia.p90);
+    const signo = diferencia > 0 ? '+' : (diferencia < 0 ? (modo === 'display' ? '−' : '-') : '');
+    const texto = signo + formatoEntero(Math.abs(diferencia));
+    if (modo === 'filter') {
+        return texto + (fuera ? ' fuera del rango' : '');
+    }
+    return texto + (fuera ? '<span class="tenue">fuera del rango</span>' : '');
+}
+
+// La tabla lee de lo que ya está en la pantalla (opción "lista" de crearTabla)
+function crearTablaDelPronostico() {
+    return crearTabla('#rpTablaPronostico', {
+        lista: () => reporte.pronostico ? reporte.pronostico.dias : [],
+        columnas: [
+            // Como en las ventas por día: "Sáb 28/11/2026", una columna de texto que se ordena por la fecha
+            { data: 'fecha', type: 'string', className: 'corto', render: (fecha, modo) => modo === 'display' || modo === 'filter' ? escaparHtml(diaDeLaSemana(fecha) + ' ' + formatoFecha(fecha)) : fecha },
+            { data: 'p50', className: 'num', render: celdaPresas },
+            { data: 'p10', className: 'num', render: (p10, modo, dia) => modo === 'display' || modo === 'filter' ? formatoEntero(p10) + ' a ' + formatoEntero(dia.p90) : Number(p10) },
+            { data: 'pollos', className: 'num', render: (pollos, modo) => modo === 'display' || modo === 'filter' ? enPollos(pollos) : Number(pollos) },
+            { data: 'vendidas', className: 'num', render: celdaPresas },
+            { data: 'vendidas', className: 'num', render: celdaDiferenciaDelPronostico }
+        ],
+        // Del día más reciente al más antiguo
+        orden: [[0, 'desc']],
+        buscar: 'Buscar día…',
+        vacia: 'No hay días para comparar en este período.'
+    });
+}
+
 // ---------- Arqueos de caja ----------
 
 // El número con el que sale en el arqueo: 12 → "000012"
@@ -437,27 +834,45 @@ function celdaMomento(fecha, modo, quien) {
 }
 
 // El cierre: cuándo y, si no fue quien la abrió, quién. La que sigue abierta lo dice (en color de aviso si
-// quedó abierta de un día anterior, como en Caja) y al ordenar queda después de todas
+// quedó abierta de un día anterior, como en Caja) y al ordenar queda después de todas. Al buscar, también lo que
+// pasó según la revisión: va en esta columna, que es de texto, porque en la de la diferencia (de números)
+// DataTables no encuentra las palabras con tilde o eñe
 function celdaCierre(fecha, modo, caja) {
     if (caja.abierta) {
         const estado = estadoFila(!caja.olvidada, 'Abierta', 'Abierta', { alerta: true, motivo: 'Quedó abierta de un día anterior' });
         return modo === 'display' ? estado : (modo === 'filter' ? 'Abierta' : '9999-12-31 00:00:00');
     }
-    return celdaMomento(fecha, modo, modo === 'display' && caja.cerro === caja.abrio ? '' : caja.cerro);
+    const celda = celdaMomento(fecha, modo, modo === 'display' && caja.cerro === caja.abrio ? '' : caja.cerro);
+    return modo === 'filter' && caja.revisar && cierreRevisado(caja) && caja.nota ? celda + ' ' + escaparHtml(caja.nota) : celda;
 }
 
-// Cómo salió el cierre y, si hay que revisarlo, el aviso (el motivo se lee al pasar el mouse)
+// ¿Ya se revisó el cierre? Cómo quedó: "cierto" o "falsa"
+function cierreRevisado(caja) {
+    return caja.revision === 'cierto' || caja.revision === 'falsa';
+}
+
+// Cómo salió el cierre y, debajo, si quedó para revisar: el botón "Revisar" (el motivo se lee al pasar el mouse) o,
+// si ya se revisó, cómo quedó (lo que pasó, al pasar el mouse). Los dos abren la ventana "Revisar cierre". Al buscar
+// se encuentra también por cómo quedó (lo que pasó se busca en la columna del cierre)
 function celdaDiferencia(diferencia, modo, caja) {
     if (modo !== 'display' && modo !== 'filter') {
         return celdaMonto(diferencia, modo);
     }
     const texto = diferencia === null ? celdaMonto(null, modo) : textoDiferencia(diferencia);
+    const revisado = caja.revisar && cierreRevisado(caja);
+    const marca = !caja.revisar ? '' : (!revisado ? 'Revisar' : (caja.revision === 'cierto' ? 'Era cierto' : 'Falsa alarma'));
     if (modo === 'filter') {
-        return texto + (caja.revisar ? ' Revisar' : '');
+        return texto + (marca ? ' ' + marca : '');
     }
     const color = diferencia < 0 ? 'text-danger' : (diferencia > 0 ? 'text-warning' : 'text-success');
-    return (diferencia === null ? texto : '<span class="' + color + '">' + texto + '</span>')
-        + (caja.revisar ? '<span class="tenue">' + estadoFila(false, '', 'Revisar', { alerta: true, motivo: caja.motivo }) + '</span>' : '');
+    const html = diferencia === null ? texto : '<span class="' + color + '">' + texto + '</span>';
+    if (!caja.revisar) {
+        return html;
+    }
+    return html + (revisado
+        ? botonFila(caja.revision === 'cierto' ? 'alert-circle-outline' : 'check-circle-outline', marca, 'revisar',
+            { clase: 'revisado' + (caja.revision === 'cierto' ? ' cierto' : ''), titulo: caja.nota })
+        : botonFila('magnify', 'Revisar', 'revisar', { clase: 'pendiente', titulo: caja.motivo }));
 }
 
 // Lo que debía haber en el cajón y, debajo, lo que lo explica cuando no son solo las ventas en efectivo
@@ -492,7 +907,11 @@ function crearTablaDeArqueos() {
         vacia: 'Todavía no hay cajas.',
         filtros: {
             todos: { texto: 'Todos', prueba: () => true },
-            revisar: { texto: 'Para revisar', prueba: (caja) => caja.revisar }
+            // Los que quedaron para revisar y nadie revisó todavía
+            revisar: { texto: 'Para revisar', prueba: (caja) => caja.revisar && !cierreRevisado(caja) }
+        },
+        acciones: {
+            revisar: (caja) => abrirRevision(caja)
         }
     });
 }
@@ -507,6 +926,168 @@ function mostrarArqueos() {
     }
 }
 
+// ---------- Revisar un cierre ----------
+
+// Cada vez que se abre la ventana se cuenta un pedido: una respuesta que llega tarde, de una ventana anterior, no
+// llena la que está abierta ahora
+let pedidoRevision = 0;
+// Mientras se guarda, la ventana no se cierra (ni con Esc, ni con la X, ni con un clic afuera): la respuesta tiene
+// que caer en la ventana que la pidió
+let guardandoRevision = false;
+let modalRevisar = null;
+// Lo que tenía el foco al abrir la ventana: al cerrarla, el foco vuelve ahí (Bootstrap lo devuelve solo cuando la
+// ventana se abre con data-toggle)
+let abridorRevision = null;
+
+// El ícono de cada parte de la verificación del turno
+const ICONOS_VERIFICACION = { Efectivo: 'cash-register', Ventas: 'chart-line', Pollo: 'fridge-outline', IA: 'robot' };
+
+// Una parte de la verificación del turno: qué, lo que dice y cómo salió (en oliva si está bien; en brasa si pide
+// mirar; una raya si no hay dato). Todo como texto
+function lineaDeVerificacion(linea) {
+    const li = document.createElement('li');
+    const icono = document.createElement('i');
+    icono.className = 'mdi mdi-' + (ICONOS_VERIFICACION[linea.que] || 'information-outline');
+    icono.setAttribute('aria-hidden', 'true');
+    const que = document.createElement('span');
+    que.className = 'que';
+    que.textContent = linea.que;
+    const dice = document.createElement('span');
+    dice.className = 'dice';
+    dice.textContent = linea.texto;
+    const estado = document.createElement('span');
+    if (linea.estado === 'sin_dato') {
+        estado.className = 'dice';
+        estado.textContent = '—';
+    } else {
+        estado.className = 'estado ' + (linea.estado === 'bien' ? 'activo' : 'alerta');
+        estado.textContent = linea.rotulo;
+    }
+    li.append(icono, que, dice, estado);
+    return li;
+}
+
+// Lee la revisión de un cierre y llena la ventana. Devuelve false si no se pudo (ya avisó) o si otra ventana se abrió
+// después
+async function llenarRevision(idCaja, pedido) {
+    let datos;
+    try {
+        const respuesta = await fetch(base_url + '/Reportes/getRevision/' + encodeURIComponent(idCaja));
+        datos = await respuesta.json();
+    } catch (error) {
+        console.error('Error al leer la revisión:', error);
+        datos = { status: false, msg: 'No se pudo leer el cierre. Inténtalo de nuevo.' };
+    }
+    if (pedido !== pedidoRevision) {
+        return false;
+    }
+    if (!datos.status) {
+        Swal.fire({ icon: 'error', title: 'No se pudo abrir', text: datos.msg });
+        return false;
+    }
+    const form = document.getElementById('formRevisar');
+    form.reset();
+    limpiarErrores(form);
+    document.getElementById('tituloRevisar').textContent = 'Revisar cierre N.º ' + numeroDeCaja(datos.id_caja);
+    // El resultado del cuadre, con las mismas palabras y colores que la lista
+    const resultado = document.getElementById('revisarResultado');
+    const diferencia = datos.diferencia;
+    resultado.textContent = diferencia === null ? '—' : textoDiferencia(diferencia);
+    resultado.className = 'numero' + (diferencia === null ? '' : (diferencia < 0 ? ' text-danger' : (diferencia > 0 ? ' text-warning' : ' text-success')));
+    document.getElementById('revisarQuien').textContent = 'Cerró ' + datos.cerro + ' · ' + formatoFecha(datos.cierre);
+    document.getElementById('revisarMotivo').textContent = datos.motivo;
+    // La causa probable (las mismas reglas que el cierre y el arqueo en PDF) y qué mirar
+    const causa = datos.causa || { texto: 'No se encontró una causa en el efectivo ni en las ventas del turno.', mirar: 'Mira la verificación del turno y pregunta a quien cerró la caja.' };
+    document.getElementById('revisarCausa').textContent = causa.texto;
+    document.getElementById('revisarMirar').textContent = causa.mirar;
+    document.getElementById('revisarVerificacion').replaceChildren(...datos.verificacion.map(lineaDeVerificacion));
+    document.getElementById('revisarIdCaja').value = datos.id_caja;
+    document.getElementById('revisarNota').placeholder = datos.ejemplo;
+    ponerRevision(form, datos.revision, datos.version);
+    return true;
+}
+
+// Cómo quedó, si ya se revisó (guardar otra vez lo corrige), y la huella de lo que muestra la ventana
+function ponerRevision(form, revision, version) {
+    document.getElementById('revisarVersion').value = version;
+    form.querySelectorAll('input[name="revision"]').forEach((opcion) => { opcion.checked = !!revision && opcion.value === revision.valor; });
+    document.getElementById('revisarNota').value = revision ? revision.nota : '';
+    const yaRevisado = document.getElementById('revisarYaRevisado');
+    yaRevisado.textContent = revision ? 'Lo revisó ' + revision.quien + ' el ' + formatoFecha(revision.cuando) + '. Si guardas otra vez, queda lo nuevo.' : '';
+    yaRevisado.hidden = !revision;
+}
+
+// Abre la ventana con los datos en la mano, si la lista de arqueos sigue a la vista (mientras llegaban se pudo
+// cambiar de parte)
+async function abrirRevision(caja) {
+    const abridor = document.activeElement;
+    if (await llenarRevision(caja.id_caja, ++pedidoRevision) && !document.getElementById('rpArqueos').hidden) {
+        abridorRevision = abridor;
+        modalRevisar.show();
+    }
+}
+
+// Al cerrar la ventana, el foco vuelve a la fila: al botón con el que se abrió o, si la lista se volvió a leer (después
+// de guardar), al de la misma caja; si ya no está (el filtro "Para revisar" la escondió), al buscador
+function devolverFocoRevision(idCaja) {
+    let destino = abridorRevision && abridorRevision.isConnected ? abridorRevision : null;
+    if (!destino && reporte.arqueos && typeof reporte.arqueos.rows === 'function') {
+        reporte.arqueos.rows({ page: 'current' }).every(function () {
+            if (!destino && Number(this.data().id_caja) === idCaja && this.node()) {
+                destino = this.node().querySelector('[data-accion="revisar"]');
+            }
+        });
+    }
+    destino = destino || document.querySelector('#rpArqueos input[type="search"]');
+    abridorRevision = null;
+    if (destino) {
+        destino.focus();
+    }
+}
+
+// Guarda cómo quedó: el botón queda apagado mientras se guarda (un doble clic no envía dos veces)
+function guardarRevision() {
+    const form = document.getElementById('formRevisar');
+    enviarUnaVez(document.getElementById('btnGuardarRevision'), async () => {
+        limpiarErrores(form);
+        const pedido = pedidoRevision;
+        let datos;
+        guardandoRevision = true;
+        try {
+            const respuesta = await fetch(base_url + '/Reportes/guardarRevision', { method: 'POST', body: new FormData(form) });
+            datos = await respuesta.json();
+        } catch (error) {
+            console.error('Error al guardar la revisión:', error);
+            reporte.arqueos.ajax.reload(null, false);
+            Swal.fire({ icon: 'error', title: 'Sin respuesta', text: 'No se pudo saber si se guardó. Mira la lista antes de volver a guardar.' });
+            return;
+        } finally {
+            guardandoRevision = false;
+        }
+
+        if (datos.status) {
+            const idCaja = Number(document.getElementById('revisarIdCaja').value);
+            modalRevisar.hide();
+            reporte.arqueos.ajax.reload(null, false);
+            // Al cerrar el aviso, el foco vuelve a la fila (la ventana ya se cerró detrás)
+            Swal.fire({ icon: 'success', title: 'Revisión guardada', text: datos.msg, returnFocus: false, didClose: () => devolverFocoRevision(idCaja) });
+            return;
+        }
+        if (datos.cambio && pedido === pedidoRevision) {
+            // Ya se había revisado (otra persona, otra pestaña o una respuesta que no llegó): la ventana se pone al día
+            // con lo que trae la respuesta (cómo quedó y la huella de ahora) y después se avisa
+            limpiarErrores(form);
+            ponerRevision(form, datos.revision, datos.version);
+            reporte.arqueos.ajax.reload(null, false);
+            Swal.fire({ icon: 'warning', title: 'El cierre ya se revisó', text: datos.msg });
+            return;
+        }
+        if (!datos.campo || !marcarError(form, datos.campo, datos.msg)) {
+            Swal.fire({ icon: 'warning', title: 'Atención', text: datos.msg });
+        }
+    });
+}
+
 if (typeof document !== 'undefined') {
     document.addEventListener('DOMContentLoaded', () => {
         const caja = document.getElementById('rpVentas');
@@ -518,7 +1099,7 @@ if (typeof document !== 'undefined') {
         mostrarVentas(reporte.ventas);
 
         // Los atajos de cada parte piden su período
-        [['rpAtajos', pedirVentas], ['rpPolloAtajos', pedirPollo]].forEach(([id, pedir]) => {
+        [['rpAtajos', pedirVentas], ['rpPolloAtajos', pedirPollo], ['rpPronosticoAtajos', pedirPronostico]].forEach(([id, pedir]) => {
             document.getElementById(id).addEventListener('click', (evento) => {
                 const boton = evento.target.closest('button[data-periodo]');
                 if (boton) {
@@ -550,6 +1131,33 @@ if (typeof document !== 'undefined') {
             }
         });
 
-        mostrarParte({ '#pollo': 'pollo', '#arqueos': 'arqueos' }[location.hash] || 'ventas');
+        const calcular = document.getElementById('btnCalcularPronostico');
+        calcular.addEventListener('click', () => calcularPronostico(calcular));
+
+        // La ventana "Revisar cierre": una sola instancia, que no se cierra mientras guarda; al abrirse, el foco va a
+        // cómo quedó (la opción elegida o la primera)
+        modalRevisar = new bootstrap.Modal(document.getElementById('modalRevisar'));
+        $('#modalRevisar').on('hide.bs.modal', (evento) => {
+            if (guardandoRevision) {
+                evento.preventDefault();
+            }
+        });
+        $('#modalRevisar').on('shown.bs.modal', () => {
+            const opciones = Array.from(document.querySelectorAll('#formRevisar input[name="revision"]'));
+            (opciones.find((opcion) => opcion.checked) || opciones[0]).focus();
+        });
+        // Cerrada sin guardar (Esc, la X o un clic afuera): el foco vuelve a la fila. Después de guardar lo devuelve
+        // el aviso al cerrarse
+        $('#modalRevisar').on('hidden.bs.modal', () => {
+            if (!Swal.isVisible()) {
+                devolverFocoRevision(Number(document.getElementById('revisarIdCaja').value));
+            }
+        });
+        document.getElementById('formRevisar').addEventListener('submit', (evento) => {
+            evento.preventDefault();
+            guardarRevision();
+        });
+
+        mostrarParte({ '#pollo': 'pollo', '#pronostico': 'pronostico', '#arqueos': 'arqueos' }[location.hash] || 'ventas');
     });
 }
