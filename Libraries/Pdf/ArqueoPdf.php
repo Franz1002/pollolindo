@@ -130,22 +130,38 @@ class ArqueoPdf extends DocumentoPdf
                 $this->Cell(107, 4, self::texto('Tolerancia: hasta Bs ' . self::bs($d['tolerancia']) . ' de diferencia sin revisar.'));
                 $fin += 5;
             }
-            // Por qué quedó para revisar (la tolerancia, o el modelo de IA aunque esté dentro de la tolerancia)
+            // Por qué quedó para revisar (la tolerancia, las ventas contra el pronóstico o el modelo de IA): entero,
+            // aunque ocupe dos líneas (con varios motivos no entra en una)
             if ($d['revisar'] && trim($d['motivo']) !== '') {
                 $this->SetXY(self::IZQ, $fin);
                 $this->SetFont('Helvetica', '', 7.8);
                 $this->tc(self::ROJO);
-                $this->Cell(107, 4, $this->ajustar(self::texto('Motivo: ' . trim($d['motivo'])), 107));
-                $fin += 4;
+                $this->MultiCell(107, 4, self::texto('Motivo: ' . trim($d['motivo'])), 0, 'L');
+                $fin = $this->GetY();
             }
 
-            // Causa probable: si sobra justo lo cobrado por QR, se contó el QR como si fuera efectivo
-            if ($diferencia > 0 && $d['qr'] > 0 && abs($diferencia - round($d['qr'], 2)) < 0.005) {
+            // La causa probable de lo que la dejó para revisar (la misma que muestra la revisión en Reportes) y qué
+            // mirar; y, si ya se revisó, cómo quedó, quién y cuándo. Alineadas a la izquierda: justificadas, en una
+            // columna angosta, dejaban espacios grandes entre las palabras
+            if ($d['revisar'] && ($d['causa'] ?? null) !== null) {
                 $this->SetXY(self::IZQ, $fin + 1);
-                $this->SetFont('Helvetica', '', 7.8);
+                $this->SetFont('Helvetica', 'B', 7.8);
                 $this->tc(self::AMBAR);
-                $this->Cell(107, 4, self::texto('Igual a lo cobrado por QR: ¿se contó el QR como efectivo?'));
-                $fin += 5;
+                $this->MultiCell(107, 3.8, self::texto('Causa probable: ' . $d['causa']['texto']), 0, 'L');
+                $this->SetX(self::IZQ);
+                $this->SetFont('Helvetica', '', 7.8);
+                $this->tc(self::GRIS);
+                $this->MultiCell(107, 3.8, self::texto($d['causa']['mirar']), 0, 'L');
+                $fin = $this->GetY();
+            }
+            if (($d['revision'] ?? null) !== null) {
+                $r = $d['revision'];
+                $this->SetXY(self::IZQ, $fin + 1);
+                $this->SetFont('Helvetica', 'B', 7.8);
+                $this->tc($r['valor'] === 'cierto' ? self::ROJO : self::GRIS);
+                $this->MultiCell(107, 3.8, self::texto('Revisión (' . $this->fecha($r['cuando']) . ', ' . $r['quien'] . '): '
+                    . ($r['valor'] === 'cierto' ? 'Era cierto' : 'Falsa alarma') . (trim($r['nota']) !== '' ? ' · ' . trim($r['nota']) : '')), 0, 'L');
+                $fin = $this->GetY();
             }
         }
 

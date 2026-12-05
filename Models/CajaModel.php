@@ -19,11 +19,40 @@ class CajaModel extends Mysql
     }
 
     // La base no admite dos cajas abiertas de la misma persona (índice único de la migración 06): si ya hay
-    // una, el INSERT falla con el error 1062
+    // una, el INSERT falla con el error 1062 y no cambia nada. En la misma transacción, las cajas de hoy que ya se
+    // cerraron dejan de compararse con el pronóstico: ese día tiene ahora otro turno (dejarDeCompararElDia). Eso va
+    // primero: su lectura bloquea las cajas, así dos aperturas al mismo tiempo hacen fila en vez de trabarse, y un
+    // cierre que se está guardando termina antes (si se compara, aquí se deshace; si todavía no, ya verá esta caja)
     public function abrirCaja(int $usuarioId, float $fondoInicial = 0.0)
     {
-        $sql = "INSERT INTO caja (usuario_id, fecha_apertura, fondo_inicial, estado) VALUES (?, NOW(), ?, 'abierta')";
-        return $this->insert($sql, [$usuarioId, number_format($fondoInicial, 2, '.', '')]);
+        return $this->transaccion(function () use ($usuarioId, $fondoInicial) {
+            $this->dejarDeCompararElDia();
+            return $this->insert("INSERT INTO caja (usuario_id, fecha_apertura, fondo_inicial, estado) VALUES (?, NOW(), ?, 'abierta')",
+                [$usuarioId, number_format($fondoInicial, 2, '.', '')]);
+        });
+    }
+
+    // El cierre compara las presas vendidas con el pronóstico de todo el día solo si su caja fue la única del día
+    // hasta ese momento (comparacionAlCerrar). Si después ese mismo día se abre otra caja (un cambio de turno), esa
+    // caja ya no fue el día entero y la comparación deja de valer: se quita, con lo que dependía de ella: la marca
+    // "Se vendió bastante menos de lo esperado" y la opinión de la IA, que la usó como una de sus variables. Lo demás
+    // queda (la tolerancia sigue marcando). Las que el administrador ya revisó no se tocan: su revisión se hizo
+    // mirando esa comparación
+    private function dejarDeCompararElDia(): void
+    {
+        $cajas = $this->select_all("SELECT id_caja, motivo_anomalia, ia_variable FROM caja
+                                     WHERE estado = 'cerrada' AND pronostico_noche IS NOT NULL AND revision IS NULL
+                                       AND fecha_apertura >= CURDATE() AND fecha_apertura < CURDATE() + INTERVAL 1 DAY
+                                     ORDER BY id_caja FOR UPDATE");
+        foreach ($cajas as $caja) {
+            $quitar = [RevisionCierre::MOTIVO_VENTAS_BAJAS];
+            if ($caja['ia_variable'] !== null) {
+                $quitar[] = RevisionCierre::MOTIVO_IA; // la IA la había visto distinta: su opinión ya no vale
+            }
+            $motivo = trim(preg_replace('/\s+/', ' ', str_replace($quitar, '', (string) $caja['motivo_anomalia'])));
+            $this->update("UPDATE caja SET pronostico_noche = NULL, score_anomalia = NULL, ia_variable = NULL, es_anomalia = ?, motivo_anomalia = ?
+                           WHERE id_caja = ?", [$motivo === '' ? 0 : 1, $motivo === '' ? null : $motivo, (int) $caja['id_caja']]);
+        }
     }
 
     // Lo cobrado en una caja. Se cuenta por caja y no por horario: si dos personas tienen
@@ -118,21 +147,29 @@ class CajaModel extends Mysql
             $esperado = ($centavos($fondo) + $centavos($ventasEfectivo) - $centavos($salidas['total'])) / 100;
             $diferencia = ($centavos($contado) - $centavos($esperado)) / 100;
             // Hasta la tolerancia, justa, no se marca; un centavo más, sí
-            $revisar = abs($centavos($diferencia)) > $centavos($tolerancia);
-            $motivo = $revisar ? 'La diferencia pasa la tolerancia de ' . formatoBs($tolerancia) . '.' : null;
+            $fuera = abs($centavos($diferencia)) > $centavos($tolerancia);
+            $motivos = $fuera ? ['La diferencia pasa la tolerancia de ' . formatoBs($tolerancia) . '.'] : [];
+            // Las presas vendidas contra el pronóstico de ese día: si se vendió bastante menos de lo esperado, también
+            // queda para revisar, aunque el cajón cuadre (pueden ser ventas sin registrar)
+            $comparacion = (int) $resumen['cantidad_tickets'] > 0 ? $this->comparacionAlCerrar($idCaja, (string) $caja['fecha_apertura']) : null;
+            if (RevisionCierre::ventasBajas($comparacion)) {
+                $motivos[] = RevisionCierre::MOTIVO_VENTAS_BAJAS;
+            }
+            $revisar = (bool) $motivos;
+            $motivo = $motivos ? implode(' ', $motivos) : null;
 
             $this->update("UPDATE caja SET
                     fecha_cierre = NOW(),
                     total_vendido = ?, ventas_efectivo = ?, ventas_qr = ?, total_salidas = ?,
                     efectivo_esperado = ?, efectivo_declarado = ?, diferencia = ?, tolerancia = ?,
                     cantidad_tickets = ?, num_descuentos = ?,
-                    score_anomalia = NULL, es_anomalia = ?, motivo_anomalia = ?,
+                    score_anomalia = NULL, ia_variable = NULL, pronostico_noche = ?, es_anomalia = ?, motivo_anomalia = ?,
                     estado = 'cerrada', cerrado_por = ?
                 WHERE id_caja = ?", [
                 round((float) $resumen['total_ventas'], 2), $ventasEfectivo, round((float) $resumen['total_qr'], 2), $salidas['total'],
                 $esperado, $contado, $diferencia, $tolerancia,
                 (int) $resumen['cantidad_tickets'], (int) $resumen['num_descuentos'],
-                $revisar ? 1 : 0, $motivo,
+                $comparacion['noche'] ?? null, $revisar ? 1 : 0, $motivo,
                 $usuarioId, $idCaja,
             ]);
             $this->anotarSobrante($idCaja, $presasSobrantes, $usuarioId);
@@ -158,6 +195,96 @@ class CajaModel extends Mysql
         });
     }
 
+    // Las presas vendidas en la caja contra el pronóstico de su día (el día en que se abrió), al cerrarla. Se compara
+    // solo si fue la única caja del día hasta ahora (ninguna otra está abierta ni vendió ese día), porque el
+    // pronóstico es de todo el día; con el último de Chronos-2 de la noche anterior o de la de antes, como Inicio.
+    // null si no se puede comparar; si no, ['noche', 'presas', 'p10', 'p50', 'p90']
+    private function comparacionAlCerrar(int $idCaja, string $apertura): ?array
+    {
+        $dia = substr($apertura, 0, 10);
+        $otras = $this->select("SELECT
+                (SELECT COUNT(*) FROM caja WHERE estado = 'abierta' AND id_caja <> ?) AS abiertas,
+                (SELECT COUNT(*) FROM venta WHERE estado = 'vigente' AND caja_id <> ? AND fecha_venta >= ? AND fecha_venta < ?) AS ventas",
+            [$idCaja, $idCaja, $dia, date('Y-m-d', strtotime("$dia +1 day"))]);
+        if ((int) $otras['abiertas'] > 0 || (int) $otras['ventas'] > 0) {
+            return null;
+        }
+        $fila = $this->select("SELECT MAX(noche) AS noche FROM pronostico WHERE metodo = 'chronos2' AND fecha = ? AND noche < ? AND noche >= ?",
+            [$dia, $dia, date('Y-m-d', strtotime("$dia -2 days"))]);
+        return $fila && $fila['noche'] !== null ? $this->contraLaNoche($idCaja, $dia, (string) $fila['noche']) : null;
+    }
+
+    // Las presas vendidas en la caja y el rango del pronóstico de esa noche para el día de la caja
+    private function contraLaNoche(int $idCaja, string $dia, string $noche): ?array
+    {
+        $fila = $this->select("SELECT p10, p50, p90 FROM pronostico WHERE metodo = 'chronos2' AND noche = ? AND fecha = ?", [$noche, $dia]);
+        return $fila ? ['noche' => $noche, 'presas' => $this->presasVendidas($idCaja), 'p10' => (float) $fila['p10'], 'p50' => (float) $fila['p50'], 'p90' => (float) $fila['p90']] : null;
+    }
+
+    // Las presas de pollo que salieron con las ventas de la caja: lo que devolvió una anulación ya está restado (la
+    // misma cuenta que el pollo del arqueo y que la serie del pronóstico)
+    private function presasVendidas(int $idCaja): int
+    {
+        return (int) $this->select("SELECT COALESCE(-SUM(m.cantidad), 0) AS presas FROM venta v
+                                     INNER JOIN movimiento_inventario m ON m.venta_id = v.id_venta
+                                     INNER JOIN articulo a ON a.id_articulo = m.articulo_id
+                                     WHERE v.caja_id = ? AND a.tipo = 'pollo'", [$idCaja])['presas'];
+    }
+
+    // Todo lo que mira la revisión de un cierre (RevisionCierre), de una caja cerrada; null si no existe o sigue
+    // abierta. Lo usan el cierre (la causa probable que ve el administrador), la ventana "Revisar cierre" y el arqueo:
+    // así los tres dicen lo mismo. La comparación con el pronóstico es la que se hizo al cerrar (pronostico_noche)
+    public function turnoParaRevisar(int $idCaja): ?array
+    {
+        $caja = $this->select("SELECT fecha_apertura, fecha_cierre, fondo_inicial, ventas_qr, efectivo_esperado, efectivo_declarado, diferencia,
+                                      tolerancia, score_anomalia, ia_variable, pronostico_noche
+                               FROM caja WHERE id_caja = ? AND estado = 'cerrada'", [$idCaja]);
+        if (!$caja) {
+            return null;
+        }
+        $ventas = array_map(fn(array $venta) => ['pedido' => (int) $venta['pedido'], 'efectivo' => (float) $venta['efectivo'], 'qr' => (float) $venta['qr']],
+            $this->select_all("SELECT COALESCE(t.numero_pedido, v.id_venta) AS pedido, " . RepartoDelCobro::efectivo() . " AS efectivo, " . RepartoDelCobro::qr() . " AS qr
+                               FROM venta v LEFT JOIN ticket t ON t.venta_id = v.id_venta
+                               WHERE v.caja_id = ? AND v.estado = 'vigente' ORDER BY v.id_venta", [$idCaja]));
+        $motivos = motivosDeSalida();
+        $salidas = array_map(fn(array $salida) => ['monto' => (float) $salida['monto'],
+                'que' => ($motivos[$salida['motivo']] ?? $salida['motivo']) . (trim((string) $salida['detalle']) !== '' ? ' · ' . trim((string) $salida['detalle']) : '')],
+            $this->select_all("SELECT monto, motivo, detalle FROM salida_caja WHERE caja_id = ? AND estado = 'vigente' ORDER BY id_salida", [$idCaja]));
+        $extra = $this->select("SELECT
+                (SELECT COUNT(*) FROM venta WHERE caja_id = ? AND estado = 'anulada') AS anuladas,
+                (SELECT COUNT(*) FROM movimiento_inventario m INNER JOIN articulo a ON a.id_articulo = m.articulo_id
+                  WHERE a.tipo = 'pollo' AND (m.caja_id = ? OR m.venta_id IN (SELECT id_venta FROM venta WHERE caja_id = ?))) AS movimientos,
+                (SELECT COALESCE(-SUM(m.cantidad), 0) FROM movimiento_inventario m INNER JOIN articulo a ON a.id_articulo = m.articulo_id
+                  WHERE a.tipo = 'pollo' AND m.caja_id = ? AND m.motivo = 'sobrante') AS sobrante",
+            [$idCaja, $idCaja, $idCaja, $idCaja]);
+        // El último conteo del pollo durante el turno que encontró presas de menos (el faltante que nadie explicó)
+        $conteo = $this->select("SELECT DATE_FORMAT(m.fecha, '%H:%i') AS hora, -m.cantidad AS falto FROM movimiento_inventario m
+                                  INNER JOIN articulo a ON a.id_articulo = m.articulo_id
+                                  WHERE a.tipo = 'pollo' AND m.tipo = 'conteo' AND m.cantidad < 0 AND m.fecha >= ? AND m.fecha <= ?
+                                  ORDER BY m.fecha DESC, m.id_movimiento DESC LIMIT 1", [$caja['fecha_apertura'], $caja['fecha_cierre']]);
+        return [
+            'apertura' => (string) $caja['fecha_apertura'],
+            'cierre' => (string) $caja['fecha_cierre'],
+            'diferencia' => (float) $caja['diferencia'],
+            // Los cierres de antes del módulo Caja no guardaron tolerancia (regía el 15 %): cualquier diferencia cuenta
+            'tolerancia' => (float) ($caja['tolerancia'] ?? 0),
+            'fondo' => (float) $caja['fondo_inicial'],
+            'ventas_qr' => (float) $caja['ventas_qr'],
+            'contado' => (float) $caja['efectivo_declarado'],
+            'esperado' => (float) $caja['efectivo_esperado'],
+            'anuladas' => (int) $extra['anuladas'],
+            'ventas' => $ventas,
+            'salidas' => $salidas,
+            'contra' => $caja['pronostico_noche'] === null ? null : $this->contraLaNoche($idCaja, substr((string) $caja['fecha_apertura'], 0, 10), (string) $caja['pronostico_noche']),
+            'pollo' => (int) $extra['movimientos'] === 0 ? null : ['sobrante' => (int) $extra['sobrante'],
+                'conteo' => $conteo ? ['hora' => (string) $conteo['hora'], 'falto' => (int) $conteo['falto']] : null],
+            'ia_puntaje' => $caja['score_anomalia'] === null ? null : (float) $caja['score_anomalia'],
+            // La IA guarda la variable solo cuando dijo que el cierre es distinto ('' si no supo cuál)
+            'ia_distinto' => $caja['ia_variable'] !== null,
+            'ia_variable' => (string) ($caja['ia_variable'] ?? ''),
+        ];
+    }
+
     // Las presas cocidas que ya se anotaron hoy como sobrante al cerrar otras cajas: la pantalla lo dice antes de
     // preguntar, para que dos cierres del mismo día no cuenten dos veces las mismas presas
     public function sobrantesDeHoy(): int
@@ -166,27 +293,56 @@ class CajaModel extends Mysql
                                      WHERE tipo = 'salida' AND motivo = 'sobrante' AND fecha >= CURDATE()")['presas'];
     }
 
-    // La segunda opinión del modelo de IA, cuando respondió: su puntaje y, si vio algo raro, la marca para revisar
-    public function guardarOpinionIA(int $idCaja, $score, bool $esAnomalia, ?string $motivo)
+    // La segunda opinión del modelo de IA, cuando respondió: su puntaje, si vio algo raro la marca para revisar, y lo
+    // que hizo distinto al cierre ($variable, solo si lo vio distinto; '' si no supo cuál). Se suma a lo que la caja
+    // tiene ahora, leída bloqueada (no a lo que tenía al cerrar). $noche es la comparación con el pronóstico que miró
+    // la IA: si mientras pensaba se abrió otra caja ese día y la comparación se quitó, su opinión tampoco vale y no se
+    // guarda. Devuelve cómo quedó la caja: ['es_anomalia' => bool, 'motivo' => texto o null]
+    public function guardarOpinionIA(int $idCaja, $score, bool $distinta, ?string $variable, ?string $noche): array
     {
-        return $this->update("UPDATE caja SET score_anomalia = ?, es_anomalia = ?, motivo_anomalia = ? WHERE id_caja = ?",
-            [$score, $esAnomalia ? 1 : 0, $motivo, $idCaja]);
+        return $this->transaccion(function () use ($idCaja, $score, $distinta, $variable, $noche) {
+            $caja = $this->select("SELECT es_anomalia, motivo_anomalia, pronostico_noche FROM caja WHERE id_caja = ? FOR UPDATE", [$idCaja]);
+            $marcada = (int) $caja['es_anomalia'] === 1;
+            $motivo = $caja['motivo_anomalia'] === null ? null : (string) $caja['motivo_anomalia'];
+            if ($caja['pronostico_noche'] === $noche) {
+                if ($distinta) {
+                    $marcada = true;
+                    $motivo = trim(($motivo ?? '') . ' ' . RevisionCierre::MOTIVO_IA);
+                }
+                $this->update("UPDATE caja SET score_anomalia = ?, ia_variable = ?, es_anomalia = ?, motivo_anomalia = ? WHERE id_caja = ?",
+                    [$score, $distinta ? $variable : null, $marcada ? 1 : 0, $motivo, $idCaja]);
+            }
+            return ['es_anomalia' => $marcada, 'motivo' => $motivo];
+        });
     }
 
-    // Los cierres con ventas en efectivo, para entrenar el modelo de IA (con los totales que se guardaron al cerrar)
-    public function historicoParaEntrenamiento()
+    // Lo que necesita el modelo de IA de cada cierre: de uno ($idCaja, al cerrarlo) o de todos los cierres con ventas
+    // en efectivo (para que aprenda). Los mismos datos al cerrar y al aprender: los totales que se guardaron al cerrar,
+    // las anuladas, los descuentos en Bs (lo que sumaban los productos menos lo cobrado, como el arqueo), las presas
+    // vendidas y lo más probable del pronóstico con el que se comparó al cerrar. Para aprender no entran los cierres
+    // que el administrador confirmó como "Era cierto": el modelo aprende cómo es un cierre normal
+    public function datosParaLaIA(?int $idCaja = null): array
     {
-        $sql = "SELECT
-                    id_caja,
-                    TIMESTAMPDIFF(MINUTE, fecha_apertura, fecha_cierre) / 60 AS duracion_turno_horas,
-                    HOUR(fecha_cierre) AS hora_cierre,
-                    cantidad_tickets,
-                    num_descuentos,
-                    ventas_efectivo,
-                    total_vendido,
-                    diferencia
-                FROM caja
-                WHERE estado = 'cerrada' AND ventas_efectivo > 0";
-        return $this->select_all($sql);
+        // La hora del cierre se cuenta desde el comienzo del día en que se abrió la caja: un cierre a las 00:30 del día
+        // siguiente es 24.5, más tarde que uno a las 23:00 (con la hora del reloj sería 0, el más temprano de todos)
+        $sql = "SELECT c.id_caja, c.diferencia, c.ventas_efectivo, c.total_vendido, c.ventas_qr, c.total_salidas, c.cantidad_tickets,
+                    c.pronostico_noche,
+                    TIMESTAMPDIFF(MINUTE, c.fecha_apertura, c.fecha_cierre) / 60 AS duracion_turno_horas,
+                    TIMESTAMPDIFF(MINUTE, DATE(c.fecha_apertura), c.fecha_cierre) / 60 AS hora_cierre,
+                    (SELECT COUNT(*) FROM venta v WHERE v.caja_id = c.id_caja AND v.estado = 'anulada') AS anuladas,
+                    (SELECT COALESCE(SUM((SELECT SUM(dv.subtotal) FROM detalle_venta dv WHERE dv.venta_id = v.id_venta) - v.total_venta), 0)
+                       FROM venta v INNER JOIN ticket t ON t.venta_id = v.id_venta
+                      WHERE v.caja_id = c.id_caja AND v.estado = 'vigente' AND t.descuento > 0) AS descuentos_bs,
+                    (SELECT COALESCE(-SUM(m.cantidad), 0) FROM venta v
+                       INNER JOIN movimiento_inventario m ON m.venta_id = v.id_venta
+                       INNER JOIN articulo a ON a.id_articulo = m.articulo_id
+                      WHERE v.caja_id = c.id_caja AND a.tipo = 'pollo') AS presas,
+                    (SELECT p.p50 FROM pronostico p
+                      WHERE p.metodo = 'chronos2' AND p.noche = c.pronostico_noche AND p.fecha = DATE(c.fecha_apertura)) AS p50
+                FROM caja c
+                WHERE c.estado = 'cerrada' AND " . ($idCaja === null
+                    ? "c.ventas_efectivo > 0 AND (c.revision IS NULL OR c.revision <> 'cierto') ORDER BY c.id_caja"
+                    : "c.id_caja = ?");
+        return $this->select_all($sql, $idCaja === null ? [] : [$idCaja]);
     }
 }

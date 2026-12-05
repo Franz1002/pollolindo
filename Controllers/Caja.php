@@ -224,55 +224,68 @@ class Caja extends Controllers
             'ventas' => $cierre['cantidad_tickets'],
             'sobrantes' => $sobrantes,
         ];
-        // El resultado del cuadre solo lo recibe el administrador: la cajera cierra sin saber si cuadró
+        // El resultado del cuadre solo lo recibe el administrador: la cajera cierra sin saber si cuadró. Con él, la
+        // causa probable de la diferencia (o de las ventas bajas), la misma que muestra la revisión en Reportes
         if ($this->esAdministrador()) {
+            // La caja ya quedó cerrada: si explicar la causa falla, se responde igual, sin ella (la revisión de
+            // Reportes la vuelve a calcular)
+            try {
+                $turno = $this->model->turnoParaRevisar($cierre['id_caja']);
+                $causa = $turno === null ? null : RevisionCierre::causaProbable($turno);
+            } catch (\Throwable $e) {
+                error_log('No se pudo explicar el cierre de la caja ' . $cierre['id_caja'] . ' (ya quedó cerrada): ' . $e->getMessage());
+                $causa = null;
+            }
             $respuesta += [
                 'es_anomalia' => $cierre['es_anomalia'],
                 'diferencia' => $cierre['diferencia'],
                 'tolerancia' => $cierre['tolerancia'],
                 'motivo' => $cierre['motivo'],
+                'causa' => $causa,
             ];
         }
         $this->responder(true, 'Caja cerrada.', $respuesta);
     }
 
-    // Variables del modelo de IA. Salen de lo vendido, no de lo que debe haber en el cajón (que desde el
-    // módulo Caja incluye el cambio inicial y las salidas): así las cajas de antes y las nuevas se comparan igual
-    private function variablesIA(float $diferencia, float $ventasEfectivo, float $totalVendido, int $tickets, int $descuentos, float $horas, int $horaCierre): array
+    // Las variables del modelo de IA de un cierre (una fila de CajaModel::datosParaLaIA), las mismas al cerrar y al
+    // aprender. Salen de lo que pasó en el turno, no de lo que debe haber en el cajón: así se comparan igual las cajas
+    // con y sin cambio inicial. Lo que no se pudo comparar con el pronóstico cuenta como 1 (lo esperado)
+    private function variablesIA(array $fila): array
     {
+        $tickets = (int) $fila['cantidad_tickets'];
+        $vendido = (float) $fila['total_vendido'];
+        $efectivo = (float) $fila['ventas_efectivo'];
+        $p50 = $fila['p50'] === null ? 0.0 : (float) $fila['p50'];
         return [
-            'diferencia_relativa'  => $ventasEfectivo > 0 ? round($diferencia / $ventasEfectivo, 4) : 0,
-            'cantidad_tickets'     => $tickets,
-            'ticket_promedio'      => $tickets > 0 ? round($totalVendido / $tickets, 2) : 0,
-            'num_descuentos'       => $descuentos,
-            'duracion_turno_horas' => round($horas, 2),
-            'hora_cierre'          => $horaCierre,
+            'diferencia_relativa' => $efectivo > 0 ? round((float) $fila['diferencia'] / $efectivo, 4) : 0,
+            'cantidad_tickets' => $tickets,
+            'ticket_promedio' => $tickets > 0 ? round($vendido / $tickets, 2) : 0,
+            'descuentos_bs' => round((float) $fila['descuentos_bs'], 2),
+            'anuladas' => (int) $fila['anuladas'],
+            'parte_qr' => $vendido > 0 ? round((float) $fila['ventas_qr'] / $vendido, 4) : 0,
+            'salidas_bs' => round((float) $fila['total_salidas'], 2),
+            'ventas_vs_pronostico' => $p50 > 0 ? round((int) $fila['presas'] / $p50, 4) : 1,
+            'duracion_turno_horas' => round((float) $fila['duracion_turno_horas'], 2),
+            'hora_cierre' => round((float) $fila['hora_cierre'], 2),
         ];
     }
 
     private function opinionDeLaIA(array &$cierre): void
     {
-        $variables = $this->variablesIA(
-            $cierre['diferencia'],
-            $cierre['ventas_efectivo'],
-            $cierre['total_vendido'],
-            $cierre['cantidad_tickets'],
-            $cierre['num_descuentos'],
-            (strtotime($cierre['fecha_cierre']) - strtotime($cierre['fecha_apertura'])) / 3600,
-            (int) date('G', strtotime($cierre['fecha_cierre']))
-        );
-        $resultado = (new IAClienteCaja())->evaluarCierre($variables);
+        $datos = $this->model->datosParaLaIA($cierre['id_caja']);
+        if (!$datos) {
+            return;
+        }
+        $resultado = (new IAClienteCaja())->evaluarCierre($this->variablesIA($datos[0]));
         if ($resultado === null || empty($resultado['status'])) {
             return; // el servicio no respondió o el modelo todavía no está entrenado: rige la tolerancia
         }
-        $esAnomaliaIA = !empty($resultado['es_anomalia']);
-        $motivo = $cierre['motivo'];
-        if ($esAnomaliaIA) {
-            $motivo = trim(($motivo ?? '') . ' Este cierre es distinto a los habituales.');
-        }
-        $this->model->guardarOpinionIA($cierre['id_caja'], $resultado['score_anomalia'] ?? null, $cierre['es_anomalia'] || $esAnomaliaIA, $motivo);
-        $cierre['es_anomalia'] = $cierre['es_anomalia'] || $esAnomaliaIA;
-        $cierre['motivo'] = $motivo;
+        $distinta = !empty($resultado['es_anomalia']);
+        // Lo que lo hizo distinto ("anuladas+"): solo una variable conocida y su signo
+        $variable = $distinta && is_string($resultado['variable'] ?? null) && preg_match('/\A[a-z_]{1,38}[+-]\z/', $resultado['variable']) ? $resultado['variable'] : '';
+        $quedo = $this->model->guardarOpinionIA($cierre['id_caja'], $resultado['score_anomalia'] ?? null, $distinta, $variable, $datos[0]['pronostico_noche']);
+        $cierre['es_anomalia'] = $quedo['es_anomalia'];
+        $cierre['motivo'] = $quedo['motivo'];
     }
 
     // La diferencia que se acepta sin revisar: la pone el dueño en Configuración
@@ -304,21 +317,8 @@ class Caja extends Controllers
     public function reentrenarModelo()
     {
         $this->esAdmin();
-        $historico = $this->model->historicoParaEntrenamiento();
-
         // Las mismas variables que se evalúan al cerrar
-        $registros = [];
-        foreach ($historico as $c) {
-            $registros[] = $this->variablesIA(
-                (float) $c['diferencia'],
-                (float) $c['ventas_efectivo'],
-                (float) $c['total_vendido'],
-                (int) $c['cantidad_tickets'],
-                (int) $c['num_descuentos'],
-                (float) $c['duracion_turno_horas'],
-                (int) $c['hora_cierre']
-            );
-        }
+        $registros = array_map(fn(array $fila) => $this->variablesIA($fila), $this->model->datosParaLaIA());
 
         $ia = new IAClienteCaja();
         $resultado = $ia->entrenarModelo($registros);

@@ -599,9 +599,11 @@ function mostrarFin(result) {
     const esAdministrador = result.diferencia !== undefined;
     const resultado = document.getElementById('finResultado');
     const motivo = document.getElementById('finMotivo');
+    const causa = document.getElementById('finCausa');
     document.getElementById('finNota').hidden = esAdministrador;
     resultado.hidden = !esAdministrador;
     motivo.hidden = true;
+    causa.hidden = true;
     if (esAdministrador) {
         // El resultado, con la regla: si la diferencia pasa la tolerancia (o la IA lo marca), queda para revisar
         const regla = result.es_anomalia ? ' · revisar' : (Number(result.diferencia) === 0 ? '' : ' · dentro de la tolerancia (' + formatoBs(result.tolerancia) + ')');
@@ -610,6 +612,11 @@ function mostrarFin(result) {
         if (result.es_anomalia && result.motivo) {
             motivo.textContent = result.motivo;
             motivo.hidden = false;
+        }
+        // Por qué pudo faltar o sobrar (o venderse menos) y qué mirar: la misma causa que la revisión en Reportes
+        if (result.es_anomalia && result.causa) {
+            causa.textContent = 'Causa probable: ' + result.causa.texto + ' ' + result.causa.mirar;
+            causa.hidden = false;
         }
         const enlace = document.getElementById('enlaceVerArqueo');
         if (enlace) {
@@ -620,7 +627,8 @@ function mostrarFin(result) {
     document.getElementById('btnListoCierre').focus();
     // Lo mismo, en voz alta (el foco queda en "Listo")
     anunciar('Caja cerrada. Efectivo contado: ' + formatoBs(result.contado) + '. '
-        + (esAdministrador ? resultado.textContent + '.' + (motivo.hidden ? '' : ' ' + motivo.textContent) : 'El cuadre lo revisa el administrador.'));
+        + (esAdministrador ? resultado.textContent + '.' + (motivo.hidden ? '' : ' ' + motivo.textContent) + (causa.hidden ? '' : ' ' + causa.textContent)
+            : 'El cuadre lo revisa el administrador.'));
 }
 
 // "Listo": la pantalla vuelve a "Caja cerrada", lista para abrir otra

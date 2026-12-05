@@ -183,6 +183,8 @@
                                     <p class="nota-paso" id="finNota">El cuadre lo revisa el administrador.</p>
                                     <p class="cr-resultado" id="finResultado" hidden></p>
                                     <p class="nota-paso" id="finMotivo" hidden></p>
+                                    <?php // La causa probable, la misma que muestra la revisión del cierre en Reportes ?>
+                                    <p class="nota-paso" id="finCausa" hidden></p>
                                     <div class="pantalla-acciones">
                                         <?php if (!empty($data['es_admin'])) { ?>
                                             <a class="btn btn-outline-secondary btn-lg" id="enlaceVerArqueo" href="#" target="_blank" rel="noopener">
