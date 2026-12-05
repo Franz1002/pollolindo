@@ -1,16 +1,27 @@
 """El servicio de IA de la caja: la segunda opinión al cerrar.
 
 Un bosque de aislamiento (Isolation Forest, Liu, Ting y Zhou, 2008) aprende cómo son los cierres de esta caja y,
-al cerrar, dice si el nuevo es distinto a los habituales y qué lo hizo distinto. Lo llama el sistema (PHP) desde la
-misma PC, en 127.0.0.1:5001, sin internet:
+al cerrar, dice si el nuevo es distinto a los habituales y qué se alejó más de lo habitual. Lo llama el sistema (PHP)
+desde la misma PC, en 127.0.0.1:5001, sin internet:
     GET  /salud     ¿está prendido y entrenado?
     POST /entrenar  {"historico": [cierre, ...]}  (15 cierres como mínimo)
     POST /evaluar   un cierre -> {"status", "es_anomalia", "score_anomalia", "variable"}
 Cada cierre llega con las variables de VARIABLES. El puntaje es el de Liu et al.: de 0 a 1; cuanto más alto, más
-distinto a los demás. Un cierre es distinto si es más raro que todos los cierres con los que aprendió el modelo.
-Medido con cierres simulados (10 variables, de 15 a 250 cierres): con el corte 0.5 del artículo se marcaban de 32 a
-75 % de los cierres normales, y con el 8 % de los cierres de antes, de 12 a 25 %; con este corte, de 0.5 a 9 %. La
-tolerancia de Configuración sigue siendo el control del dinero: la IA es una segunda opinión y no debe molestar.
+distinto a los demás. Un cierre es distinto si su puntaje pasa el percentil 95 de los puntajes de los cierres con los
+que aprendió (es más raro que 19 de cada 20 de ellos). Ese corte salió de la evaluación de los controles de la caja
+(evaluacion/evaluar_detectores.py), con un criterio escrito antes de ver los resultados: el que más descuadres ve con
+el cajón cuadrado sin marcar más de 2 cierres normales por mes. Con los 89 días reales de 2025 y descuadres
+simulados, la IA sola marca el 6.7 % de los cierres normales y ve el 19 % de esos descuadres (12.5 % que sin el
+descuadre no habría marcado); con el corte de antes (el cierre más raro de lo aprendido), 2.0 % y 5.9 %, y con el 0.5
+del artículo, 27.7 % y 52 %. Una regla simple (la variable más lejana, con el corte en lo más raro de lo aprendido)
+ve más si lo aprendido está limpio (33.5 %), pero un solo cierre con un descuadre que nadie vio entre lo aprendido la
+deja casi ciega (de 42.7 a 8.8 %) y el bosque no (de 30.4 a 37.3 %): por eso queda el bosque, que aprenderá solo
+cada noche, sin que alguien revise cada cierre. Su puntaje no crece con el monto (pasado lo más grande que aprendió, un
+faltante de Bs 20 y uno de Bs 40,000 dan lo mismo): cuánto falta lo dice la tolerancia de Configuración, que sigue
+siendo el control del dinero; la IA es una segunda opinión.
+
+Entrenar y opinar son funciones (entrenar_modelo, opiniones) que usan las rutas y también la evaluación de los
+controles de la caja (evaluacion/evaluar_detectores.py): lo que se evalúa es lo que corre.
 """
 
 import os
@@ -24,6 +35,7 @@ app = Flask(__name__)
 # Dónde se guarda el modelo entrenado (las pruebas usan otro archivo, para no tocar el de la caja)
 MODELO = os.environ.get("IA_CAJA_MODELO") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "modelo_caja.pkl")
 MINIMO_CIERRES = 15
+ARBOLES = 200
 
 # Las variables de un cierre. Salen de lo vendido y de lo que pasó en el turno (no de lo que debía haber en el cajón)
 VARIABLES = [
@@ -46,12 +58,61 @@ def vectorizar(cierre):
 
 def escala_robusta(columna):
     """La dispersión de una variable sin que la muevan los cierres raros: la desviación absoluta mediana (MAD)
-    llevada a la escala de una desviación estándar; si no varía, el rango intercuartil o 1."""
+    llevada a la escala de una desviación estándar. Si más de la mitad de los cierres tienen el mismo valor (casi
+    siempre cuadra justo, casi nunca hay descuentos ni anuladas), la MAD es 0: entonces el rango intercuartil y, si
+    también es 0, la desviación estándar, que mide en la unidad de la variable lo que varían los pocos cierres
+    distintos (antes era 1 sin unidad, y un faltante de Bs 400 no se veía al lado de Bs 2 de descuento). 1 solo si la
+    variable no cambió nunca. La desviación absoluta media, que también se usa cuando la MAD es 0, se probó y no se
+    usa: con un solo valor distinto entre muchos iguales se achica como 1/n (la estándar, como 1/raíz de n), y un valor
+    parecido saldría lejísimos; a cambio, un valor muy grande entre lo aprendido agranda más a la estándar."""
+    columna = np.asarray(columna, dtype=float)
     mad = 1.4826 * np.median(np.abs(columna - np.median(columna)))
     if mad > 0:
         return float(mad)
     q1, q3 = np.percentile(columna, [25, 75])
-    return float((q3 - q1) / 1.349) if q3 > q1 else 1.0
+    if q3 > q1:
+        return float((q3 - q1) / 1.349)
+    desviacion = float(np.std(columna))
+    return desviacion if desviacion > 0 else 1.0
+
+
+def corte_de(puntajes):
+    """Desde qué puntaje un cierre es distinto, a partir de los puntajes de los cierres con los que aprendió: su
+    percentil 95 (ver arriba por qué). Con el más raro de ellos, como antes, un solo cierre raro y legítimo subía el
+    corte para siempre."""
+    return float(np.quantile(puntajes, 0.95))
+
+
+def entrenar_modelo(x, semilla=42):
+    """El modelo aprendido de esos cierres (una fila por cierre, con las VARIABLES en orden): el bosque, el corte y,
+    para decir qué hizo distinto a un cierre, la mediana y la dispersión de cada variable."""
+    x = np.asarray(x, dtype=float)
+    modelo = IsolationForest(n_estimators=ARBOLES, contamination="auto", random_state=semilla).fit(x)
+    # score_samples es el puntaje de Liu et al. con el signo cambiado
+    puntajes = -modelo.score_samples(x)
+    return {"modelo": modelo, "variables": VARIABLES, "corte": corte_de(puntajes), "puntajes": puntajes.tolist(),
+            "mediana": np.median(x, axis=0).tolist(), "escala": [escala_robusta(x[:, i]) for i in range(x.shape[1])],
+            "cierres": len(x)}
+
+
+def opiniones(guardado, filas):
+    """Lo que dice el modelo de cada cierre (una fila por cierre, con sus VARIABLES en orden): el puntaje, si es
+    distinto (pasa el corte) y lo que más lo alejó de lo habitual: la variable más lejos de su mediana, medida en su
+    propia dispersión, con "+" si está por encima y "-" si está por debajo ("" si está justo en la mediana de todo)."""
+    x = np.array(filas, dtype=float)
+    puntajes = -guardado["modelo"].score_samples(x)
+    z = (x - np.array(guardado["mediana"])) / np.array(guardado["escala"])
+    respuesta = []
+    for puntaje, fila in zip(puntajes, z):
+        i = int(np.argmax(np.abs(fila)))
+        variable = VARIABLES[i] + ("+" if fila[i] > 0 else "-") if abs(fila[i]) > 0 else ""
+        respuesta.append((float(puntaje), float(puntaje) > guardado["corte"], variable))
+    return respuesta
+
+
+def opinion(guardado, valores):
+    """Lo que dice el modelo de un cierre (ver opiniones)."""
+    return opiniones(guardado, [valores])[0]
 
 
 def cargar():
@@ -74,12 +135,7 @@ def entrenar():
     historico = (request.get_json(force=True, silent=True) or {}).get("historico", [])
     if len(historico) < MINIMO_CIERRES:
         return jsonify({"status": False, "msg": f"Se necesitan al menos {MINIMO_CIERRES} cierres para entrenar (hay {len(historico)})."}), 400
-    x = np.array([vectorizar(c) for c in historico])
-    modelo = IsolationForest(n_estimators=200, contamination="auto", random_state=42).fit(x)
-    # El corte: el puntaje del cierre más raro de los que aprendió
-    corte = float(np.max(-modelo.score_samples(x)))
-    joblib.dump({"modelo": modelo, "variables": VARIABLES, "corte": corte, "mediana": np.median(x, axis=0).tolist(),
-                 "escala": [escala_robusta(x[:, i]) for i in range(x.shape[1])], "cierres": len(historico)}, MODELO)
+    joblib.dump(entrenar_modelo([vectorizar(c) for c in historico]), MODELO)
     return jsonify({"status": True, "msg": f"Modelo entrenado con {len(historico)} cierres.", "registros": len(historico)})
 
 
@@ -88,18 +144,8 @@ def evaluar():
     guardado = cargar()
     if guardado is None:
         return jsonify({"status": False, "msg": "El modelo todavía no está entrenado con estas variables."}), 400
-    x = np.array([vectorizar(request.get_json(force=True, silent=True) or {})])
-    # score_samples es el puntaje de Liu et al. con el signo cambiado
-    puntaje = float(-guardado["modelo"].score_samples(x)[0])
-    # Lo que más lo alejó de lo habitual: la variable más lejos de su mediana, medida en su propia dispersión
-    z = (x[0] - np.array(guardado["mediana"])) / np.array(guardado["escala"])
-    i = int(np.argmax(np.abs(z)))
-    return jsonify({
-        "status": True,
-        "es_anomalia": puntaje > guardado["corte"],
-        "score_anomalia": round(puntaje, 4),
-        "variable": VARIABLES[i] + ("+" if z[i] > 0 else "-") if abs(z[i]) > 0 else "",
-    })
+    puntaje, distinto, variable = opinion(guardado, vectorizar(request.get_json(force=True, silent=True) or {}))
+    return jsonify({"status": True, "es_anomalia": distinto, "score_anomalia": round(puntaje, 4), "variable": variable})
 
 
 if __name__ == "__main__":

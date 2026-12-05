@@ -59,9 +59,10 @@ class RevisionCierre
             if (empty($turno['ia_distinto'])) {
                 return null;
             }
-            // Solo la IA lo vio raro: se dice qué vio, y la verificación del turno muestra el resto
+            // Solo la IA lo vio raro: se dice lo que más se alejó de lo habitual (no es por qué lo marcó el bosque), y
+            // la verificación del turno muestra el resto
             $porque = self::queVioLaIA((string) ($turno['ia_variable'] ?? ''));
-            return ['texto' => "$cajon, pero la IA vio este cierre distinto a los habituales" . ($porque !== '' ? ": $porque" : '') . '.',
+            return ['texto' => "$cajon, pero la IA vio este cierre distinto a los habituales" . ($porque !== '' ? " (lo que más se aleja: $porque)" : '') . '.',
                     'mirar' => 'Mira la verificación del turno: si todo estaba bien, fue una falsa alarma.',
                     'ejemplo' => 'Por ejemplo: hubo una feria y se vendió más'];
         }
@@ -159,7 +160,7 @@ class RevisionCierre
             $lineas[] = ['que' => 'IA', 'texto' => 'No evaluó este cierre (el servicio no respondió, todavía no aprendió o hubo otra caja ese día)', 'estado' => 'sin_dato'];
         } elseif ($turno['ia_distinto']) {
             $porque = self::queVioLaIA((string) $turno['ia_variable']);
-            $lineas[] = ['que' => 'IA', 'texto' => 'Distinto a los habituales' . ($porque !== '' ? ": $porque" : ''), 'estado' => 'revisar'];
+            $lineas[] = ['que' => 'IA', 'texto' => 'Distinto a los habituales' . ($porque !== '' ? " (lo que más se aleja: $porque)" : ''), 'estado' => 'revisar'];
         } else {
             $lineas[] = ['que' => 'IA', 'texto' => 'Se parece a los cierres habituales', 'estado' => 'bien'];
         }
@@ -167,7 +168,9 @@ class RevisionCierre
         return array_map(fn(array $linea) => $linea + ['rotulo' => $rotulos[$linea['estado']]], $lineas);
     }
 
-    // Lo que hizo distinto al cierre según la IA, en palabras ("más ventas anuladas que de costumbre"); '' si no se sabe
+    // La variable que más se alejó de lo habitual (la que nombra la IA: la más lejos de su mediana, medida en su
+    // dispersión; no es lo que miró el bosque para decidir), en palabras ("más ventas anuladas que de costumbre"); ''
+    // si no se sabe
     public static function queVioLaIA(string $variable): string
     {
         if (!preg_match('/\A([a-z_]+)([+-])\z/', $variable, $m) || !isset(self::VARIABLES_IA[$m[1]])) {
