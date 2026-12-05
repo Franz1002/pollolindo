@@ -85,6 +85,32 @@ function diaDeLaSemana(fecha, largo) {
     return dias[new Date(Number(partes[1]), Number(partes[2]) - 1, Number(partes[3])).getDay()];
 }
 
+// ---------- Gráficas ----------
+// Las piezas que comparten las gráficas del sistema (Inicio: lo vendido cada día; Reportes: el pronóstico)
+
+// El eje de una gráfica: líneas en números redondos (1, 2 o 5 por una potencia de 10) y un techo
+// con aire arriba, para que el número del mejor día no se salga del dibujo
+function ejeDeLaGrafica(maximo) {
+    const bruto = Math.max(maximo, 1) / 4;
+    const potencia = Math.pow(10, Math.floor(Math.log10(bruto)));
+    const base = bruto / potencia;
+    const paso = Math.max(1, (base <= 1 ? 1 : (base <= 2 ? 2 : (base <= 5 ? 5 : 10))) * potencia);
+    const techo = Math.ceil(maximo * 1.12 / paso) * paso;
+    const marcas = [];
+    for (let marca = 0; marca <= techo; marca += paso) {
+        marcas.push(marca);
+    }
+    return { paso: paso, techo: techo, marcas: marcas };
+}
+
+// Una pieza de la gráfica, con su texto como texto (nunca como HTML)
+function crearPieza(etiqueta, clase, texto) {
+    const pieza = document.createElement(etiqueta);
+    if (clase) pieza.className = clase;
+    if (texto !== undefined) pieza.textContent = texto;
+    return pieza;
+}
+
 // ---------- Avisos ----------
 // Todos los avisos del sistema (SweetAlert2) se configuran aquí, una sola vez: botones en español y,
 // al abrirse, la pantalla de atrás no se mueve (por defecto la librería le cambia el alto a la página).
@@ -175,12 +201,16 @@ function marcarError(formulario, nombre, mensaje) {
 
 // Botón de una fila: un ícono y una palabra. "accion" es el nombre con el que crearTabla lo reconoce.
 // Con "quitar" va en color óxido (desactivar, dar de baja, eliminar). Con "motivoApagado" se ve
-// apagado y, al pulsarlo, explica por qué no se puede
+// apagado y, al pulsarlo, explica por qué no se puede. Con "clase", otra forma (por ejemplo "pendiente"), y con
+// "titulo", un texto que se lee al pasar el mouse
 function botonFila(icono, texto, accion, opciones) {
     const o = opciones || {};
-    return '<button type="button" class="btn-fila' + (o.quitar ? ' quitar' : '') + (o.motivoApagado ? ' apagado' : '') + '"'
+    const titulo = o.motivoApagado || o.titulo || '';
+    return '<button type="button" class="btn-fila' + (o.quitar ? ' quitar' : '') + (o.motivoApagado ? ' apagado' : '')
+        + (o.clase ? ' ' + escaparHtml(o.clase) : '') + '"'
         + ' data-accion="' + escaparHtml(accion) + '"'
-        + (o.motivoApagado ? ' aria-disabled="true" title="' + escaparHtml(o.motivoApagado) + '"' : '')
+        + (o.motivoApagado ? ' aria-disabled="true"' : '')
+        + (titulo ? ' title="' + escaparHtml(titulo) + '"' : '')
         + '><i class="mdi mdi-' + escaparHtml(icono) + '" aria-hidden="true"></i>' + escaparHtml(texto) + '</button>';
 }
 

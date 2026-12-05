@@ -1,6 +1,7 @@
 <?php
-// Ajustes del negocio y de esta instalación: las mesas, la tolerancia de la caja, los datos del negocio que salen
-// en el ticket y en los PDF, y la impresora de los tickets. Solo el administrador puede verlos y cambiarlos
+// Ajustes del negocio y de esta instalación: las mesas, la tolerancia de la caja, los días que tarda en llegar el
+// pollo pedido, los datos del negocio que salen en el ticket y en los PDF, y la impresora de los tickets. Solo el
+// administrador puede verlos y cambiarlos
 class Configuracion extends Controllers
 {
     public $views;
@@ -10,6 +11,9 @@ class Configuracion extends Controllers
     const MAX_MESAS = 60;
     // Tope de la tolerancia de la caja: más que esto ya no es un control
     const MAX_TOLERANCIA = 1000;
+    // Días que puede tardar en llegar el pollo pedido: el pronóstico mira 7 días adelante, y el pedido tiene que
+    // llegar dentro de ellos para saber cuánto pedir
+    const MAX_DIAS_PEDIDO = 5;
     // Los datos del negocio: cómo se llaman en la pantalla y cuántas letras entran (una o dos líneas del ticket)
     const DATOS_NEGOCIO = [
         'negocio_sucursal' => ['La sucursal', 40],
@@ -32,6 +36,8 @@ class Configuracion extends Controllers
         $data['numero_mesas'] = (int) $this->model->leerValor('numero_mesas', '15');
         $data['max_mesas'] = self::MAX_MESAS;
         $data['tolerancia_caja'] = $this->model->leerValor('tolerancia_caja', '5.00');
+        $data['dias_pedido'] = (int) $this->model->leerValor('pollo_dias_pedido', '2');
+        $data['max_dias_pedido'] = self::MAX_DIAS_PEDIDO;
         $data['negocio'] = $this->model->datosDelNegocio();
         $data['largos'] = array_map(fn($dato) => $dato[1], self::DATOS_NEGOCIO);
         // La impresora que se usa hoy; la lista de Windows la pide la pantalla aparte (tarda un segundo)
@@ -55,6 +61,17 @@ class Configuracion extends Controllers
             $this->responder(false, 'La tolerancia de la caja debe ser un monto entre 0 y ' . self::MAX_TOLERANCIA . ' Bs, por ejemplo 5.00.');
         }
         $valores = ['numero_mesas' => (string) (int) $texto, 'tolerancia_caja' => number_format((float) $tolerancia, 2, '.', '')];
+
+        // Los días que tarda en llegar el pollo pedido; si no llegan (una página abierta antes de este cambio),
+        // quedan como estaban
+        $diasPedido = null;
+        if (array_key_exists('pollo_dias_pedido', $_POST)) {
+            $diasPedido = is_string($_POST['pollo_dias_pedido']) ? trim($_POST['pollo_dias_pedido']) : '';
+            if (!ctype_digit($diasPedido) || (int) $diasPedido < 1 || (int) $diasPedido > self::MAX_DIAS_PEDIDO) {
+                $this->responder(false, 'Los días que tarda en llegar el pollo deben ser un número entre 1 y ' . self::MAX_DIAS_PEDIDO . '.');
+            }
+            $valores['pollo_dias_pedido'] = (string) (int) $diasPedido;
+        }
 
         // Los datos del negocio y la impresora son opcionales; si no llegan (una página abierta antes de este
         // cambio), quedan como estaban
@@ -83,7 +100,8 @@ class Configuracion extends Controllers
             $this->responder(false, 'No se pudo guardar la configuración. No cambió nada: inténtalo de nuevo.');
         }
         $this->responder(true, 'Vender muestra ' . (int) $texto . ' mesas y la caja acepta hasta '
-            . formatoBs((float) $tolerancia) . ' de diferencia sin revisar.');
+            . formatoBs((float) $tolerancia) . ' de diferencia sin revisar.'
+            . ($diasPedido !== null ? ' Inicio avisa que hay que pedir pollo con ' . ((int) $diasPedido === 1 ? '1 día' : (int) $diasPedido . ' días') . ' de anticipación.' : ''));
     }
 
     // Las impresoras instaladas en Windows, para elegir la de los tickets. Tarda alrededor de un segundo

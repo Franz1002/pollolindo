@@ -1,34 +1,13 @@
 // Inicio: dibuja la gráfica de lo vendido cada día con los datos que el servidor dejó en la página.
-// Los números de arriba y la tarjeta de Caja llegan ya escritos por el servidor.
+// Los números de arriba y la tarjeta de Caja llegan ya escritos por el servidor. El eje y las piezas de la
+// gráfica (ejeDeLaGrafica, crearPieza) están en comunes.js: los usa también la gráfica del pronóstico, en Reportes.
 
-
-// El eje de la gráfica: líneas en números redondos (1, 2 o 5 por una potencia de 10) y un techo
-// con aire arriba, para que el número del mejor día no se salga del dibujo
-function ejeDeLaGrafica(maximo) {
-    const bruto = Math.max(maximo, 1) / 4;
-    const potencia = Math.pow(10, Math.floor(Math.log10(bruto)));
-    const base = bruto / potencia;
-    const paso = Math.max(1, (base <= 1 ? 1 : (base <= 2 ? 2 : (base <= 5 ? 5 : 10))) * potencia);
-    const techo = Math.ceil(maximo * 1.12 / paso) * paso;
-    const marcas = [];
-    for (let marca = 0; marca <= techo; marca += paso) {
-        marcas.push(marca);
-    }
-    return { paso: paso, techo: techo, marcas: marcas };
-}
 
 // Lo que se lee de un día al pasar el mouse o al llegar con el teclado
 function textoDelDia(dia) {
     const ventas = Number(dia.ventas) || 0;
     return diaDeLaSemana(dia.fecha, true) + ' ' + formatoFecha(dia.fecha)
         + ' · ' + (ventas === 0 ? 'sin ventas' : (ventas === 1 ? '1 venta' : ventas + ' ventas'));
-}
-
-function crearPieza(etiqueta, clase, texto) {
-    const pieza = document.createElement(etiqueta);
-    if (clase) pieza.className = clase;
-    if (texto !== undefined) pieza.textContent = texto;
-    return pieza;
 }
 
 // Una barra por día, del más antiguo a hoy (el último). Solo llevan número encima hoy y el mejor
