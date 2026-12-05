@@ -81,3 +81,4 @@ INSERT IGNORE INTO `articulo` (`id_articulo`, `tipo`, `menu_id`) VALUES (17,'beb
 -- Configuración inicial. El dueño la cambia desde la pantalla Configuración.
 INSERT IGNORE INTO `configuracion` (`clave`, `valor`, `descripcion`) VALUES ('numero_mesas','15','Cantidad de mesas que se muestran en Vender');
 INSERT IGNORE INTO `configuracion` (`clave`, `valor`, `descripcion`) VALUES ('tolerancia_caja','5.00','Diferencia en Bs que se acepta al cerrar la caja sin marcarla para revisar');
+INSERT IGNORE INTO `configuracion` (`clave`, `valor`, `descripcion`) VALUES ('pollo_dias_pedido','2','Días que tarda en llegar el pollo pedido: Inicio avisa con esa anticipación');

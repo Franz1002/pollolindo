@@ -19,10 +19,10 @@ require 'Helpers/Helpers.php';
 require 'Libraries/Core/Autoload.php';
 require 'Models/ConfiguracionModel.php';
 
-// Las tablas de una instalación al día (01_estructura.sql, con todas las migraciones hasta la 09)
+// Las tablas de una instalación al día (01_estructura.sql, con todas las migraciones hasta la 11)
 const TABLAS = ['articulo', 'caja', 'categoria', 'cliente', 'configuracion', 'detalle_venta', 'historial_precio', 'intento_login',
-    'menu', 'movimiento_inventario', 'salida_caja', 'ticket', 'tipo', 'usuario', 'venta'];
-const LLAVES = 22;
+    'menu', 'movimiento_inventario', 'pronostico', 'salida_caja', 'ticket', 'tipo', 'usuario', 'venta'];
+const LLAVES = 23;
 const INTERCALACION = 'utf8mb4_spanish_ci';
 
 $cuenta = ['bien' => 0, 'OJO' => 0, 'FALTA' => 0];
@@ -118,12 +118,14 @@ if ($pdo) {
         '07' => str_contains($motivos, "'gasto'") && !str_contains($motivos, "'compra'"),
         '08' => $existe('articulo') && $existe('movimiento_inventario') && $existe('menu', 'presas'),
         '09' => $existe('usuario', 'cambiar_clave') && !$existe('usuario', 'email'),
+        '10' => $existe('pronostico'),
+        '11' => $existe('caja', 'revision') && $existe('caja', 'pronostico_noche'),
     ];
     $pendientes = array_keys(array_filter($migraciones, fn($aplicada) => !$aplicada));
     if ($pendientes) {
         linea('FALTA', 'Migraciones sin correr: ' . implode(', ', $pendientes) . ' (base de datos/migraciones/, en orden y después de respaldar)');
     } else {
-        linea('bien', 'Al día con la última migración (09, usuarios)');
+        linea('bien', 'Al día con la última migración (11, revisión de los cierres)');
     }
 
     // Permisos del usuario del sistema: los que necesita y ninguno más
@@ -200,6 +202,48 @@ if ($pdo && $problemaCarpeta === '') {
 $programado = Respaldo::programado();
 linea($programado === true ? 'bien' : ($programado === false ? 'FALTA' : 'OJO'), $programado === true ? 'Se hace solo todos los días (tarea de Windows "' . Respaldo::TAREA . '")'
     : ($programado === false ? 'Falta programar el respaldo diario: herramientas\programar_respaldo.ps1' : 'No se pudo preguntar a Windows por la tarea del respaldo'));
+
+parte('Pronóstico del pollo');
+// Lo calcula cada mañana ia_caja/pronosticar.py con el modelo Chronos-2, en esta PC y sin internet. Sin el pronóstico el
+// sistema funciona igual (Inicio sigue con la regla de los últimos 7 días): por eso lo que falte aquí es OJO, no FALTA
+require 'Libraries/IA/Pronostico.php';
+$carpetaModelo = CARPETA_MODELOS_IA . '/' . Pronostico::MODELO;
+$hayPython = is_file(PYTHON_IA);
+$hayModelo = is_file($carpetaModelo . '/model.safetensors') && is_file($carpetaModelo . '/config.json');
+if (!$hayPython) {
+    linea('OJO', 'No está el Python de la IA: ' . PYTHON_IA . ' ("python_ia" en config.local.php). Sin él no hay pronóstico: Inicio sigue con la regla de los últimos 7 días');
+}
+if (!$hayModelo) {
+    linea('OJO', 'No está el modelo Chronos-2 en ' . $carpetaModelo . ' ("carpeta_modelos_ia" en config.local.php). Sin él no hay pronóstico: Inicio sigue con la regla de los últimos 7 días');
+}
+if ($hayPython && $hayModelo) {
+    // Que ese Python tenga las librerías del pronóstico (cargarlas tarda unos segundos)
+    $proceso = proc_open([PYTHON_IA, '-I', '-c', 'import chronos, numpy, pandas, torch'], [0 => ['file', 'NUL', 'r'], 1 => ['file', 'NUL', 'w'], 2 => ['pipe', 'w']],
+        $tuberias, null, null, ['bypass_shell' => true]);
+    $errores = is_resource($proceso) ? trim((string) stream_get_contents($tuberias[2])) : 'no se pudo abrir';
+    $codigo = is_resource($proceso) ? proc_close($proceso) : -1;
+    $ultimaLinea = $errores === '' ? 'terminó con el código ' . $codigo : trim((string) array_slice(preg_split('/\R/', $errores), -1)[0]);
+    linea($codigo === 0 ? 'bien' : 'OJO', $codigo === 0 ? 'Modelo Chronos-2 en ' . $carpetaModelo . ' (' . Respaldo::tamano((int) filesize($carpetaModelo . '/model.safetensors'))
+        . ') y el Python de la IA con sus librerías' : 'Al Python de la IA (' . PYTHON_IA . ') le faltan las librerías del pronóstico: ' . $ultimaLinea);
+}
+if ($pdo) {
+    $datosPronostico = new PronosticoModel();
+    $hoy = $datosPronostico->hoy();
+    $faltan = Pronostico::diasQueFaltan($datosPronostico->primeraVenta(), date('Y-m-d', strtotime("$hoy -1 day")));
+    $estado = Pronostico::estado();
+    if ($faltan > 0) {
+        linea('bien', 'Todavía no hay pronóstico: ' . Pronostico::textoDeFaltan($faltan) . ' (empieza solo)');
+    } elseif (Pronostico::aviso($estado, $hoy, $faltan) === '') {
+        linea('bien', 'Último cálculo: ' . formatoFecha($estado['bien']) . ', con las ventas hasta el ' . substr(formatoFecha($estado['noche']), 0, 10));
+    } elseif ($estado['fallo'] !== '' && $estado['fallo'] > $estado['bien']) {
+        linea('OJO', 'El último cálculo (' . formatoFecha($estado['fallo']) . ') no se hizo: ' . $estado['motivo'] . ' (en el sistema: Reportes, Pronóstico, "Calcular ahora")');
+    } else {
+        linea('OJO', 'No hay pronóstico de anoche ni de anteanoche (en el sistema: Reportes, Pronóstico, "Calcular ahora")');
+    }
+}
+$programado = Pronostico::programado();
+linea($programado === true ? 'bien' : 'OJO', $programado === true ? 'Se calcula solo cada mañana (tarea de Windows "' . Pronostico::TAREA . '")'
+    : ($programado === false ? 'Falta programar el pronóstico de cada mañana: herramientas\programar_pronostico.ps1' : 'No se pudo preguntar a Windows por la tarea del pronóstico'));
 
 parte('Impresora de tickets');
 if ($pdo) {

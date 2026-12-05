@@ -122,8 +122,14 @@ CREATE TABLE IF NOT EXISTS `caja` (
   `diferencia` DECIMAL(10,2) DEFAULT NULL COMMENT 'Declarado menos esperado',
   `tolerancia` DECIMAL(10,2) DEFAULT NULL COMMENT 'Diferencia en Bs que se aceptaba sin revisar al cerrar; vacía en los cierres de antes (regla del 15 %)',
   `score_anomalia` DECIMAL(6,4) DEFAULT NULL COMMENT 'Puntaje del modelo de IA; NULL si no respondió',
+  `ia_variable` VARCHAR(40) DEFAULT NULL COMMENT 'Lo que más alejó el cierre de lo habitual según la IA: la variable y + (más que de costumbre) o - (menos)',
+  `pronostico_noche` DATE DEFAULT NULL COMMENT 'Con el pronóstico de qué noche se compararon las presas vendidas al cerrar; vacía si no se pudo comparar',
   `es_anomalia` BOOLEAN DEFAULT 0,
   `motivo_anomalia` VARCHAR(255) DEFAULT NULL,
+  `revision` ENUM('cierto','falsa') DEFAULT NULL COMMENT 'Lo que dijo el administrador al revisarlo: cierto (faltó o sobró dinero, o algo se anotó mal) o falsa (falsa alarma)',
+  `revision_nota` VARCHAR(200) DEFAULT NULL COMMENT 'Qué pasó, en palabras del administrador (opcional)',
+  `revisada_por` INT DEFAULT NULL COMMENT 'Quién lo revisó',
+  `fecha_revision` DATETIME DEFAULT NULL COMMENT 'Cuándo se revisó',
   `estado` ENUM('abierta','cerrada') DEFAULT 'abierta',
   `cerrado_por` INT DEFAULT NULL,
   `abierta_de` INT GENERATED ALWAYS AS (CASE WHEN `estado` = 'abierta' THEN `usuario_id` END) VIRTUAL COMMENT 'Quién la tiene abierta: la base no admite dos cajas abiertas de la misma persona',
@@ -131,8 +137,13 @@ CREATE TABLE IF NOT EXISTS `caja` (
   UNIQUE KEY `uq_caja_abierta_de` (`abierta_de`),
   KEY `idx_caja_usuario` (`usuario_id`),
   KEY `idx_caja_cerrado_por` (`cerrado_por`),
+  KEY `idx_caja_revisada_por` (`revisada_por`),
   CONSTRAINT `fk_caja_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuario` (`id`),
-  CONSTRAINT `fk_caja_cerrado_por` FOREIGN KEY (`cerrado_por`) REFERENCES `usuario` (`id`)
+  CONSTRAINT `fk_caja_cerrado_por` FOREIGN KEY (`cerrado_por`) REFERENCES `usuario` (`id`),
+  CONSTRAINT `fk_caja_revisada_por` FOREIGN KEY (`revisada_por`) REFERENCES `usuario` (`id`),
+  -- Un cierre se revisa solo si está cerrado y quedó para revisar, y la revisión dice quién y cuándo
+  CONSTRAINT `chk_caja_revision` CHECK (`revision` IS NULL OR (`estado` = 'cerrada' AND `es_anomalia` = 1
+    AND `revisada_por` IS NOT NULL AND `fecha_revision` IS NOT NULL))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
 
 -- ---------------------------------------------------------------------
@@ -284,6 +295,35 @@ CREATE TABLE IF NOT EXISTS `movimiento_inventario` (
   CONSTRAINT `chk_movimiento_costo` CHECK ((`tipo` = 'compra' AND `costo_total` IS NOT NULL AND `costo_total` > 0) OR (`tipo` <> 'compra' AND `costo_total` IS NULL)),
   CONSTRAINT `chk_movimiento_venta` CHECK ((`tipo` IN ('venta', 'anulacion') AND `venta_id` IS NOT NULL) OR (`tipo` NOT IN ('venta', 'anulacion') AND `venta_id` IS NULL)),
   CONSTRAINT `chk_movimiento_sobrante` CHECK ((`motivo` IS NOT NULL AND `motivo` = 'sobrante' AND `caja_id` IS NOT NULL) OR ((`motivo` IS NULL OR `motivo` <> 'sobrante') AND `caja_id` IS NULL))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- ---------------------------------------------------------------------
+-- Pronóstico del pollo: cada mañana, las presas que se venderán en cada uno de los 7 días siguientes, con lo
+-- vendido hasta la noche anterior. chronos2 es el modelo Chronos-2 (con su rango y cuánto conviene preparar);
+-- regla7, el promedio de los últimos 7 días, para comparar. Lo de una noche solo se reemplaza si se vuelve
+-- a calcular esa misma noche: así se mide cuánto se equivocó cada uno
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `pronostico` (
+  `id_pronostico` INT NOT NULL AUTO_INCREMENT,
+  `noche` DATE NOT NULL COMMENT 'El último día de ventas que conoció el pronóstico (se calcula a la mañana siguiente)',
+  `fecha` DATE NOT NULL COMMENT 'El día pronosticado',
+  `metodo` ENUM('chronos2','regla7') NOT NULL COMMENT 'chronos2: el modelo Chronos-2; regla7: el promedio de los últimos 7 días, para comparar',
+  `p10` DECIMAL(7,1) DEFAULT NULL COMMENT 'Presas: 1 de cada 10 días se vende menos (solo chronos2)',
+  `p50` DECIMAL(7,1) NOT NULL COMMENT 'Presas: lo más probable',
+  `p90` DECIMAL(7,1) DEFAULT NULL COMMENT 'Presas: 1 de cada 10 días se vende más (solo chronos2)',
+  `nivel` DECIMAL(3,2) DEFAULT NULL COMMENT 'El nivel con el que se calculó cuánto preparar, de 0.50 a 0.90 (solo chronos2)',
+  `preparar` DECIMAL(7,1) DEFAULT NULL COMMENT 'Presas a ese nivel: lo que conviene tener listo para vender (solo chronos2)',
+  `personal` DECIMAL(6,1) NOT NULL DEFAULT 0.0 COMMENT 'Presas por día del almuerzo y la cena del personal (promedio de la semana anterior)',
+  `calculado` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Cuándo se calculó',
+  PRIMARY KEY (`id_pronostico`),
+  UNIQUE KEY `uq_pronostico` (`noche`, `fecha`, `metodo`),
+  KEY `idx_pronostico_fecha` (`fecha`, `metodo`, `noche`),
+  CONSTRAINT `chk_pronostico_fecha` CHECK (`fecha` > `noche`),
+  CONSTRAINT `chk_pronostico_metodo` CHECK (
+    (`metodo` = 'chronos2' AND `p10` IS NOT NULL AND `p90` IS NOT NULL AND `nivel` IS NOT NULL AND `preparar` IS NOT NULL
+      AND `p10` >= 0 AND `p10` <= `p50` AND `p50` <= `preparar` AND `preparar` <= `p90` AND `nivel` BETWEEN 0.50 AND 0.90)
+    OR (`metodo` = 'regla7' AND `p10` IS NULL AND `p90` IS NULL AND `nivel` IS NULL AND `preparar` IS NULL AND `p50` >= 0)),
+  CONSTRAINT `chk_pronostico_personal` CHECK (`personal` >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
 
 -- ---------------------------------------------------------------------
