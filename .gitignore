@@ -1,5 +1,6 @@
-# Entorno y modelo de la IA
+# Entorno y modelos de la IA
 ia_caja/venv/
+ia_caja/modelos/
 __pycache__/
 ia_caja/*.pkl
 

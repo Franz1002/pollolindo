@@ -156,7 +156,8 @@ la carpeta `D:\respaldos-chickenlindo` a otro lugar (tu laptop o un disco extern
 
 En el sistema, con el administrador:
 
-1. **Configuración** → "Datos del negocio": sucursal, dirección y teléfono para pedidos. **Guardar**.
+1. **Configuración** → "Datos del negocio": sucursal, dirección y teléfono para pedidos; y en "Pollo", cuántos días
+   tarda en llegar el pollo que se pide al proveedor (con esa anticipación avisa Inicio que hay que pedir). **Guardar**.
 2. La impresora de los tickets:
    - En Windows: Configuración → **Bluetooth y dispositivos** → **Impresoras y escáneres** → la impresora →
      **Propiedades de impresora** → pestaña **Compartir** → marca **Compartir esta impresora** y ponle un
@@ -185,7 +186,8 @@ C:\xampp\php\php.exe herramientas\comprobar_instalacion.php
 
 Revisa todo lo anterior (solo mira, no cambia nada). Cada línea dice **bien**, **OJO** (conviene mirarlo) o
 **FALTA** (hay que arreglarlo antes de usar el sistema), y al lado qué hacer. Al terminar la instalación
-tiene que decir "todo bien". Si los respaldos quedaron en la misma unidad que la base (por ejemplo los dos en
+tiene que decir "todo bien", salvo "Pronóstico del pollo" mientras no esté la IA (mira "El pronóstico del
+pollo", más abajo). Si los respaldos quedaron en la misma unidad que la base (por ejemplo los dos en
 `C:`), dice OJO: ahí, la copia semanal del paso 8 es la que protege los datos.
 
 ---
@@ -229,6 +231,31 @@ después de ese respaldo (las ventas de después también).
    (con el nombre del respaldo elegido).
 5. La revisión del paso 10, y abre el sistema.
 
+## El pronóstico del pollo
+
+Inicio dice cuántos pollos preparar cada día y cuándo pedir más, y Reportes → **Pronóstico** compara lo
+pronosticado con lo vendido. Lo calcula cada mañana la IA de esta PC (el modelo Chronos-2, sin internet) con
+las ventas hasta la noche anterior, desde que hay 14 días de ventas.
+
+La IA (Python y el modelo, carpeta `ia_caja`) todavía no se instala con esta guía: llega con su paso. Mientras
+tanto el sistema funciona igual: Inicio calcula para cuántos días alcanza el pollo al ritmo de los últimos 7
+días, la revisión del paso 10 dice OJO en "Pronóstico del pollo" y, desde el día 15 de ventas, Inicio muestra
+"Revisar el pronóstico". El cierre de caja usa la tolerancia que se pone en Configuración.
+
+Cuando la IA esté instalada:
+
+1. En `Config\config.local.php`, si no están dentro de `ia_caja`: dónde está el Python de la IA (`python_ia`) y
+   la carpeta de los modelos (`carpeta_modelos_ia`, la que tiene adentro la carpeta `chronos-2`).
+2. En PowerShell, dentro de `C:\xampp\htdocs\pollo`, con la cuenta de Windows que se usa todos los días en el
+   local:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File herramientas\programar_pronostico.ps1
+   ```
+
+   Calcula un pronóstico de prueba y programa uno todos los días a las 06:00 (para otra hora, `-Hora 07:30`).
+   Si a esa hora la PC está apagada, se calcula apenas se prenda.
+3. La revisión del paso 10: en "Pronóstico del pollo" todo tiene que decir **bien**.
 ## Si algo falla
 
 | Qué pasa | Qué hacer |
@@ -238,13 +265,11 @@ después de ese respaldo (las ventas de después también).
 | No salen los tickets | Revisa que la impresora esté prendida y con papel. En **Configuración**, **Probar**; si hay papeles esperando, cancélalos desde ahí. |
 | Inicio dice "Revisar la hora de la PC" | Corrige la hora de Windows (paso 3). |
 | Inicio avisa que el respaldo es viejo | La PC estaba apagada a la hora del respaldo: **Respaldos** → **Respaldar ahora**. |
+| Inicio dice "Revisar el pronóstico" | **Reportes** → **Pronóstico**: la línea de arriba dice por qué no se calculó. Si la PC estuvo apagada, **Calcular ahora**. Si falta la IA, mira "El pronóstico del pollo". |
 | Una cajera olvidó su clave | El administrador, en **Usuarios** → **Editar**, le pone una contraseña temporal nueva. Al entrar con ella, elige la suya. |
 | El administrador olvidó su clave y no hay otro | En PowerShell, en la carpeta del sistema: `..\..\php\php.exe "base de datos\instalacion\crear_admin.php"`. Escribe su cédula y una contraseña temporal; al entrar con ella, elige la suya. |
 | Alguien dejó de trabajar en el local | **Usuarios** → **Dar de baja**. Ya no puede entrar y, si tenía el sistema abierto, se le cierra. Sus ventas y cierres se conservan. Si tiene una caja abierta, el sistema no lo deja: primero esa persona cierra su caja. Si ya no está, ponle una contraseña temporal nueva (así no puede entrar) y avisa a quien instaló el sistema. |
 | Al entrar dice "Tu contraseña cambió" | Alguien le puso una contraseña temporal (o la cambió desde otra PC): entra con la nueva. |
-
-El servicio de IA (carpeta `ia_caja`) todavía no se instala: llega con su módulo. Mientras tanto, el cierre de
-caja usa la tolerancia que se pone en Configuración.
 
 ---
 

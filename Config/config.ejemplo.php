@@ -15,6 +15,10 @@ return [
 
 	// Servicio de IA de caja (ia_caja/app.py). Normalmente no hace falta cambiarlo
 	'url_servicio_ia' => 'http://127.0.0.1:5001',
+	// Pronóstico del pollo: el Python del entorno de la IA y la carpeta donde están los modelos (con la
+	// subcarpeta chronos-2). Si no se ponen, se usan ia_caja/venv/Scripts/python.exe y ia_caja/modelos
+	// 'python_ia' => 'C:/xampp/htdocs/pollo/ia_caja/venv/Scripts/python.exe',
+	// 'carpeta_modelos_ia' => 'C:/xampp/htdocs/pollo/ia_caja/modelos',
 
 	// Respaldo de la base: carpeta donde se guardan, fuera de la carpeta del sistema (mejor en otra unidad).
 	// Tiene que existir. Se usan barras normales, también en Windows

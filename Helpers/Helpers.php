@@ -148,6 +148,17 @@
         return $dias[(int) date('w', $momento)] . ' ' . date('j', $momento) . ' de ' . $meses[(int) date('n', $momento)] . ' de ' . date('Y', $momento);
     }
 
+    // El día de la semana de una fecha "AAAA-MM-DD": "Sáb" o, con $largo, "Sábado" ('' si no es una fecha).
+    // La misma regla que diaDeLaSemana de comunes.js
+    function diaDeLaSemana(?string $fecha, bool $largo = false): string
+    {
+        if ($fecha === null || !preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $fecha, $partes)) {
+            return '';
+        }
+        $dias = $largo ? ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'] : ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+        return $dias[(int) date('w', mktime(12, 0, 0, (int) $partes[2], (int) $partes[3], (int) $partes[1]))];
+    }
+
     // Para qué se sacó dinero del cajón: el valor que guarda la base y cómo se dice en las pantallas y en los papeles.
     // Un gasto es una compra o un pago del local (en qué, lo dice el detalle de la salida)
     function motivosDeSalida(): array

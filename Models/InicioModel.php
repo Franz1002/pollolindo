@@ -68,12 +68,16 @@ class InicioModel extends Mysql
     }
 
     // El último cierre de caja: cuándo fue, quién cerró, la diferencia entre lo contado y lo
-    // esperado, y si quedó marcado para revisar. Devuelve null si todavía no se cerró ninguna caja.
+    // esperado, y si quedó marcado para revisar. Además, hace cuántos días se abrió esa caja y si
+    // tuvo ventas (para saber si con ese cierre terminó el día) y, si ya se revisó, cómo quedó y qué pasó.
+    // Devuelve null si todavía no se cerró ninguna caja.
     public function ultimoCierre()
     {
         $sql = "SELECT c.id_caja, c.fecha_cierre,
                        DATEDIFF(CURDATE(), DATE(c.fecha_cierre)) AS hace_dias,
-                       c.diferencia, c.es_anomalia, c.motivo_anomalia,
+                       DATEDIFF(CURDATE(), DATE(c.fecha_apertura)) AS abierta_hace_dias,
+                       EXISTS (SELECT 1 FROM venta v WHERE v.caja_id = c.id_caja) AS vendio,
+                       c.diferencia, c.es_anomalia, c.motivo_anomalia, c.revision, c.revision_nota,
                        CONCAT(u.nombre, ' ', u.apellido) AS cerro
                 FROM caja c
                 LEFT JOIN usuario u ON u.id = COALESCE(c.cerrado_por, c.usuario_id)
@@ -84,13 +88,13 @@ class InicioModel extends Mysql
         return $filas ? $filas[0] : null;
     }
 
-    // Los cierres de hoy y de ayer que quedaron para revisar: cuántos son y hace cuántos días fue el más nuevo
-    // (0 = hoy, 1 = ayer)
+    // Los cierres de hoy y de ayer que quedaron para revisar y todavía nadie revisó: cuántos son y hace cuántos días
+    // fue el más nuevo (0 = hoy, 1 = ayer)
     public function cierresParaRevisar()
     {
         $sql = "SELECT COUNT(*) AS cuantos, MIN(DATEDIFF(CURDATE(), DATE(fecha_cierre))) AS hace_dias
                 FROM caja
-                WHERE estado = 'cerrada' AND es_anomalia = 1 AND fecha_cierre >= CURDATE() - INTERVAL 1 DAY";
+                WHERE estado = 'cerrada' AND es_anomalia = 1 AND revision IS NULL AND fecha_cierre >= CURDATE() - INTERVAL 1 DAY";
         return $this->select_all($sql)[0];
     }
 

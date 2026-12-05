@@ -47,6 +47,19 @@
                     </div>
                   </fieldset>
 
+                  <fieldset class="seccion-formulario">
+                    <legend class="pantalla-seccion">Pollo</legend>
+                    <div class="form-group">
+                      <label for="pollo_dias_pedido">Días que tarda en llegar el pollo pedido</label>
+                      <input type="number" id="pollo_dias_pedido" name="pollo_dias_pedido"
+                        min="1" max="<?= (int) $data['max_dias_pedido']; ?>" step="1"
+                        value="<?= (int) $data['dias_pedido']; ?>" required class="form-control campo-corto">
+                      <small class="text-muted">
+                        Con el pronóstico, Inicio avisa que hay que pedir pollo con esta anticipación. Máximo <?= (int) $data['max_dias_pedido']; ?>.
+                      </small>
+                    </div>
+                  </fieldset>
+
                   <fieldset class="seccion-formulario" id="impresora-tickets">
                     <legend class="pantalla-seccion">Impresora de tickets</legend>
                     <div class="form-group">

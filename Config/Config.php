@@ -48,6 +48,11 @@
 	define('NOMBRE_IMPRESORA', (string) ($configLocal['impresora'] ?? ''));
 	define('URL_SERVICIO_IA', rtrim($configLocal['url_servicio_ia'] ?? 'http://127.0.0.1:5001', '/'));
 
+	// El pronóstico del pollo (ia_caja/pronosticar.py): el Python del entorno de la IA y la carpeta de los modelos
+	// (cada modelo en su subcarpeta, por ejemplo chronos-2). Si no se dice nada, los dos están dentro de ia_caja
+	define('PYTHON_IA', trim((string) ($configLocal['python_ia'] ?? str_replace('\\', '/', dirname(__DIR__)) . '/ia_caja/venv/Scripts/python.exe')));
+	define('CARPETA_MODELOS_IA', rtrim(trim((string) ($configLocal['carpeta_modelos_ia'] ?? str_replace('\\', '/', dirname(__DIR__)) . '/ia_caja/modelos')), '/\\'));
+
 	// Respaldo de la base: la carpeta donde se guardan (fuera del sistema; mejor en otra unidad, por ejemplo D:)
 	// y el programa que los saca, el mysqldump del propio servidor MySQL
 	define('CARPETA_RESPALDOS', trim((string) ($configLocal['carpeta_respaldos'] ?? '')));
