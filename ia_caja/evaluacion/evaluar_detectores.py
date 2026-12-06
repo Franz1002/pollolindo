@@ -266,7 +266,7 @@ def con_descuadre(c, tipo, monto):
 
 
 def variables(c):
-    """Las variables de un cierre como las arma el sistema (Caja::variablesIA), en el orden del servicio."""
+    """Las variables de un cierre como las arma el sistema (IACaja::variables), en el orden del servicio."""
     tickets, vendido = int(c["cantidad_tickets"]), float(c["total_vendido"])
     efectivo = redondear(vendido - float(c["ventas_qr"]), 2)
     p50 = float(c["p50"]) if c["p50"] is not None else 0.0

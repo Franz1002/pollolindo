@@ -11,7 +11,7 @@
                             <?php // Para mirar hoy: solo sale si hay algo; cada aviso lleva a donde se mira o se resuelve
                             if ($data['avisos']) {
                                 $iconos = ['hora' => 'mdi-clock-alert-outline', 'caja' => 'mdi-cash-register', 'pollo' => 'mdi-fridge-outline', 'pedir' => 'mdi-cart-outline',
-                                    'bebidas' => 'mdi-cup', 'respaldo' => 'mdi-database-export', 'pronostico' => 'mdi-chart-line', 'sobrante' => 'mdi-food-variant']; ?>
+                                    'bebidas' => 'mdi-cup', 'respaldo' => 'mdi-database-export', 'pronostico' => 'mdi-chart-line', 'ia' => 'mdi-brain', 'sobrante' => 'mdi-food-variant']; ?>
                                 <section class="para-mirar" aria-label="Para mirar hoy">
                                     <span class="rotulo" aria-hidden="true">Para mirar hoy</span>
                                     <?php foreach ($data['avisos'] as $aviso) { ?>

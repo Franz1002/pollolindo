@@ -228,8 +228,8 @@ class Inicio extends Controllers
 
     // "Para mirar hoy": lo que pide atención, en este orden: la hora de la PC, los cierres de hoy y de ayer que
     // quedaron para revisar, las cajas abiertas de un día anterior, el pollo (y si hay que pedirlo), las bebidas, el
-    // respaldo de la base, el pronóstico y lo que sobró ayer. Cada aviso lleva a donde se mira o se resuelve;
-    // "alerta" es para los que piden hacer algo (el sobrante de ayer solo informa)
+    // respaldo de la base, el pronóstico, la IA de la caja y lo que sobró ayer. Cada aviso lleva a donde se mira o se
+    // resuelve; "alerta" es para los que piden hacer algo (el sobrante de ayer solo informa)
     private function paraMirarHoy(array $cajas, array $pollo): array
     {
         $avisos = [];
@@ -274,6 +274,13 @@ class Inicio extends Controllers
         // El pronóstico: el último cálculo falló, o no hay uno de anoche ni de anteanoche
         if ($pollo['pronostico'] !== '') {
             $avisos[] = ['tipo' => 'pronostico', 'texto' => $pollo['pronostico'], 'enlace' => '/reportes/rventas#pronostico', 'alerta' => true];
+        }
+        // La IA de la caja: no pudo aprender la última vez, o la tarea de cada mañana no corre desde antes de anteayer.
+        // Reportes, arriba de la lista de arqueos, dice por qué y qué hacer
+        require_once __DIR__ . '/../Libraries/IA/IACaja.php';
+        $ia = IACaja::aviso(IACaja::estado(), (new CajaModel())->cierresParaAprender(), substr($horas['ahora'], 0, 10));
+        if ($ia !== '') {
+            $avisos[] = ['tipo' => 'ia', 'texto' => $ia, 'enlace' => '/reportes/rventas#arqueos', 'alerta' => true];
         }
         if ($pollo['sobro_ayer'] > 0) {
             $texto = 'Ayer ' . ($pollo['sobro_ayer'] === 1 ? 'sobró ' : 'sobraron ') . formatoCantidad($pollo['sobro_ayer'], 'pollo', false, true);

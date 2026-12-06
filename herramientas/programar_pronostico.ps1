@@ -2,13 +2,18 @@
   Programa en Windows el pronóstico diario del pollo de Chicken Lindo.
 
   Crea (o reemplaza) la tarea "Chicken Lindo - pronóstico diario", que corre herramientas\pronosticar.php con el
-  PHP de XAMPP todos los días a la hora pedida (06:00 si no se dice otra): pronostica los 7 días siguientes con las
+  PHP de XAMPP todos los días a la hora pedida (si no se dice otra, la que ya tenía la tarea, o las 06:00 la primera
+  vez; así volver a correrlo al actualizar el sistema no cambia la hora): pronostica los 7 días siguientes con las
   ventas hasta la noche anterior. Si a esa hora la PC está apagada, se calcula apenas se vuelva a prender. La tarea
   corre con el usuario de Windows que la programa, mientras su sesión está abierta: no pide ninguna clave.
 
-  Antes de programarla calcula un pronóstico de prueba (tarda alrededor de un minuto): si no sale (por ejemplo, falta
-  el modelo o el Python de la IA), dice por qué y no programa nada. Si todavía faltan días de ventas para el primer
-  pronóstico, lo dice y la programa igual: empezará solo cuando lleguen.
+  Antes de programarla calcula un pronóstico de prueba (tarda uno o dos minutos; si la IA de la caja ya tiene cierres
+  para aprender y su servicio no responde, hasta un minuto y medio más): si no sale (por ejemplo, falta el modelo o el
+  Python de la IA), dice por qué y no programa nada. Si todavía faltan días de ventas para el primer pronóstico, lo
+  dice y la programa igual: empezará solo cuando lleguen. La misma tarea le enseña cada mañana a la IA de la caja (así
+  que la prueba también le enseña: es la forma de que vuelva a aprender el mismo día): si en la prueba el pronóstico
+  sale pero la IA de la caja no aprende (por ejemplo, su servicio no anda), lo dice y la programa igual. En el
+  Programador de tareas, ese caso se ve como "0x2" (no quiere decir que falte un archivo).
 
   Uso, en PowerShell, desde la carpeta del sistema (por ejemplo C:\xampp\htdocs\pollo):
     powershell -ExecutionPolicy Bypass -File herramientas\programar_pronostico.ps1
@@ -17,7 +22,7 @@
     powershell -ExecutionPolicy Bypass -File herramientas\programar_pronostico.ps1 -Quitar    (borra la tarea)
 #>
 param(
-    [string]$Hora = '06:00',
+    [string]$Hora = '',
     [switch]$Probar,
     [switch]$Quitar
 )
@@ -44,6 +49,14 @@ if ($Quitar) {
     exit 0
 }
 
+# Sin -Hora: la que ya tenía la tarea (su inicio dice, por ejemplo, 2026-12-05T07:30:00) o, la primera vez, las 06:00
+if (-not $Hora) {
+    $Hora = '06:00'
+    $anterior = Get-ScheduledTask -TaskName $tarea -ErrorAction SilentlyContinue
+    if ($anterior -and $anterior.Triggers.Count -gt 0 -and $anterior.Triggers[0].StartBoundary -match 'T(\d{2}:\d{2})') {
+        $Hora = $Matches[1]
+    }
+}
 if ($Hora -notmatch '^([01]\d|2[0-3]):[0-5]\d$') {
     Terminar "La hora tiene que escribirse con dos cifras y dos puntos, por ejemplo 06:00 o 07:30."
 }
@@ -84,17 +97,24 @@ if ($Probar) {
 }
 
 # Un pronóstico de prueba antes de programar nada: si no sale, mejor saberlo ahora
-Write-Host "Calculando un pronóstico de prueba (tarda alrededor de un minuto)..."
+Write-Host "Calculando un pronóstico de prueba y enseñándole a la IA de la caja (tarda uno o dos minutos)..."
 # PHP escribe en UTF-8 (las tildes); lo que diga por el canal de errores no debe cortar este script
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $ErrorActionPreference = 'Continue'
 $salida = (& $phpConsola $guion 2>&1 | Out-String).Trim()
 $codigo = $LASTEXITCODE
 $ErrorActionPreference = 'Stop'
-if ($codigo -ne 0) {
+# 1: no salió el pronóstico y no se programa nada. 2: salió, pero la IA de la caja no aprendió: se programa igual
+# (el pronóstico no depende de ella, y lo que le pasa a la IA de la caja lo dicen Inicio y Reportes)
+if ($codigo -ne 0 -and $codigo -ne 2) {
     Terminar ("El pronóstico de prueba no salió, así que no se programó nada.`n" + $salida)
 }
-Write-Host $salida -ForegroundColor Green
+if ($codigo -eq 2) {
+    Write-Host $salida -ForegroundColor Yellow
+    Write-Host 'El pronóstico salió, pero la IA de la caja no aprendió (arriba dice por qué): se programa igual. Para su servicio: herramientas\programar_ia_caja.ps1' -ForegroundColor Yellow
+} else {
+    Write-Host $salida -ForegroundColor Green
+}
 
 Register-ScheduledTask -TaskName $tarea -Action $accion -Trigger $disparador -Settings $ajustes -Principal $quien `
     -Description $descripcion -Force | Out-Null

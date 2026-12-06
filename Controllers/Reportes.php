@@ -29,7 +29,10 @@ class Reportes extends Controllers
         $hoy = $this->model->hoy();
         $data['hoy'] = $hoy;
         $data['ventas'] = $this->ventasDelPeriodo(substr($hoy, 0, 8) . '01', $hoy);
-        // Los arqueos no van en la página: se piden recién al abrir esa parte (getArqueos)
+        // Los arqueos no van en la página: se piden recién al abrir esa parte (getArqueos). Arriba de ellos, cómo está la
+        // IA de la caja (cambia a lo sumo una vez al día: va con la página)
+        require_once __DIR__ . '/../Libraries/IA/IACaja.php';
+        $data['ia_caja'] = IACaja::frase(IACaja::estado(), (new CajaModel())->cierresParaAprender(), $hoy);
         $this->views->getView($this, "rventas", $data);
     }
 

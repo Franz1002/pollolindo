@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/../Libraries/IA/IAClienteCaja.php';
+require_once __DIR__ . '/../Libraries/IA/IACaja.php';
 
 class Caja extends Controllers
 {
@@ -247,36 +247,19 @@ class Caja extends Controllers
         $this->responder(true, 'Caja cerrada.', $respuesta);
     }
 
-    // Las variables del modelo de IA de un cierre (una fila de CajaModel::datosParaLaIA), las mismas al cerrar y al
-    // aprender. Salen de lo que pasó en el turno, no de lo que debe haber en el cajón: así se comparan igual las cajas
-    // con y sin cambio inicial. Lo que no se pudo comparar con el pronóstico cuenta como 1 (lo esperado)
-    private function variablesIA(array $fila): array
-    {
-        $tickets = (int) $fila['cantidad_tickets'];
-        $vendido = (float) $fila['total_vendido'];
-        $efectivo = (float) $fila['ventas_efectivo'];
-        $p50 = $fila['p50'] === null ? 0.0 : (float) $fila['p50'];
-        return [
-            'diferencia_relativa' => $efectivo > 0 ? round((float) $fila['diferencia'] / $efectivo, 4) : 0,
-            'cantidad_tickets' => $tickets,
-            'ticket_promedio' => $tickets > 0 ? round($vendido / $tickets, 2) : 0,
-            'descuentos_bs' => round((float) $fila['descuentos_bs'], 2),
-            'anuladas' => (int) $fila['anuladas'],
-            'parte_qr' => $vendido > 0 ? round((float) $fila['ventas_qr'] / $vendido, 4) : 0,
-            'salidas_bs' => round((float) $fila['total_salidas'], 2),
-            'ventas_vs_pronostico' => $p50 > 0 ? round((int) $fila['presas'] / $p50, 4) : 1,
-            'duracion_turno_horas' => round((float) $fila['duracion_turno_horas'], 2),
-            'hora_cierre' => round((float) $fila['hora_cierre'], 2),
-        ];
-    }
-
     private function opinionDeLaIA(array &$cierre): void
     {
+        // Sin los cierres que hacen falta para aprender, la IA no opina: el modelo que tenga el servicio puede ser de
+        // antes (aprendió con un cierre que después se confirmó como "Era cierto", o se volvió a un respaldo), y no se
+        // le vuelve a enseñar hasta que haya otra vez esos cierres
+        if ($this->model->cierresParaAprender() < IACaja::MINIMO_CIERRES) {
+            return;
+        }
         $datos = $this->model->datosParaLaIA($cierre['id_caja']);
         if (!$datos) {
             return;
         }
-        $resultado = (new IAClienteCaja())->evaluarCierre($this->variablesIA($datos[0]));
+        $resultado = (new IAClienteCaja())->evaluarCierre(IACaja::variables($datos[0]));
         if ($resultado === null || empty($resultado['status'])) {
             return; // el servicio no respondió o el modelo todavía no está entrenado: rige la tolerancia
         }
@@ -311,23 +294,6 @@ class Caja extends Controllers
     private function responder(bool $status, string $msg, array $extra = [])
     {
         echo json_encode(['status' => $status, 'msg' => $msg] + $extra, JSON_UNESCAPED_UNICODE);
-        die();
-    }
-
-    public function reentrenarModelo()
-    {
-        $this->esAdmin();
-        // Las mismas variables que se evalúan al cerrar
-        $registros = array_map(fn(array $fila) => $this->variablesIA($fila), $this->model->datosParaLaIA());
-
-        $ia = new IAClienteCaja();
-        $resultado = $ia->entrenarModelo($registros);
-
-        if ($resultado === null) {
-            echo json_encode(['status' => false, 'msg' => 'No se pudo contactar al servicio de IA. Verifica que esté corriendo en el puerto 5001.']);
-        } else {
-            echo json_encode($resultado, JSON_UNESCAPED_UNICODE);
-        }
         die();
     }
 }

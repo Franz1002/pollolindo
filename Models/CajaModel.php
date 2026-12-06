@@ -316,11 +316,25 @@ class CajaModel extends Mysql
         });
     }
 
-    // Lo que necesita el modelo de IA de cada cierre: de uno ($idCaja, al cerrarlo) o de todos los cierres con ventas
-    // en efectivo (para que aprenda). Los mismos datos al cerrar y al aprender: los totales que se guardaron al cerrar,
-    // las anuladas, los descuentos en Bs (lo que sumaban los productos menos lo cobrado, como el arqueo), las presas
-    // vendidas y lo más probable del pronóstico con el que se comparó al cerrar. Para aprender no entran los cierres
-    // que el administrador confirmó como "Era cierto": el modelo aprende cómo es un cierre normal
+    // Los cierres con los que aprende la IA: con ventas en efectivo, comparados con el pronóstico (si no, su "ventas
+    // contra el pronóstico" sería un 1 puesto a mano: en la evaluación de los controles de la caja, la IA aprendió solo
+    // con cierres comparados, y con 14 cierres en 1 marcaba el doble de cierres normales) y sin los que el
+    // administrador confirmó como "Era cierto" (aprende cómo es un cierre normal). Los que quedaron para revisar y
+    // nadie revisó sí entran: en la evaluación, sacarlos no hacía falta
+    private const PARA_APRENDER = "c.estado = 'cerrada' AND c.ventas_efectivo > 0 AND (c.revision IS NULL OR c.revision <> 'cierto')
+        AND EXISTS (SELECT 1 FROM pronostico p WHERE p.metodo = 'chronos2' AND p.noche = c.pronostico_noche
+                       AND p.fecha = DATE(c.fecha_apertura) AND p.p50 > 0)";
+
+    // Cuántos cierres hay para que aprenda la IA (los de datosParaLaIA)
+    public function cierresParaAprender(): int
+    {
+        return (int) $this->select("SELECT COUNT(*) AS cierres FROM caja c WHERE " . self::PARA_APRENDER)['cierres'];
+    }
+
+    // Lo que necesita el modelo de IA de cada cierre: de uno ($idCaja, al cerrarlo) o de los cierres con los que
+    // aprende (PARA_APRENDER), en orden. Los mismos datos al cerrar y al aprender: los totales que se guardaron al
+    // cerrar, las anuladas, los descuentos en Bs (lo que sumaban los productos menos lo cobrado, como el arqueo), las
+    // presas vendidas y lo más probable del pronóstico con el que se comparó al cerrar
     public function datosParaLaIA(?int $idCaja = null): array
     {
         // La hora del cierre se cuenta desde el comienzo del día en que se abrió la caja: un cierre a las 00:30 del día
@@ -340,9 +354,7 @@ class CajaModel extends Mysql
                     (SELECT p.p50 FROM pronostico p
                       WHERE p.metodo = 'chronos2' AND p.noche = c.pronostico_noche AND p.fecha = DATE(c.fecha_apertura)) AS p50
                 FROM caja c
-                WHERE c.estado = 'cerrada' AND " . ($idCaja === null
-                    ? "c.ventas_efectivo > 0 AND (c.revision IS NULL OR c.revision <> 'cierto') ORDER BY c.id_caja"
-                    : "c.id_caja = ?");
+                WHERE " . ($idCaja === null ? self::PARA_APRENDER . " ORDER BY c.id_caja" : "c.estado = 'cerrada' AND c.id_caja = ?");
         return $this->select_all($sql, $idCaja === null ? [] : [$idCaja]);
     }
 }

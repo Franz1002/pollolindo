@@ -739,6 +739,9 @@ table.tabla-sistema td:not(.acciones) > .btn-fila:first-child{ margin-left:0; }
 
 /* Una frase corta que explica una tabla o un número (Reportes, parte Pollo) */
 .frase-tabla{ margin:12px 0 0; font-size:0.84rem; color:var(--hueso-opaco); }
+/* La misma frase arriba de una tabla (cómo está la IA de la caja, en Arqueos), y en color de aviso si pide atención */
+.frase-tabla.arriba{ margin:0 0 12px; }
+.frase-tabla.alerta{ color:var(--brasa-viva); }
 /* La merma del día con su porcentaje al lado, y lo que faltó (óxido) o sobró (oliva) en un conteo */
 table.tabla-sistema td .porcentaje{ display:inline-block; min-width:52px; margin-left:8px; font-family:var(--font-mono); font-size:0.8rem; color:var(--hueso-opaco); }
 table.tabla-sistema td .falto{ color:var(--oxido-claro); }

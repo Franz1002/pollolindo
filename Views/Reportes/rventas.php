@@ -172,6 +172,9 @@ getModal('modalRevisarCierre', $data); ?>
 
             <!-- Arqueo de cada caja: la que sigue abierta sale como parcial. La lista se pide al abrir esta parte -->
             <div id="rpArqueos" hidden>
+              <!-- Cómo está la IA de la caja, la segunda opinión de cada cierre (IACaja::frase): arriba de la lista, así se ve
+                   al llegar desde el aviso de Inicio ("Revisar la IA de la caja") -->
+              <p class="frase-tabla arriba<?= $data['ia_caja']['alerta'] ? ' alerta' : ''; ?>" id="rpEstadoIA"><?= escapar($data['ia_caja']['texto']); ?></p>
               <table class="table tabla-sistema muchas-columnas" id="rpTablaArqueos">
                 <thead>
                   <tr>
