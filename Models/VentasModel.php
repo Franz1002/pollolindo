@@ -146,14 +146,16 @@ class VentasModel extends Mysql
                         v.tipo_pedido,
                         v.mesa,
                         v.nota_pedido,
-                        v.metodo_pago
+                        v.metodo_pago,
+                        v.monto_qr
                     FROM ticket t
                     LEFT JOIN venta v ON t.venta_id = v.id_venta
                     LEFT JOIN cliente c ON t.cliente_id = c.id_cliente
                     LEFT JOIN detalle_venta dv ON v.id_venta = dv.venta_id
                     LEFT JOIN menu m ON dv.menu_id = m.id_menu
                     LEFT JOIN usuario u ON v.usuario_id = u.id
-                    WHERE t.id_ticket = ?";
+                    WHERE t.id_ticket = ?
+                    ORDER BY dv.id_detalle";
 
             // Ejecutar la consulta y obtener todos los registros
             $request = $this->select_all($sql, [(int)$ticket_id]);

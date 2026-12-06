@@ -8,6 +8,9 @@ use Mike42\Escpos\PrintConnectors\WindowsPrintConnector;
 
 class Impresoras
 {
+    // Ancho del papel de los tickets con la letra normal: 48 columnas en una impresora de 80 mm. La hoja de prueba
+    // imprime una regla de este largo para confirmarlo en cada impresora
+    public const COLUMNAS = 48;
     // Segundos que se espera a Windows antes de darse por vencido
     private const ESPERA = 20;
     // Letras, números, guiones y un espacio entre palabras: la misma regla que aplica la librería de los
@@ -132,6 +135,9 @@ PS;
             $papel->text("\nPRUEBA DE IMPRESORA\n");
             $papel->text(formatoFecha(date('Y-m-d H:i:s')) . "\n\n");
             $papel->text("Letras: á é í ó ú ñ Ñ ¡ ¿\n");
+            // Los tickets se arman para COLUMNAS: si la regla no entra en un renglón, esta impresora usa otro ancho
+            $papel->text("La regla de abajo debe entrar en un renglón:\n");
+            $papel->text(substr(str_repeat('1234567890', 5), 0, self::COLUMNAS) . "\n");
             $papel->text("Si lees esto, la impresora está lista.\n\n");
             $papel->cut();
             $papel->close();

@@ -196,7 +196,9 @@ En el sistema, con el administrador:
      **Propiedades de impresora** → pestaña **Compartir** → marca **Compartir esta impresora** y ponle un
      nombre corto, por ejemplo `TICKETS` (si está gris, primero "Cambiar opciones de uso compartido").
    - En el sistema: **Configuración** → "Impresora de tickets" → elígela → **Guardar** → **Probar**. Tiene que
-     salir una hoja con "Si lees esto, la impresora está lista" y las tildes bien escritas.
+     salir una hoja con "Si lees esto, la impresora está lista" y las tildes bien escritas. La regla de 48 cifras
+     (123456789012…) tiene que entrar en un solo renglón: los tickets se arman para 48 columnas. Si se parte en
+     dos, la impresora usa otro ancho y hay que avisar a quien instaló el sistema.
 3. **Respaldos** → **Respaldar ahora**. Arriba tiene que decir "Al día".
 4. **Usuarios**: crea a cada cajera con su cédula y una **contraseña temporal**. La primera vez que entre, el
    sistema le pide que elija la suya: así cada venta y cada cierre quedan a nombre de quien los hizo (que nadie

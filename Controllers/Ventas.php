@@ -221,9 +221,9 @@ class Ventas extends Controllers
 		// La impresión va después de guardar: si la impresora falla, la venta ya quedó registrada
 		$impreso = true;
 		if ((int) ($data['tickets'] ?? 1) === 2) {
-			$impreso = $this->imprimirTicket($guardado['id_ticket']) && $impreso;
+			$impreso = $this->imprimirTicketDelCliente($guardado['id_ticket']) && $impreso;
 		}
-		$impreso = $this->imprimirTicketDoble($guardado['id_ticket']) && $impreso;
+		$impreso = $this->imprimirComanda($guardado['id_ticket']) && $impreso;
 
 		$this->responderVenta(true, 'Venta registrada.', [
 			'id_venta' => $guardado['id_venta'],
@@ -294,8 +294,8 @@ class Ventas extends Controllers
 		// Igual que al cobrar: se suelta la sesión para que una impresora colgada no bloquee la pantalla
 		session_write_close();
 		$impreso = $papel === 'cliente'
-			? $this->imprimirTicket($venta['id_ticket'], true)
-			: $this->imprimirTicketDoble($venta['id_ticket'], true);
+			? $this->imprimirTicketDelCliente($venta['id_ticket'], true)
+			: $this->imprimirComanda($venta['id_ticket'], true);
 		if (!$impreso) {
 			$this->responderVenta(false, 'No se pudo imprimir. Revisa la impresora.');
 		}
@@ -378,94 +378,180 @@ class Ventas extends Controllers
 		return (new ConfiguracionModel())->datosDelNegocio();
 	}
 
-	// Ticket del cliente. Devuelve true si se pudo imprimir
+	// ---------- Los papeles de la impresora térmica (Impresoras::COLUMNAS de ancho con la letra normal) ----------
 
-	private function imprimirTicket($ticket_id, bool $esCopia = false)
+	// Ajusta un texto a un ancho contando letras y no bytes ("ñ" ocupa una columna en el papel): lo rellena con
+	// espacios (delante, si $derecha) o lo corta si no entra
+	private function columna(string $texto, int $ancho, bool $derecha = false): string
+	{
+		$largo = mb_strlen($texto);
+		if ($largo >= $ancho) {
+			return mb_substr($texto, 0, $ancho);
+		}
+		$relleno = str_repeat(' ', $ancho - $largo);
+		return $derecha ? $relleno . $texto : $texto . $relleno;
+	}
+
+	// Parte un texto en renglones de un ancho sin cortar palabras (solo se corta una palabra que no entra entera)
+	private function renglones(string $texto, int $ancho): array
+	{
+		$lineas = [];
+		$actual = '';
+		foreach (preg_split('/\s+/u', trim($texto), -1, PREG_SPLIT_NO_EMPTY) as $palabra) {
+			while (mb_strlen($palabra) > $ancho) {
+				if ($actual !== '') {
+					$lineas[] = $actual;
+					$actual = '';
+				}
+				$lineas[] = mb_substr($palabra, 0, $ancho);
+				$palabra = mb_substr($palabra, $ancho);
+			}
+			if ($palabra === '') {
+				continue;
+			}
+			if ($actual === '') {
+				$actual = $palabra;
+			} elseif (mb_strlen($actual) + 1 + mb_strlen($palabra) <= $ancho) {
+				$actual .= ' ' . $palabra;
+			} else {
+				$lineas[] = $actual;
+				$actual = $palabra;
+			}
+		}
+		if ($actual !== '') {
+			$lineas[] = $actual;
+		}
+		return $lineas;
+	}
+
+	// Un renglón del ancho del papel con el rótulo a la izquierda y el monto (o la mesa) a la derecha
+	private function renglonConMonto(string $rotulo, string $monto): string
+	{
+		if ($monto === '') {
+			return $rotulo . "\n";
+		}
+		return $this->columna($rotulo, Impresoras::COLUMNAS - mb_strlen($monto) - 1) . ' ' . $monto . "\n";
+	}
+
+	// Mesa o para llevar. Vacío si el pedido no lo indica (las ventas antiguas anotaban un nombre en lugar de la mesa)
+	private function destinoPedido(array $venta): string
+	{
+		if ($venta['tipo_pedido'] === 'llevar') {
+			return 'Para llevar';
+		}
+		if ($venta['tipo_pedido'] === 'mesa' && !empty($venta['mesa'])) {
+			return 'Mesa ' . $venta['mesa'];
+		}
+		return !empty($venta['nombre_cliente']) ? 'Para: ' . $venta['nombre_cliente'] : '';
+	}
+
+	// Cómo pagó, para el ticket del cliente: un [rótulo, monto] por renglón
+	private function renglonesDelPago(array $venta, float $total): array
+	{
+		$recibido = (float) $venta['efectivo_recibido'];
+		$cambio = (float) $venta['cambio'];
+		if ($venta['metodo_pago'] === 'qr') {
+			return [['Pagado por QR', $total]];
+		}
+		if ($venta['metodo_pago'] === 'mixto') {
+			return [['Por QR', (float) $venta['monto_qr']], ['Efectivo recibido', $recibido], ['Cambio', $cambio]];
+		}
+		// En efectivo (de las ventas antiguas sin forma de pago, solo si anotaron lo recibido)
+		return $recibido > 0 ? [['Efectivo recibido', $recibido], ['Cambio', $cambio]] : [];
+	}
+
+	// Ticket del cliente (sale con "2 tickets"): el negocio, la fecha y la mesa, los productos al precio cobrado, el
+	// descuento en Bs, el total y cómo pagó. Devuelve true si Windows recibió el papel. $esCopia: es una reimpresión
+	private function imprimirTicketDelCliente($ticket_id, bool $esCopia = false)
 	{
 		set_error_handler(function ($severity, $message, $file, $line) {
 			throw new \ErrorException($message, 0, $severity, $file, $line);
 		});
 
 		try {
-			$ticket_details = $this->model->getTicketById($ticket_id);
-
-			if ($ticket_details) {
-				$negocio = $this->datosDelNegocio();
-				$printer = $this->conectorDeTickets();
-				$escpos = new Printer($printer);
-
-				// Encabezado
-				$escpos->feedReverse(6); // Mueve el papel hacia arriba 3 unidades
-
-				$escpos->setTextSize(2, 2);
-				$escpos->setJustification(Printer::JUSTIFY_CENTER); //Centrar el texto
-				$escpos->setEmphasis(true);
-				$escpos->text("CHICKEN LINDO A LA LEÑA" . "\n");
-				$escpos->setTextSize(1, 1);
-
-				// La sucursal y el teléfono los escribe el dueño en Configuración
-				if ($negocio['sucursal'] !== '') {
-					$escpos->text($negocio['sucursal'] . "\n");
-				}
-				if ($negocio['telefono'] !== '') {
-					$escpos->text("Pedidos: " . $negocio['telefono'] . "\n");
-				}
-				if ($esCopia) {
-					// Reimpresión: se marca para que no pase por un ticket nuevo
-					$escpos->text("*** COPIA ***\n");
-				}
-				$escpos->setTextSize(1, 1);
-
-
-				$escpos->setEmphasis(false); // Desactivar negrilla
-
-				// Fecha y Cliente
-				$escpos->setTextSize(1, 1);
-
-				$escpos->setJustification(Printer::JUSTIFY_LEFT); //Alinear a la izquierda (por defecto)
-				$escpos->text($ticket_details[0]['fecha_venta'] . "\n\n");
-
-				// Tabla de productos
-				$escpos->setJustification(Printer::JUSTIFY_RIGHT);	//Alinear a la derecha
-				$escpos->text("Cant.    Descripción       Precio      Subtotal\n");
-				$escpos->text("-----------------------------------------------\n");
-				foreach ($ticket_details as $item) {
-					$escpos->text(
-						str_pad($item['cantidad'], 3) . "   " .
-						str_pad($item['nombre_menu'], 18) . "   " .
-						str_pad($item['precio_unitario'] ?? $item['precio_menu'], 5) . "        " .
-						str_pad($item['subtotal'], 5) . "\n"
-					);
-				}
-
-				// Total, efectivo y cambio
-
-				$escpos->setJustification(Printer::JUSTIFY_RIGHT);	//Alinear a la derecha
-				if ((float) $ticket_details[0]['descuento'] > 0) {
-					$escpos->text("Descuento: " . rtrim(rtrim(number_format($ticket_details[0]['descuento'], 2), "0"), ".") . " %\n");
-				}
-				$escpos->setEmphasis(true);
-				$escpos->text("MONTO A PAGAR: " . number_format($ticket_details[0]['total'], 2) . "\n");
-				$escpos->setEmphasis(false);
-
-				// Pedido y Usuario
-				$escpos->setJustification(Printer::JUSTIFY_CENTER); //Centrar el texto
-				$escpos->setTextSize(2, 2);
-				$escpos->text("TICKET: " . "#" . $ticket_details[0]['numero_pedido'] . "\n");
-				$escpos->setTextSize(1, 1);
-				if ($negocio['direccion'] !== '') {
-					$escpos->text($negocio['direccion'] . "\n");
-				}
-
-				// Finalizar
-				$escpos->text("  ¡Gracias por su compra!  \n");
-
-				$escpos->cut();
-				$escpos->close();
-				return true;
-			} else {
+			$filas = $this->model->getTicketById($ticket_id);
+			if (!$filas) {
 				error_log('No se encontró el ticket ' . $ticket_id . ' para imprimir.');
+				return false;
 			}
+			$venta = $filas[0];
+			$negocio = $this->datosDelNegocio();
+			$ancho = Impresoras::COLUMNAS;
+			$raya = str_repeat('-', $ancho) . "\n";
+			$papel = new Printer($this->conectorDeTickets());
+
+			// Como en la versión 1: el papel retrocede 6 renglones antes de empezar
+			$papel->feedReverse(6);
+
+			// El nombre en grande, la sucursal y el teléfono (Configuración) y la marca de copia
+			$papel->setJustification(Printer::JUSTIFY_CENTER);
+			$papel->setEmphasis(true);
+			$papel->setTextSize(2, 2);
+			$papel->text("CHICKEN LINDO A LA LEÑA\n");
+			$papel->setTextSize(1, 1);
+			foreach ($this->renglones($negocio['sucursal'], $ancho) as $renglon) {
+				$papel->text($renglon . "\n");
+			}
+			if ($negocio['telefono'] !== '') {
+				$papel->text('Pedidos: ' . $negocio['telefono'] . "\n");
+			}
+			if ($esCopia) {
+				// Reimpresión: se marca para que no pase por un ticket nuevo
+				$papel->text("*** COPIA ***\n");
+			}
+			$papel->setEmphasis(false);
+			$papel->text("\n");
+
+			// La fecha y la mesa; después los productos en columnas fijas: cantidad, nombre (si no entra, sigue
+			// abajo), precio cobrado e importe
+			$papel->setJustification(Printer::JUSTIFY_LEFT);
+			$papel->text($this->renglonConMonto(formatoFecha($venta['fecha_venta']), $this->destinoPedido($venta)));
+			$papel->text($raya);
+			$papel->text($this->columna('Cant', 5) . $this->columna('Producto', 24) . ' ' . $this->columna('Precio', 8, true) . ' '
+				. $this->columna('Importe', 9, true) . "\n");
+			$suma = 0.0;
+			foreach ($filas as $item) {
+				$nombre = $this->renglones((string) $item['nombre_menu'], 24) ?: [''];
+				$suma += (float) $item['subtotal'];
+				$papel->text($this->columna((string) $item['cantidad'], 3, true) . '  ' . $this->columna($nombre[0], 24) . ' '
+					. $this->columna(formatoNumero((float) ($item['precio_unitario'] ?? $item['precio_menu'])), 8, true) . ' '
+					. $this->columna(formatoNumero((float) $item['subtotal']), 9, true) . "\n");
+				foreach (array_slice($nombre, 1) as $resto) {
+					$papel->text('     ' . $resto . "\n");
+				}
+			}
+			$papel->text($raya);
+
+			// El descuento en Bs (lo que sumaban los productos menos lo cobrado), el total y cómo pagó
+			$total = (float) $venta['total'];
+			if ((float) $venta['descuento'] > 0) {
+				$porcentaje = rtrim(rtrim(number_format((float) $venta['descuento'], 2), '0'), '.');
+				$papel->text($this->renglonConMonto('Subtotal', formatoBs($suma)));
+				$papel->text($this->renglonConMonto('Descuento ' . $porcentaje . ' %', '-' . formatoBs($suma - $total)));
+			}
+			$papel->setEmphasis(true);
+			$papel->setTextSize(1, 2);
+			$papel->text($this->renglonConMonto('TOTAL', formatoBs($total)));
+			$papel->setTextSize(1, 1);
+			$papel->setEmphasis(false);
+			foreach ($this->renglonesDelPago($venta, $total) as [$rotulo, $monto]) {
+				$papel->text($this->renglonConMonto($rotulo, formatoBs($monto)));
+			}
+
+			// El número del pedido en grande, la dirección y el saludo
+			$papel->text("\n");
+			$papel->setJustification(Printer::JUSTIFY_CENTER);
+			$papel->setTextSize(2, 2);
+			$papel->text('TICKET: #' . $venta['numero_pedido'] . "\n");
+			$papel->setTextSize(1, 1);
+			foreach ($this->renglones($negocio['direccion'], $ancho) as $renglon) {
+				$papel->text($renglon . "\n");
+			}
+			$papel->text("¡Gracias por su compra!\n");
+
+			$papel->cut();
+			$papel->close();
+			return true;
 		} catch (\Throwable $e) {
 			error_log('No se pudo imprimir el ticket ' . $ticket_id . ': ' . $e->getMessage());
 		} finally {
@@ -474,88 +560,68 @@ class Ventas extends Controllers
 		return false;
 	}
 
-	// Primera línea de la comanda: mesa o para llevar. Vacío si el pedido no lo indica
-	private function destinoPedido(array $ticket)
-	{
-		if ($ticket['tipo_pedido'] === 'llevar') {
-			return 'PARA LLEVAR';
-		}
-		if ($ticket['tipo_pedido'] === 'mesa' && !empty($ticket['mesa'])) {
-			return 'MESA ' . $ticket['mesa'];
-		}
-		// Ventas antiguas: se anotaba un nombre en lugar de la mesa
-		return !empty($ticket['nombre_cliente']) ? 'PARA: ' . $ticket['nombre_cliente'] : '';
-	}
-
-	// Comanda de cocina. Devuelve true si se pudo imprimir. $esCopia: es una reimpresión
-	private function imprimirTicketDoble($ticket_id, bool $esCopia = false)
+	// Comanda de cocina (sale con cada cobro): la mesa en grande, la hora, la nota y los productos en letra alta,
+	// sin precios. Devuelve true si Windows recibió el papel. $esCopia: es una reimpresión
+	private function imprimirComanda($ticket_id, bool $esCopia = false)
 	{
 		set_error_handler(function ($severity, $message, $file, $line) {
 			throw new \ErrorException($message, 0, $severity, $file, $line);
 		});
 
 		try {
-			$ticket_details = $this->model->getTicketById($ticket_id);
-
-			if ($ticket_details) {
-				$printer = $this->conectorDeTickets();
-				$escpos = new Printer($printer);
-
-				$escpos->setJustification(Printer::JUSTIFY_CENTER); //Centrar el texto
-				$escpos->setEmphasis(true);
-				if ($esCopia) {
-					// Reimpresión: cocina tiene que ver que no es un pedido nuevo
-					$escpos->setTextSize(2, 2);
-					$escpos->text("*** COPIA ***\n");
-					$escpos->setTextSize(1, 1);
-				}
-				$destino = $this->destinoPedido($ticket_details[0]);
-				if ($destino !== '') {
-					$escpos->text($destino . "\n");
-				}
-				if (!empty($ticket_details[0]['nota_pedido'])) {
-					$escpos->text("NOTA: " . $ticket_details[0]['nota_pedido'] . "\n");
-				}
-				$escpos->text("\n");
-				$escpos->setTextSize(1, 1);
-
-				// Tabla de productos
-				$escpos->setTextSize(1, 1);
-
-				foreach ($ticket_details as $item) {
-					$escpos->text(
-						str_pad($item['cantidad'], 3) . "   " .
-						str_pad($item['nombre_menu'], 18) . "              " .
-						str_pad($item['subtotal'], 5) . "\n"
-					);
-				}
-
-				// Total, efectivo y cambio
-				$escpos->setJustification(Printer::JUSTIFY_RIGHT);	//Alinear a la derecha
-				$escpos->setEmphasis(true);
-				$escpos->setEmphasis(false);
-
-				// ticket y Usuario
-				$escpos->setJustification(Printer::JUSTIFY_CENTER); //Centrar el texto
-				$escpos->setTextSize(2, 2);
-				$escpos->text("TICKET: " . $ticket_details[0]['numero_pedido'] . "\n");
-
-				$escpos->cut();
-				$escpos->close();
-				return true;
-			} else {
+			$filas = $this->model->getTicketById($ticket_id);
+			if (!$filas) {
 				error_log('No se encontró el ticket ' . $ticket_id . ' para imprimir.');
+				return false;
 			}
+			$venta = $filas[0];
+			$ancho = Impresoras::COLUMNAS;
+			$papel = new Printer($this->conectorDeTickets());
+
+			// Arriba y en grande: la marca de copia (cocina tiene que ver que no es un pedido nuevo) y la mesa
+			$papel->setJustification(Printer::JUSTIFY_CENTER);
+			$papel->setEmphasis(true);
+			$papel->setTextSize(2, 2);
+			if ($esCopia) {
+				$papel->text("*** COPIA ***\n");
+			}
+			$destino = $this->destinoPedido($venta);
+			if ($destino !== '') {
+				$papel->text(mb_strtoupper($destino) . "\n");
+			}
+			// La hora del pedido (lo último de "05/12/2026 23:34") y la nota, sin cortar palabras
+			$papel->setTextSize(1, 1);
+			$papel->text('Hora ' . mb_substr(formatoFecha($venta['fecha_venta']), -5) . "\n");
+			if (!empty($venta['nota_pedido'])) {
+				foreach ($this->renglones('NOTA: ' . $venta['nota_pedido'], $ancho) as $renglon) {
+					$papel->text($renglon . "\n");
+				}
+			}
+			$papel->setEmphasis(false);
+			$papel->text("\n");
+
+			// Cantidad y producto en letra alta, para leerlos de lejos
+			$papel->setJustification(Printer::JUSTIFY_LEFT);
+			$papel->setTextSize(1, 2);
+			foreach ($filas as $item) {
+				$papel->text($this->columna((string) $item['cantidad'], 3, true) . '  ' . $item['nombre_menu'] . "\n");
+			}
+			$papel->setTextSize(1, 1);
+			$papel->text(str_repeat('-', $ancho) . "\n");
+
+			// El número del pedido en grande: el mismo que el del ticket del cliente
+			$papel->setJustification(Printer::JUSTIFY_CENTER);
+			$papel->setTextSize(2, 2);
+			$papel->text('TICKET: #' . $venta['numero_pedido'] . "\n");
+
+			$papel->cut();
+			$papel->close();
+			return true;
 		} catch (\Throwable $e) {
-			error_log('No se pudo imprimir el ticket ' . $ticket_id . ': ' . $e->getMessage());
+			error_log('No se pudo imprimir la comanda ' . $ticket_id . ': ' . $e->getMessage());
 		} finally {
 			restore_error_handler();
 		}
 		return false;
 	}
 }
-
-
-
-
-
