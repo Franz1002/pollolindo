@@ -4,7 +4,7 @@ Al terminar, el sistema abre en `http://localhost/pollo` solo desde esa PC, empi
 se respalda solo todos los días, la IA trabaja sola cada mañana, y Apache y MySQL arrancan solos al prender la PC.
 
 Se instala en la misma PC del local, con internet solo para las descargas. Después, el sistema funciona sin
-internet. Toma alrededor de dos horas (la IA baja alrededor de 1.2 GB).
+internet. Toma de 2 a 3 horas, con el primer uso (la IA baja alrededor de 1.2 GB).
 
 **Antes de empezar**
 
@@ -14,6 +14,24 @@ internet. Toma alrededor de dos horas (la IA baja alrededor de 1.2 GB).
   impresora de los tickets.
 - La versión 1 no se borra: si los primeros días algo impide vender, se vuelve a ella en unos minutos (mira
   "Volver a la versión 1", al final).
+- Antes de ir, averigua la versión de PHP del XAMPP del local (`C:\xampp\php\php.exe -v`): si es anterior a
+  8.2, el paso 2 toma media hora más (mira el anexo).
+- Mira si la PC tiene una unidad D: (los respaldos van ahí; si no la tiene, en el paso 6 se elige otra carpeta).
+
+**El día, en orden** (unas 2 a 3 horas; marca cada paso al terminarlo; los tiempos son aproximados)
+
+- [ ] 1. Exportar la base de la versión 1 y cambiarle el nombre a su carpeta (10 min)
+- [ ] 2. XAMPP: Apache y PHP 8.2, y detener para siempre su MySQL (10 min; 40 si hay que usar el anexo)
+- [ ] 3. La hora de Windows en La Paz (2 min)
+- [ ] 4. MySQL 8.4 (15 min)
+- [ ] 5. Descargar el sistema con Git (5 min)
+- [ ] 6. Crear la base, la configuración y el administrador (5 min)
+- [ ] 7. Apache solo para esta PC y como servicio (5 min)
+- [ ] 8. El respaldo diario (5 min)
+- [ ] 9. La IA y la historia de la versión 1 para el pronóstico (20 a 40 min: baja alrededor de 1.2 GB)
+- [ ] 10. Primer uso, con el dueño: datos del negocio, la impresora (la regla de 48 cifras de la hoja de prueba
+  tiene que entrar en un renglón), las cajeras, los precios y el primer conteo (30 a 60 min)
+- [ ] 11. Revisión final: `comprobar_instalacion.php` sin "FALTA"; guarda lo que muestra (5 min)
 
 Las órdenes de esta guía se escriben en **PowerShell** (menú Inicio, escribir "PowerShell"). Donde dice "como
 administrador": clic derecho sobre PowerShell (o sobre el programa) y "Ejecutar como administrador".
@@ -25,7 +43,8 @@ administrador": clic derecho sobre PowerShell (o sobre el programa) y "Ejecutar 
 1. Abre phpMyAdmin de la versión 1 (`http://localhost/phpmyadmin`), elige su base, pestaña **Exportar**,
    método **Rápido**, formato **SQL** y **Continuar**.
 2. Guarda el archivo **fuera** de `C:\xampp\htdocs` (por ejemplo en `D:\version1\`). Tiene ventas y datos de
-   personas: nunca lo subas a GitHub ni lo dejes en una carpeta que publique Apache.
+   personas: nunca lo subas a GitHub ni lo dejes en una carpeta que publique Apache. Guárdalo bien: con él, el
+   pronóstico del pollo podrá empezar con la historia de ventas de la versión 1.
 3. Si en `C:\xampp\htdocs` hay una carpeta `pollo` (la de la versión 1), cámbiale el nombre a `pollo_v1`. No la
    borres.
 
@@ -180,10 +199,25 @@ libres en el disco.
    powershell -ExecutionPolicy Bypass -File herramientas\programar_pronostico.ps1 -Hora 07:30
    ```
 
-Las dos tareas corren mientras esa cuenta de Windows tiene la sesión abierta. El primer pronóstico sale cuando hay
-14 días de ventas: hasta entonces Inicio calcula para cuántos días alcanza el pollo al ritmo de los últimos 7 días.
-La IA de la caja empieza a opinar cuando hay 15 cierres comparados con el pronóstico (alrededor de un mes después
-de la primera venta): hasta entonces cada cierre se revisa con la tolerancia que se pone en Configuración.
+4. Para que el pronóstico empiece desde el primer día, arma la historia de ventas de la versión 1 con el archivo
+   que exportaste en el paso 1 (pon el nombre de tu archivo):
+
+   ```powershell
+   ia_caja\venv\Scripts\python.exe -B ia_caja\evaluacion\serie_desde_volcado.py "D:\version1\pollo.sql" --salida ia_caja\historia_version1.csv
+   ```
+
+   Dice cuántos días y presas encontró. Si se detiene porque no sabe cuántas presas lleva un producto de la
+   versión 1, agrega `--presas "Nombre=N"` (0 si no lleva pollo) y vuelve a correrlo. Ese archivo se queda en esta
+   PC: git no lo sube. Después, en el sistema: **Reportes** → **Pronóstico** → **Calcular ahora**; debajo tiene
+   que decir "Incluye la historia de la versión 1".
+
+Las dos tareas corren mientras esa cuenta de Windows tiene la sesión abierta. El primer pronóstico sale el primer
+día con la historia de la versión 1 (punto 4) o, sin ella, cuando hay 14 días de ventas: hasta entonces Inicio
+calcula para cuántos días alcanza el pollo al ritmo de los últimos 7 días. La historia se usa solo si termina a lo
+más 7 días antes de la primera venta del sistema (por eso se exporta el mismo día de la instalación). La IA de la
+caja empieza a opinar cuando hay 15 cierres comparados con el pronóstico (con la historia, desde la tercera semana;
+sin ella, alrededor de un mes después de la primera venta): hasta entonces cada cierre se revisa con la tolerancia
+que se pone en Configuración.
 
 ## 10. Primer uso
 
