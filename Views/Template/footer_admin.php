@@ -28,11 +28,11 @@
 <script src="<?= base_url_template(); ?>/assets/js/off-canvas.js"></script>
 <script src="<?= base_url_template(); ?>/assets/js/hoverable-collapse.js"></script>
 
-<!-- Funciones JS de la página -->
-<?php if (!empty($data['page_functions_js'])) {
+<!-- Funciones JS de la página: uno o varios scripts, en orden (Vender suma sus efectos) -->
+<?php foreach (array_filter((array) ($data['page_functions_js'] ?? [])) as $scriptPagina) {
   // La fecha del archivo va en la dirección: si el script cambia, el navegador no usa la copia vieja
-  $versionJs = @filemtime('Assets/js/' . $data['page_functions_js']) ?: 1; ?>
-<script src="<?= media(); ?>/js/<?= $data['page_functions_js']; ?>?v=<?= $versionJs; ?>"></script>
+  $versionJs = @filemtime('Assets/js/' . $scriptPagina) ?: 1; ?>
+<script src="<?= media(); ?>/js/<?= $scriptPagina; ?>?v=<?= $versionJs; ?>"></script>
 <?php } ?>
 
 </body>

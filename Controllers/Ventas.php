@@ -30,7 +30,7 @@ class Ventas extends Controllers
 		}
 
 		$data['title'] = "Vender";
-		$data['page_functions_js'] = "functions_ventas.js";
+		$data['page_functions_js'] = ["functions_ventas.js", "functions_ventas_efectos.js"];
 		// La pantalla anota de quién es un cobro sin confirmar, para retomarlo solo con el mismo usuario
 		$data['usuario_id'] = (int) $usuarioId;
 		$this->views->getView($this, "ventas", $data);

@@ -1227,3 +1227,725 @@ table.tabla-sistema td .btn-fila.revisado{ display:flex; margin:4px 0 0 auto; }
 .revision-veredicto .grupo-opciones .text-muted,
 .revision-veredicto .grupo-opciones .invalid-feedback{ flex-basis:100%; margin-top:0; }
 .nota-revision{ margin:0 0 12px; font-size:0.85rem; color:var(--hueso-opaco); }
+
+/* =========================================================
+   VENDER (clases vn-): los productos a la izquierda y el pedido con el cobro siempre a la vista a la derecha.
+   Pensada para 1366x768. Los efectos (la onda, el "+1", la brasa que vuela, el ticket al cobrar) los arma
+   functions_ventas_efectos.js; con "menos movimiento" en el sistema operativo no se mueve nada.
+   ========================================================= */
+.vn-contenido{
+  padding:16px 20px !important;
+  background:
+    radial-gradient(1100px 520px at 6% -12%, rgba(199,81,31,0.16), transparent 62%),
+    radial-gradient(900px 620px at 104% 112%, rgba(110,124,87,0.09), transparent 60%),
+    var(--carbon) !important;
+}
+.vn-layout{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 410px;
+  gap:16px;
+  height:calc(100vh - 104px);
+  min-height:540px;
+}
+.vn-oculto{ display:none !important; }
+.vn-productos, .vn-pedido{
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  background:linear-gradient(180deg, rgba(51,43,37,0.96), rgba(40,34,30,0.96));
+  border:1px solid rgba(66,56,48,0.9);
+  border-radius:18px;
+  box-shadow:0 1px 0 rgba(241,233,221,0.05) inset, 0 22px 44px -26px rgba(0,0,0,0.75);
+}
+.vn-productos{ padding:16px 16px 8px; }
+.vn-pedido{ position:relative; padding:14px 16px; gap:7px; overflow-y:auto; }
+/* Barras de desplazamiento finas, del color del borde */
+.vn-grilla, .vn-lineas, .vn-pedido{ scrollbar-width:thin; scrollbar-color:var(--carbon-borde) transparent; }
+
+/* ----- Campos ----- */
+.vn-campo{
+  width:100%;
+  padding:10px 12px;
+  border:1px solid var(--carbon-borde);
+  border-radius:12px;
+  background:var(--carbon);
+  box-shadow:inset 0 2px 5px rgba(0,0,0,0.3);
+  color:var(--hueso);
+  font-family:var(--font-body);
+  font-size:0.95rem;
+  transition:border-color 0.2s, box-shadow 0.2s;
+}
+.vn-campo:focus{ outline:none; border-color:var(--brasa-viva); box-shadow:inset 0 2px 5px rgba(0,0,0,0.3), 0 0 0 4px rgba(229,114,47,0.15); }
+.vn-campo::placeholder{ color:var(--hueso-opaco); }
+.vn-fila .vn-campo-descuento{ display:inline-block; width:64px; padding:4px 8px; }
+
+/* ----- Productos ----- */
+/* El buscador: una píldora con su lupa y la tecla del atajo a la vista, que se esconde al escribir */
+.vn-buscador{ position:relative; }
+#vn-buscar{
+  height:48px;
+  padding:0 58px 0 48px;
+  border-radius:999px;
+  font-size:1rem;
+  background:var(--carbon) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B9AC9B' stroke-width='2' stroke-linecap='round'><circle cx='11' cy='11' r='7'/><path d='M20 20l-3.6-3.6'/></svg>") no-repeat 18px center / 19px;
+}
+.vn-tecla{
+  position:absolute;
+  top:50%;
+  right:16px;
+  transform:translateY(-50%);
+  pointer-events:none;
+  padding:2px 7px;
+  border:1px solid var(--carbon-borde);
+  border-bottom-width:2px;
+  border-radius:6px;
+  background:var(--carbon-alto);
+  box-shadow:none;
+  color:var(--hueso-tenue);
+  font-family:var(--font-mono);
+  font-size:0.72rem;
+  font-weight:600;
+  transition:opacity 0.15s;
+}
+.vn-buscador:focus-within .vn-tecla, #vn-buscar:not(:placeholder-shown) ~ .vn-tecla{ opacity:0; }
+
+.vn-categorias{ display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 10px; }
+.vn-chip{
+  padding:7px 16px;
+  border:1px solid var(--carbon-borde);
+  border-radius:999px;
+  background:rgba(29,25,22,0.7);
+  color:var(--hueso-tenue);
+  font-family:var(--font-body);
+  font-size:0.9rem;
+  font-weight:600;
+  cursor:pointer;
+  transition:transform 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+.vn-chip:hover{ transform:translateY(-1px); border-color:var(--brasa-tenue); color:var(--hueso); }
+.vn-chip.activo{ border-color:transparent; background:linear-gradient(135deg, #d4612a, #b5461b); box-shadow:0 8px 18px -8px rgba(229,114,47,0.75); color:#fff; }
+.vn-chip small{ display:inline-block; min-width:22px; margin-left:8px; padding:1px 7px; border-radius:999px; background:rgba(0,0,0,0.28); font-family:var(--font-mono); font-size:0.72rem; font-weight:500; text-align:center; }
+
+.vn-grilla{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(128px,1fr));
+  /* Cada fila mide lo que su tarjeta más alta (un nombre de dos líneas): así los precios de una fila quedan parejos.
+     Con "auto", al desplazarse la lista las filas no crecían y el precio se pegaba al borde */
+  grid-auto-rows:min-content;
+  gap:10px;
+  flex:1;
+  min-height:0;
+  align-content:start;
+  overflow-y:auto;
+  padding:4px 6px 12px 2px;
+}
+.vn-grupo{
+  grid-column:1 / -1;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin:12px 0 0;
+  color:var(--hueso);
+  font-family:var(--font-display);
+  font-size:1.05rem;
+  font-weight:600;
+  letter-spacing:0.01em;
+}
+.vn-grupo:first-child{ margin-top:0; }
+.vn-grupo::after{ content:""; flex:1; height:1px; background:linear-gradient(90deg, var(--carbon-borde), transparent); }
+
+/* Cada producto: relieve, un brillo que sigue al mouse (el script mueve --mx y --my) y un "+" al pasar */
+.vn-prod{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  gap:6px;
+  min-height:80px;
+  padding:11px 12px 10px;
+  border:1px solid rgba(72,61,52,0.95);
+  border-radius:13px;
+  background:linear-gradient(160deg, #3b3129 0%, #2e2722 58%, #29221e 100%);
+  box-shadow:0 1px 0 rgba(241,233,221,0.07) inset, 0 10px 22px -16px rgba(0,0,0,0.95);
+  text-align:left;
+  cursor:pointer;
+  transition:transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+.vn-prod::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  opacity:0;
+  background:radial-gradient(150px 100px at var(--mx,50%) var(--my,0%), rgba(229,114,47,0.26), transparent 72%);
+  transition:opacity 0.2s;
+}
+.vn-prod::after{
+  content:"+";
+  content:"+" / "";
+  position:absolute;
+  right:10px;
+  bottom:10px;
+  display:grid;
+  place-items:center;
+  width:24px;
+  height:24px;
+  border-radius:50%;
+  background:linear-gradient(135deg, var(--brasa-viva), var(--brasa));
+  box-shadow:0 4px 10px -3px rgba(229,114,47,0.8);
+  color:#fff;
+  font:700 1rem/1 var(--font-body);
+  opacity:0;
+  transform:scale(0.5);
+  transition:opacity 0.16s ease, transform 0.22s cubic-bezier(0.2,1.6,0.4,1);
+}
+.vn-prod:hover{
+  transform:translateY(-3px);
+  border-color:rgba(199,81,31,0.65);
+  box-shadow:0 1px 0 rgba(241,233,221,0.09) inset, 0 18px 30px -16px rgba(0,0,0,0.95), 0 0 0 1px rgba(229,114,47,0.16);
+}
+.vn-prod:hover::before{ opacity:1; }
+.vn-prod:hover::after{ opacity:1; transform:none; }
+.vn-prod:active{ transform:translateY(0) scale(0.97); }
+.vn-prod:focus-visible{ outline:2px solid var(--brasa-viva); outline-offset:2px; }
+.vn-prod-nombre{ color:var(--hueso); font-family:var(--font-body); font-size:0.95rem; font-weight:600; line-height:1.25; }
+.vn-prod.en-pedido .vn-prod-nombre{ padding-right:30px; }
+.vn-prod-precio{ color:var(--brasa-viva); font-family:var(--font-mono); font-size:1rem; font-weight:600; letter-spacing:-0.01em; }
+/* Lo que ya está en el pedido: borde de brasa y su cantidad arriba a la derecha */
+.vn-prod.en-pedido, .vn-prod.en-pedido:hover{
+  border-color:rgba(229,114,47,0.85);
+  background:linear-gradient(160deg, #4a3225 0%, #35281f 60%, #2b221d 100%);
+  box-shadow:inset 3px 0 0 var(--brasa-viva), 0 0 0 1px rgba(229,114,47,0.22), 0 14px 28px -16px rgba(229,114,47,0.55);
+}
+.vn-prod-cant{
+  position:absolute;
+  top:10px;
+  right:10px;
+  min-width:26px;
+  height:26px;
+  padding:0 7px;
+  border-radius:999px;
+  background:linear-gradient(135deg, #d4612a, #b5461b);
+  box-shadow:0 4px 12px -2px rgba(229,114,47,0.75);
+  color:#fff;
+  font-family:var(--font-mono);
+  font-size:0.82rem;
+  font-weight:700;
+  line-height:26px;
+  text-align:center;
+}
+.vn-prod-cant.pop{ animation:vnPop 0.4s cubic-bezier(0.2,1.7,0.4,1); }
+@keyframes vnPop{ from{ transform:scale(0.3); } }
+/* Según el inventario ya no queda: se avisa debajo del nombre, pero el producto se puede vender igual */
+.vn-prod.sin-stock{ justify-content:flex-start; }
+.vn-prod.sin-stock .vn-prod-precio{ margin-top:auto; }
+.vn-prod-aviso{
+  align-self:flex-start;
+  padding:2px 8px;
+  border:1px solid rgba(162,59,46,0.45);
+  border-radius:999px;
+  background:rgba(162,59,46,0.18);
+  color:var(--oxido-claro);
+  font-family:var(--font-body);
+  font-size:0.64rem;
+  font-weight:700;
+  letter-spacing:0.07em;
+  text-transform:uppercase;
+}
+.vn-vacio{ padding:18px 4px; color:var(--hueso-opaco); font-size:0.9rem; }
+/* Al cambiar de categoría las tarjetas entran en cascada (al agregar un producto no se mueven) */
+.vn-grilla.entra .vn-prod{ animation:vnAparece 0.34s cubic-bezier(0.2,0.8,0.3,1) both; animation-delay:calc(var(--i,0) * 14ms); }
+@keyframes vnAparece{ from{ opacity:0; transform:translateY(10px) scale(0.98); } }
+
+/* Al agregar un producto (los arma el script): una onda donde se tocó, "+1" que sube y una brasa que vuela en
+   arco hasta su línea del pedido, que se ilumina al llegar */
+.vn-onda{
+  position:fixed;
+  z-index:40;
+  width:12px;
+  height:12px;
+  border-radius:50%;
+  background:rgba(229,114,47,0.45);
+  pointer-events:none;
+  transform:translate(-50%,-50%) scale(0);
+  animation:vnOnda 0.5s ease-out forwards;
+}
+@keyframes vnOnda{ to{ transform:translate(-50%,-50%) scale(16); opacity:0; } }
+.vn-mas{
+  position:fixed;
+  z-index:50;
+  pointer-events:none;
+  color:#ffb27a;
+  font-family:var(--font-mono);
+  font-size:1.05rem;
+  font-weight:700;
+  text-shadow:0 2px 12px rgba(229,114,47,0.7);
+  animation:vnSube 0.7s ease-out forwards;
+}
+@keyframes vnSube{
+  0%{ transform:translate(-50%,0) scale(0.8); opacity:0; }
+  20%{ opacity:1; }
+  100%{ transform:translate(-50%,-42px) scale(1.15); opacity:0; }
+}
+.vn-vuela{ position:fixed; z-index:60; width:0; height:0; pointer-events:none; transition:transform 0.55s cubic-bezier(0.3,0,0.6,1); }
+.vn-vuela i{
+  position:absolute;
+  top:-7px;
+  left:-7px;
+  width:14px;
+  height:14px;
+  border-radius:50%;
+  background:radial-gradient(circle at 35% 35%, #ffe2c2, var(--brasa-viva) 55%, var(--brasa));
+  box-shadow:0 0 16px 5px rgba(229,114,47,0.55);
+  transition:transform 0.55s cubic-bezier(0.45,-0.5,0.75,0.6);
+}
+
+/* ----- Pedido ----- */
+.vn-titulo{ display:flex; justify-content:space-between; align-items:center; }
+.vn-titulo h2{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin:0;
+  color:var(--hueso);
+  font-family:var(--font-display);
+  font-size:1.35rem;
+  font-weight:600;
+  letter-spacing:0.01em;
+}
+/* Cuántos productos lleva el pedido (lo escribe el script) */
+.vn-contador{
+  padding:1px 9px;
+  border:1px solid rgba(229,114,47,0.5);
+  border-radius:999px;
+  background:rgba(199,81,31,0.3);
+  color:var(--hueso);
+  font-family:var(--font-mono);
+  font-size:0.75rem;
+  font-weight:700;
+}
+.vn-contador:empty{ display:none; }
+.vn-enlace{
+  padding:2px 0;
+  border:none;
+  background:none;
+  color:var(--hueso-tenue);
+  font-family:var(--font-body);
+  font-size:0.82rem;
+  text-decoration:underline;
+  cursor:pointer;
+}
+.vn-enlace:hover{ color:var(--hueso); }
+.vn-titulo-enlaces{ display:flex; gap:16px; }
+/* Reimprimir: las dos opciones (ticket o comanda) valen lo mismo y se ven iguales */
+.swal2-styled.swal2-deny.vn-opcion-igual{ background:var(--brasa) !important; }
+.swal2-styled.swal2-deny.vn-opcion-igual:hover{ background:var(--brasa-viva) !important; }
+/* La carta cambió con la pantalla abierta: qué producto, el precio que se veía y el de ahora */
+.vn-cambios{ width:360px; max-width:100%; text-align:left; }
+.vn-cambios p{ margin:0 0 10px; text-align:center; }
+.vn-cambios-fila{ display:flex; justify-content:space-between; gap:18px; padding:9px 2px; border-bottom:1px dashed var(--carbon-borde); color:var(--hueso); font-size:1rem; }
+.vn-cambios-fila b{ font-family:var(--font-mono); font-weight:500; white-space:nowrap; }
+.vn-cambios-fila.total{ border-bottom:none; font-weight:600; }
+.vn-cambios-fila.total b{ color:var(--brasa-viva); font-size:1.2rem; font-weight:600; }
+
+.vn-mesas{ display:grid; grid-template-columns:repeat(9,1fr); gap:6px; }
+.vn-mesa{
+  height:29px;
+  padding:0;
+  border:1px solid var(--carbon-borde);
+  border-radius:10px;
+  background:rgba(29,25,22,0.75);
+  color:var(--hueso-tenue);
+  font-family:var(--font-mono);
+  font-size:0.88rem;
+  font-weight:600;
+  cursor:pointer;
+  transition:background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.12s;
+}
+.vn-mesa.llevar{ grid-column:span 3; font-family:var(--font-body); }
+.vn-mesa:hover{ transform:translateY(-1px); border-color:var(--hueso-opaco); color:var(--hueso); }
+.vn-mesa.activo{ border-color:transparent; background:linear-gradient(135deg, #d4612a, #b5461b); box-shadow:0 6px 14px -6px rgba(229,114,47,0.85); color:#fff; }
+.vn-falta{ border-radius:12px; box-shadow:0 0 0 2px var(--oxido); }
+
+/* Cada línea del pedido, como una tarjeta: la nueva entra de lado y la cantidad que cambia late */
+.vn-lineas{
+  display:flex;
+  flex:1;
+  flex-direction:column;
+  gap:5px;
+  min-height:70px;
+  margin:0;
+  padding:2px 4px 2px 0;
+  overflow-y:auto;
+  list-style:none;
+}
+.vn-linea{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto 70px 26px;
+  align-items:center;
+  gap:10px;
+  padding:3px 6px 3px 12px;
+  border:1px solid rgba(66,56,48,0.8);
+  border-radius:12px;
+  background:rgba(29,25,22,0.6);
+}
+.vn-linea.nueva{ animation:vnEntra 0.3s cubic-bezier(0.2,0.8,0.3,1); }
+.vn-linea.brilla{ animation:vnBrilla 0.75s ease-out; }
+@keyframes vnEntra{ from{ opacity:0; transform:translateX(16px); } }
+@keyframes vnBrilla{ 0%{ border-color:rgba(229,114,47,0.85); background:rgba(229,114,47,0.3); } }
+.vn-linea-nombre{
+  overflow:hidden;
+  color:var(--hueso);
+  font-family:var(--font-body);
+  font-size:0.92rem;
+  font-weight:600;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.vn-cant{ display:flex; align-items:center; gap:2px; padding:1px; border-radius:999px; background:rgba(0,0,0,0.3); }
+.vn-cant span{ display:inline-block; min-width:24px; color:var(--hueso); font-family:var(--font-mono); font-weight:600; text-align:center; }
+.vn-cant span.cambia{ animation:vnPop 0.35s cubic-bezier(0.2,1.7,0.4,1); }
+.vn-mini{
+  width:24px;
+  height:24px;
+  padding:0;
+  border:0;
+  border-radius:50%;
+  background:var(--carbon-mas-alto);
+  color:var(--hueso);
+  font-size:1rem;
+  font-weight:700;
+  line-height:1;
+  cursor:pointer;
+  transition:background 0.15s, color 0.15s;
+}
+.vn-mini:hover{ background:var(--brasa); color:#fff; }
+.vn-mini.quitar{ background:transparent; color:var(--hueso-opaco); }
+.vn-mini.quitar:hover{ background:rgba(162,59,46,0.22); color:var(--oxido-claro); }
+.vn-linea-importe{ color:var(--hueso); font-family:var(--font-mono); font-size:0.92rem; font-weight:600; text-align:right; }
+/* El pedido vacío: un plato que espera */
+.vn-lineas .vn-vacio{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:8px;
+  margin:auto 0;
+  padding:12px 8px;
+  border:1px dashed var(--carbon-borde);
+  border-radius:14px;
+  text-align:center;
+}
+.vn-lineas .vn-vacio::before{
+  content:"";
+  width:34px;
+  height:34px;
+  background:var(--hueso-opaco);
+  opacity:0.55;
+  -webkit-mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'><circle cx='12.3' cy='12' r='6'/><circle cx='12.3' cy='12' r='3.2'/><path d='M2 3.5v4.4M3.5 3.5v17M5 3.5v4.4M2 7.9c0 1 .7 1.6 1.5 1.6S5 8.9 5 7.9M22 3.5c-1.3.9-2 2.6-2 5.2v2.6h2v9.2'/></svg>") center / contain no-repeat;
+          mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'><circle cx='12.3' cy='12' r='6'/><circle cx='12.3' cy='12' r='3.2'/><path d='M2 3.5v4.4M3.5 3.5v17M5 3.5v4.4M2 7.9c0 1 .7 1.6 1.5 1.6S5 8.9 5 7.9M22 3.5c-1.3.9-2 2.6-2 5.2v2.6h2v9.2'/></svg>") center / contain no-repeat;
+}
+
+/* ----- Total, pago y cambio ----- */
+.vn-fila{
+  display:flex;
+  justify-content:space-between;
+  align-items:baseline;
+  padding:0 4px;
+  color:var(--hueso-tenue);
+  font-family:var(--font-body);
+  font-size:0.88rem;
+}
+.vn-fila b{ color:var(--hueso); font-family:var(--font-mono); font-weight:500; }
+/* El número del total es lo más grande del panel; "Bs" va pequeño a su lado */
+.vn-total{
+  align-items:center;
+  margin-top:2px;
+  padding:4px 14px 4px 16px;
+  border:1px solid rgba(199,81,31,0.42);
+  border-radius:14px;
+  background:linear-gradient(135deg, rgba(199,81,31,0.22), rgba(199,81,31,0.06));
+}
+.vn-total > span{ color:var(--hueso); font-family:var(--font-display); font-size:1.2rem; font-weight:600; }
+.vn-total b{ color:var(--hueso-tenue); font-size:1rem; }
+.vn-total b span{
+  display:inline-block;
+  margin-right:3px;
+  color:var(--hueso);
+  font-size:2.05rem;
+  font-weight:700;
+  letter-spacing:-0.02em;
+  text-shadow:0 0 28px rgba(229,114,47,0.45);
+}
+.vn-total b span.salta{ animation:vnSalta 0.38s ease-out; }
+@keyframes vnSalta{ 40%{ transform:scale(1.09); color:#ffd9bd; } }
+
+.vn-segmento{ display:grid; gap:4px; padding:3px; border:1px solid var(--carbon-borde); border-radius:12px; background:rgba(0,0,0,0.28); }
+.vn-segmento.dos{ grid-template-columns:1fr 1fr; }
+.vn-segmento.tres{ grid-template-columns:1fr 1fr 1fr; }
+.vn-opcion{
+  padding:6px;
+  border:1px solid transparent;
+  border-radius:9px;
+  background:transparent;
+  color:var(--hueso-tenue);
+  font-family:var(--font-body);
+  font-size:0.9rem;
+  font-weight:600;
+  cursor:pointer;
+  transition:background 0.18s, color 0.18s, box-shadow 0.18s;
+}
+.vn-opcion:hover{ color:var(--hueso); }
+.vn-opcion.activo{ background:var(--hueso); box-shadow:0 4px 12px -4px rgba(0,0,0,0.6); color:var(--carbon); }
+
+.vn-par{ display:grid; grid-template-columns:1fr 1fr; gap:8px; align-items:end; }
+.vn-par.mixto{ grid-template-columns:1fr 1fr 1fr; }
+.vn-par label{ display:block; margin:0 0 4px; color:var(--hueso-opaco); font-size:0.72rem; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; }
+.vn-par .vn-campo{ height:44px; padding:8px 12px; font-family:var(--font-mono); font-size:1.25rem; font-weight:600; text-align:right; }
+/* El cambio, a la misma altura que lo recibido: el rótulo arriba y el monto abajo a la derecha, como en un ticket.
+   Así mide lo mismo con cualquier monto, también en el pago mixto (tres columnas) */
+.vn-cambio{
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  height:44px;
+  padding:0 12px;
+  line-height:1.15;
+  white-space:nowrap;
+  border:1px solid rgba(110,124,87,0.55);
+  border-radius:12px;
+  background:rgba(110,124,87,0.16);
+  color:var(--oliva-claro);
+  font-family:var(--font-body);
+  font-size:0.66rem;
+  font-weight:600;
+  letter-spacing:0.07em;
+  text-transform:uppercase;
+}
+.vn-cambio b{ align-self:flex-end; color:var(--oliva-claro); font-family:var(--font-mono); font-size:1.2rem; font-weight:600; letter-spacing:0; text-transform:none; }
+.vn-par.mixto .vn-cambio b{ font-size:1rem; }
+.vn-cambio.falta{ border-color:rgba(162,59,46,0.6); background:rgba(162,59,46,0.16); color:var(--oxido-claro); }
+.vn-cambio.falta b{ color:var(--oxido-claro); }
+.vn-info{ color:var(--hueso-tenue); font-size:0.85rem; }
+
+.vn-aviso{
+  padding:8px 10px;
+  border:1px solid var(--oxido);
+  border-radius:12px;
+  background:rgba(162,59,46,0.18);
+  color:var(--oxido-claro);
+  font-size:0.85rem;
+}
+/* Lo que queda a la vista después de cobrar: en oliva con su visto; si algo pide atención, en brasa */
+.vn-resultado{
+  position:relative;
+  padding:9px 14px 9px 50px;
+  border:1px solid rgba(110,124,87,0.6);
+  border-radius:14px;
+  background:rgba(110,124,87,0.16);
+  color:var(--hueso);
+  font-size:0.9rem;
+}
+.vn-resultado::before{
+  content:"";
+  position:absolute;
+  top:11px;
+  left:14px;
+  width:24px;
+  height:24px;
+  border-radius:50%;
+  background:var(--oliva) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M5.5 12.5l4.2 4.2L18.5 8'/></svg>") center / 15px no-repeat;
+}
+.vn-resultado strong{ font-family:var(--font-display); font-size:1.05rem; }
+.vn-resultado .vn-resultado-cambio{ color:var(--oliva-claro); font-family:var(--font-mono); font-size:1.3rem; font-weight:600; }
+.vn-resultado .vn-resultado-alerta{ margin-top:4px; color:var(--brasa-viva); }
+.vn-resultado:has(.vn-resultado-alerta){ border-color:rgba(199,81,31,0.55); background:rgba(199,81,31,0.14); }
+.vn-resultado:has(.vn-resultado-alerta)::before{ background-color:var(--brasa); }
+
+/* Cobro sin respuesta: aviso mientras se comprueba si la venta se guardó */
+.vn-duda{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:8px 10px;
+  border:1px solid var(--brasa-viva);
+  border-radius:12px;
+  background:rgba(199,81,31,0.14);
+  color:var(--hueso);
+  font-size:0.88rem;
+}
+.vn-duda .vn-btn{ min-height:0; padding:8px 12px; font-size:0.85rem; white-space:nowrap; }
+/* Con un cobro en camino o sin confirmar el pedido no se puede cambiar: se ve apagado.
+   La espera de medio segundo evita un parpadeo en los cobros normales, que tardan menos */
+.vn-bloqueado .vn-productos{ opacity:0.5; transition:opacity 0.2s ease 0.5s; }
+.vn-bloqueado button:disabled, .vn-bloqueado input:disabled{ cursor:wait; }
+
+/* ----- Cobrar ----- */
+.vn-cobrar{ display:grid; grid-template-columns:1.2fr 1fr; gap:8px; margin-top:auto; }
+.vn-btn{
+  position:relative;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  min-height:54px;
+  padding:7px 8px;
+  border:1px solid transparent;
+  border-radius:14px;
+  font-family:var(--font-body);
+  font-size:1.02rem;
+  font-weight:700;
+  line-height:1.2;
+  cursor:pointer;
+  transition:transform 0.12s, box-shadow 0.2s, filter 0.2s, border-color 0.2s, background 0.2s;
+}
+.vn-btn:active{ transform:scale(0.98); }
+/* La tecla del atajo, debajo de la palabra */
+.vn-btn small{
+  display:inline-block;
+  padding:0 6px;
+  border:1px solid rgba(255,255,255,0.4);
+  border-bottom-width:2px;
+  border-radius:5px;
+  font-family:var(--font-mono);
+  font-size:0.64rem;
+  font-weight:600;
+  line-height:1.45;
+  opacity:0.95;
+}
+.vn-btn.principal{
+  border:0;
+  background:linear-gradient(135deg, #e27a3b 0%, #d4612a 45%, #b5461b 100%);
+  box-shadow:0 14px 28px -12px rgba(229,114,47,0.85), inset 0 1px 0 rgba(255,255,255,0.25);
+  color:#fff;
+  text-shadow:0 1px 1px rgba(0,0,0,0.25);
+}
+.vn-btn.principal:hover{ filter:brightness(1.07); box-shadow:0 18px 32px -12px rgba(229,114,47,0.95), inset 0 1px 0 rgba(255,255,255,0.3); }
+/* Un brillo que cruza el botón al pasar el mouse: una vez, no sin fin */
+.vn-btn.principal::after{
+  content:"";
+  position:absolute;
+  top:0;
+  left:-60%;
+  width:40%;
+  height:100%;
+  background:linear-gradient(100deg, transparent, rgba(255,255,255,0.35), transparent);
+  pointer-events:none;
+  transform:skewX(-20deg);
+}
+.vn-btn.principal:hover::after{ animation:vnBrillo 0.8s ease-out; }
+@keyframes vnBrillo{ to{ left:130%; } }
+.vn-btn.secundario{ border-color:var(--carbon-borde); background:rgba(29,25,22,0.55); color:var(--hueso); }
+.vn-btn.secundario:hover{ border-color:var(--hueso-opaco); background:rgba(241,233,221,0.05); }
+.vn-btn.secundario small{ border-color:var(--carbon-borde); border-bottom-width:2px; }
+.vn-btn:disabled{ opacity:0.5; cursor:wait; }
+
+/* ¡Cobrado!: con la venta ya registrada, un ticket sale por una ranura con su visto, el cambio en grande y unas
+   chispas que saltan una sola vez. No recibe clics y se va sola o con cualquier clic o tecla */
+.vn-cobrado{
+  position:absolute;
+  left:0;
+  right:0;
+  z-index:20;
+  display:grid;
+  place-items:center;
+  overflow:hidden;
+  border-radius:18px;
+  background:rgba(22,18,16,0.86);
+  -webkit-backdrop-filter:blur(3px);
+  backdrop-filter:blur(3px);
+  pointer-events:none;
+  animation:vnFundido 0.25s ease-out;
+}
+.vn-cobrado.sale{ animation:vnSeVa 0.35s ease-in forwards; }
+@keyframes vnFundido{ from{ opacity:0; } }
+@keyframes vnSeVa{ to{ opacity:0; } }
+.vn-impresora{ position:relative; isolation:isolate; width:80%; max-width:320px; }
+.vn-salida{ display:flex; align-items:flex-end; justify-content:center; height:300px; padding:0 8px; overflow:hidden; }
+.vn-ticket{
+  position:relative;
+  width:100%;
+  padding:20px 18px 18px;
+  border-radius:0 0 3px 3px;
+  background:#fbf6ee;
+  box-shadow:0 30px 50px -20px rgba(0,0,0,0.9);
+  color:#2a211b;
+  font-family:var(--font-mono);
+  text-align:center;
+  transform:translateY(103%);
+  animation:vnImprime 0.95s 0.1s cubic-bezier(0.25,0.75,0.3,1) forwards;
+}
+/* El borde cortado del papel */
+.vn-ticket::before{
+  content:"";
+  position:absolute;
+  top:-9px;
+  left:0;
+  right:0;
+  height:10px;
+  background:
+    linear-gradient(-45deg, #fbf6ee 7px, transparent 0) 0 0 / 14px 10px repeat-x,
+    linear-gradient(45deg, #fbf6ee 7px, transparent 0) 0 0 / 14px 10px repeat-x;
+}
+@keyframes vnImprime{ to{ transform:none; } }
+.vn-ranura{
+  position:relative;
+  height:12px;
+  margin:0 -6px;
+  border-radius:7px;
+  background:#100d0b;
+  box-shadow:inset 0 3px 5px rgba(0,0,0,0.9), 0 1px 0 rgba(241,233,221,0.08);
+}
+.vn-ranura::after{
+  content:"";
+  position:absolute;
+  top:-1px;
+  left:16%;
+  right:16%;
+  height:1px;
+  background:linear-gradient(90deg, transparent, rgba(229,114,47,0.9), transparent);
+}
+.vn-check{ display:block; width:54px; height:54px; margin:0 auto 6px; }
+.vn-check circle{ fill:rgba(110,124,87,0.12); stroke:var(--oliva); stroke-width:3; stroke-dasharray:146; stroke-dashoffset:146; animation:vnTraza 0.5s 0.7s ease-out forwards; }
+.vn-check path{ fill:none; stroke:var(--oliva); stroke-width:4; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:40; stroke-dashoffset:40; animation:vnTraza 0.3s 1.1s ease-out forwards; }
+@keyframes vnTraza{ to{ stroke-dashoffset:0; } }
+.vn-ticket h3{ margin:0; color:#2a211b; font-family:var(--font-display); font-size:1.75rem; font-weight:600; }
+.vn-ticket .num{ margin-top:3px; color:#7a6a5c; font-size:0.78rem; letter-spacing:0.12em; text-transform:uppercase; }
+.vn-ticket .sep{ margin:13px 0 11px; border-top:2px dashed #dccdb9; }
+.vn-ticket .rot{ color:#7a6a5c; font-size:0.7rem; letter-spacing:0.14em; text-transform:uppercase; }
+.vn-ticket .monto{ margin-top:2px; color:#b5461b; font-size:2.3rem; font-weight:700; letter-spacing:-0.02em; line-height:1.15; }
+.vn-ticket .pie{ margin-top:8px; color:#8c7b6c; font-size:0.74rem; }
+.vn-ticket .pie:empty{ display:none; }
+.vn-chispa{
+  position:absolute;
+  bottom:8px;
+  z-index:-1;
+  border-radius:50%;
+  background:radial-gradient(circle, #fff1dc, #ffb27a 45%, var(--brasa-viva));
+  box-shadow:0 0 14px 4px rgba(229,114,47,0.8);
+  opacity:0;
+  pointer-events:none;
+  animation:vnChispa 1.2s ease-out forwards;
+}
+@keyframes vnChispa{
+  0%{ transform:translate(0,0) scale(1); opacity:1; }
+  100%{ transform:translate(var(--dx), var(--dy)) scale(0.25); opacity:0; }
+}
+
+/* Quien pidió menos movimiento en su computadora ve todo quieto (el script tampoco arma efectos) */
+@media (prefers-reduced-motion: reduce){
+  .vn-prod, .vn-chip, .vn-mesa, .vn-btn, .vn-linea, .vn-prod-cant, .vn-cant span, .vn-total b span, .vn-grilla.entra .vn-prod{
+    animation:none !important;
+    transition:none !important;
+  }
+  .vn-btn.principal:hover::after{ animation:none; }
+}
+
+@media (max-width:1000px){
+  .vn-layout{ grid-template-columns:1fr; height:auto; }
+  .vn-grilla{ max-height:50vh; }
+}
