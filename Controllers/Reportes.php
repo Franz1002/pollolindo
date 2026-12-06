@@ -246,7 +246,8 @@ class Reportes extends Controllers
         ], $ultimo);
 
         // Cómo salió el último cálculo: el último bueno y, si después falló, cuándo y por qué
-        $faltan = Pronostico::diasQueFaltan($modelo->primeraVenta(), $ayer);
+        $primera = $modelo->primeraVenta();
+        $faltan = Pronostico::diasQueFaltan(Pronostico::primerDia($primera, $ayer), $ayer);
         $estado = Pronostico::estado();
         $fallo = $estado['fallo'] !== '' && $estado['fallo'] > $estado['bien'];
         return [
@@ -266,6 +267,7 @@ class Reportes extends Controllers
                 'motivo' => $fallo ? $estado['motivo'] : '',
                 'programado' => Pronostico::programado(),
                 'aviso' => Pronostico::aviso($estado, $hoy, $faltan),
+                'historia' => Pronostico::datosDeLaHistoria($primera, $ayer),
             ],
         ];
     }

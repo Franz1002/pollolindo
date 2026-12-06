@@ -26,6 +26,8 @@ class Pronostico
     const DIAS_ENTRE_COMPRAS = 3;
     // Días que tarda en llegar el pollo pedido si no se dijo otra cosa en Configuración
     const DIAS_PEDIDO = 2;
+    // La historia de la versión 1 se usa si empalma con las ventas de este sistema: si termina a lo más estos días antes
+    const EMPALME_DIAS = 7;
     // La carpeta del modelo, dentro de la carpeta de los modelos
     const MODELO = 'chronos-2';
     // Nombre de la tarea programada de Windows (la crea herramientas/programar_pronostico.ps1)
@@ -49,8 +51,9 @@ class Pronostico
         try {
             $hoy = $modelo->hoy();
             $noche = date('Y-m-d', strtotime("$hoy -1 day"));
+            // Con la historia de la versión 1 (si la hay y empalma), los días de ventas ya alcanzan desde el primer día
             $primera = $modelo->primeraVenta();
-            $faltan = self::diasQueFaltan($primera, $noche);
+            $faltan = self::diasQueFaltan(self::primerDia($primera, $noche), $noche);
             if ($faltan > 0) {
                 return ['ok' => true, 'msg' => 'Todavía no hay pronóstico: ' . self::textoDeFaltan($faltan) . '.'];
             }
@@ -60,7 +63,7 @@ class Pronostico
             $personal = $modelo->personalPorDia($hoy);
             [$respuesta, $problema] = self::correrPython([
                 'noche' => $noche,
-                'dias' => $modelo->presasPorDia($primera, $noche),
+                'dias' => self::diasParaElModelo($modelo, $primera, $noche),
                 'nivel' => $nivel,
                 'modelo' => CARPETA_MODELOS_IA . '/' . self::MODELO,
             ]);
@@ -99,6 +102,94 @@ class Pronostico
         }
         $dias = (int) round((strtotime($noche) - strtotime($primera)) / 86400) + 1;
         return max(0, self::MINIMO_DIAS - $dias);
+    }
+
+    // La historia de la versión 1: el archivo que arma ia_caja/evaluacion/serie_desde_volcado.py con la exportación de
+    // la base anterior (fecha,dia,ventas,presas,bs; un renglón por día). Va fuera de la base, que empieza sin ventas, y
+    // solo la lee el pronóstico. Devuelve los días que el local abrió, en orden, y el problema si el archivo no se
+    // entiende (entonces ningún día: una historia a medias es peor que ninguna)
+    public static function historia(): array
+    {
+        if (!is_file(HISTORIA_PRONOSTICO)) {
+            return ['dias' => [], 'problema' => ''];
+        }
+        $archivo = @fopen(HISTORIA_PRONOSTICO, 'r');
+        if (!$archivo) {
+            return ['dias' => [], 'problema' => 'no se pudo abrir el archivo'];
+        }
+        try {
+            // La primera línea dice las columnas (sin la marca BOM que dejan algunos programas)
+            $columna = array_flip(array_map(fn($nombre) => trim((string) $nombre, "\xEF\xBB\xBF \t"), fgetcsv($archivo) ?: []));
+            if (!isset($columna['fecha'], $columna['ventas'], $columna['presas'])) {
+                return ['dias' => [], 'problema' => 'le faltan las columnas fecha, ventas y presas'];
+            }
+            $dias = [];
+            $renglon = 1;
+            while (($fila = fgetcsv($archivo)) !== false) {
+                $renglon++;
+                if ($fila === [null]) {
+                    continue;
+                }
+                $fecha = trim((string) ($fila[$columna['fecha']] ?? ''));
+                $ventas = trim((string) ($fila[$columna['ventas']] ?? ''));
+                $presas = trim((string) ($fila[$columna['presas']] ?? ''));
+                if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $fecha, $partes) || !checkdate((int) $partes[2], (int) $partes[3], (int) $partes[1])
+                    || !ctype_digit($ventas) || !ctype_digit($presas)) {
+                    return ['dias' => [], 'problema' => "el renglón $renglon no se entiende"];
+                }
+                // Un día sin ventas es un día que no abrió: no cuenta como un día de 0 presas
+                if ((int) $ventas > 0) {
+                    $dias[$fecha] = ['fecha' => $fecha, 'presas' => (int) $presas];
+                }
+            }
+            ksort($dias);
+            return ['dias' => array_values($dias), 'problema' => ''];
+        } finally {
+            fclose($archivo);
+        }
+    }
+
+    // Los días de la historia que van delante de las ventas de este sistema: los anteriores a su primera venta (o hasta
+    // anoche, si todavía no hay ventas), y solo si empalman con ellas. Si la historia termina más de EMPALME_DIAS antes,
+    // en medio quedarían meses vacíos que el modelo leería como meses sin vender: entonces no se usa
+    public static function historiaUsable(?string $primera, string $noche): array
+    {
+        $tope = $primera !== null && $primera <= $noche ? $primera : date('Y-m-d', strtotime("$noche +1 day"));
+        $dias = array_values(array_filter(self::historia()['dias'], fn(array $dia) => $dia['fecha'] < $tope));
+        if (!$dias) {
+            return [];
+        }
+        $hueco = (int) round((strtotime($tope) - strtotime(end($dias)['fecha'])) / 86400) - 1;
+        return $hueco <= self::EMPALME_DIAS ? $dias : [];
+    }
+
+    // El primer día de ventas que conoce el pronóstico: el primero de la historia que se usa o, si no, la primera venta
+    public static function primerDia(?string $primera, string $noche): ?string
+    {
+        $historia = self::historiaUsable($primera, $noche);
+        return $historia ? $historia[0]['fecha'] : $primera;
+    }
+
+    // Las presas por día que recibe el modelo: la historia que empalma y, después, las ventas de este sistema (en los
+    // días que están en las dos, mandan las de este sistema)
+    public static function diasParaElModelo(PronosticoModel $modelo, ?string $primera, string $noche): array
+    {
+        return array_merge(self::historiaUsable($primera, $noche), $primera === null ? [] : $modelo->presasPorDia($primera, $noche));
+    }
+
+    // Qué historia usa el pronóstico, para Reportes y la revisión de la instalación (solo datos: cada una le da su
+    // formato). hay: existe el archivo; problema: no se entiende; usa: empalma; dias, desde y hasta: los que se usan o,
+    // si no empalma, los de todo el archivo
+    public static function datosDeLaHistoria(?string $primera, string $noche): array
+    {
+        $historia = self::historia();
+        if ($historia['problema'] !== '') {
+            return ['hay' => true, 'problema' => $historia['problema'], 'usa' => false, 'dias' => 0, 'desde' => null, 'hasta' => null, 'empalme' => self::EMPALME_DIAS];
+        }
+        $usa = self::historiaUsable($primera, $noche);
+        $dias = $usa ?: $historia['dias'];
+        return ['hay' => $historia['dias'] !== [], 'problema' => '', 'usa' => $usa !== [], 'dias' => count($dias),
+            'desde' => $dias[0]['fecha'] ?? null, 'hasta' => $dias ? end($dias)['fecha'] : null, 'empalme' => self::EMPALME_DIAS];
     }
 
     // "falta 1 día de ventas" o "faltan 9 días de ventas"

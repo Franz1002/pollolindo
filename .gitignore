@@ -5,6 +5,8 @@ __pycache__/
 ia_caja/*.pkl
 ia_caja/servicio.log*
 ia_caja/*.nuevo
+# La historia de ventas de la versión 1 (datos del negocio: no va a GitHub)
+ia_caja/historia*.csv
 
 # Registros
 *.log

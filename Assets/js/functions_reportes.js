@@ -529,6 +529,19 @@ function mostrarEstadoDelPronostico(datos) {
             alerta = true;
         }
     }
+    // La historia de la versión 1, si hay: qué días usa el pronóstico o por qué no la usa
+    const h = e.historia;
+    if (h && h.hay) {
+        if (h.problema) {
+            partes.push('La historia de la versión 1 no se usa: ' + h.problema + '.');
+            alerta = true;
+        } else if (h.usa) {
+            partes.push('Incluye la historia de la versión 1: ' + formatoEntero(h.dias) + ' días, del ' + formatoFecha(h.desde) + ' al ' + formatoFecha(h.hasta) + '.');
+        } else {
+            partes.push('La historia de la versión 1 no se usa: termina el ' + formatoFecha(h.hasta) + ', más de ' + h.empalme + ' días antes de las ventas de este sistema.');
+            alerta = true;
+        }
+    }
     if (e.programado === false) {
         partes.push('Falta programar la tarea de Windows que lo calcula cada mañana (está en la guía de instalación).');
         alerta = true;

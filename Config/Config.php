@@ -52,6 +52,9 @@
 	// (cada modelo en su subcarpeta, por ejemplo chronos-2). Si no se dice nada, los dos están dentro de ia_caja
 	define('PYTHON_IA', trim((string) ($configLocal['python_ia'] ?? str_replace('\\', '/', dirname(__DIR__)) . '/ia_caja/venv/Scripts/python.exe')));
 	define('CARPETA_MODELOS_IA', rtrim(trim((string) ($configLocal['carpeta_modelos_ia'] ?? str_replace('\\', '/', dirname(__DIR__)) . '/ia_caja/modelos')), '/\\'));
+	// La historia de ventas de la versión 1 para el pronóstico (la arma ia_caja/evaluacion/serie_desde_volcado.py con la
+	// exportación de la base anterior). Opcional: sin ella, el pronóstico empieza cuando hay 14 días de ventas
+	define('HISTORIA_PRONOSTICO', trim((string) ($configLocal['historia_pronostico'] ?? str_replace('\\', '/', dirname(__DIR__)) . '/ia_caja/historia_version1.csv')));
 
 	// Respaldo de la base: la carpeta donde se guardan (fuera del sistema; mejor en otra unidad, por ejemplo D:)
 	// y el programa que los saca, el mysqldump del propio servidor MySQL

@@ -112,7 +112,8 @@ class Inicio extends Controllers
 
         // El pronóstico: el último que se calculó, de hoy en adelante
         $pronosticos = new PronosticoModel();
-        $faltan = Pronostico::diasQueFaltan($pronosticos->primeraVenta(), date('Y-m-d', strtotime("$hoy -1 day")));
+        $anoche = date('Y-m-d', strtotime("$hoy -1 day"));
+        $faltan = Pronostico::diasQueFaltan(Pronostico::primerDia($pronosticos->primeraVenta(), $anoche), $anoche);
         $estado = Pronostico::estado();
         $tarjeta['pronostico'] = Pronostico::aviso($estado, $hoy, $faltan);
         $diasPedido = (int) (new ConfiguracionModel())->leerValor('pollo_dias_pedido', (string) Pronostico::DIAS_PEDIDO);

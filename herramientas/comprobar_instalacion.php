@@ -229,7 +229,8 @@ if ($hayPython && $hayModelo) {
 if ($pdo) {
     $datosPronostico = new PronosticoModel();
     $hoy = $datosPronostico->hoy();
-    $faltan = Pronostico::diasQueFaltan($datosPronostico->primeraVenta(), date('Y-m-d', strtotime("$hoy -1 day")));
+    $anoche = date('Y-m-d', strtotime("$hoy -1 day"));
+    $faltan = Pronostico::diasQueFaltan(Pronostico::primerDia($datosPronostico->primeraVenta(), $anoche), $anoche);
     $estado = Pronostico::estado();
     if ($faltan > 0) {
         linea('bien', 'Todavía no hay pronóstico: ' . Pronostico::textoDeFaltan($faltan) . ' (empieza solo)');
@@ -239,6 +240,17 @@ if ($pdo) {
         linea('OJO', 'El último cálculo (' . formatoFecha($estado['fallo']) . ') no se hizo: ' . $estado['motivo'] . ' (en el sistema: Reportes, Pronóstico, "Calcular ahora")');
     } else {
         linea('OJO', 'No hay pronóstico de anoche ni de anteanoche (en el sistema: Reportes, Pronóstico, "Calcular ahora")');
+    }
+    // La historia de la versión 1 (opcional): si se usa, el pronóstico no espera los días de ventas
+    $historia = Pronostico::datosDeLaHistoria($datosPronostico->primeraVenta(), $anoche);
+    if (!$historia['hay']) {
+        linea('bien', 'Sin historia de la versión 1: el pronóstico empieza cuando haya ' . Pronostico::MINIMO_DIAS . ' días de ventas');
+    } elseif ($historia['problema'] !== '') {
+        linea('OJO', 'La historia de la versión 1 no se usa: ' . $historia['problema'] . ' (' . HISTORIA_PRONOSTICO . ')');
+    } elseif ($historia['usa']) {
+        linea('bien', 'Historia de la versión 1: ' . $historia['dias'] . ' días, del ' . formatoFecha($historia['desde']) . ' al ' . formatoFecha($historia['hasta']));
+    } else {
+        linea('OJO', 'La historia de la versión 1 termina el ' . formatoFecha($historia['hasta']) . ': no empalma con las ventas de ahora y no se usa');
     }
 }
 $programado = Pronostico::programado();

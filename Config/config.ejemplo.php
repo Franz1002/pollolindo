@@ -19,6 +19,9 @@ return [
 	// subcarpeta chronos-2). Si no se ponen, se usan ia_caja/venv/Scripts/python.exe y ia_caja/modelos
 	// 'python_ia' => 'C:/xampp/htdocs/pollo/ia_caja/venv/Scripts/python.exe',
 	// 'carpeta_modelos_ia' => 'C:/xampp/htdocs/pollo/ia_caja/modelos',
+	// Historia de ventas de la versión 1 para el pronóstico (opcional; la guía dice cómo se arma). Si no se pone, se
+	// busca en ia_caja/historia_version1.csv
+	// 'historia_pronostico' => 'C:/xampp/htdocs/pollo/ia_caja/historia_version1.csv',
 
 	// Respaldo de la base: carpeta donde se guardan, fuera de la carpeta del sistema (mejor en otra unidad).
 	// Tiene que existir. Se usan barras normales, también en Windows
