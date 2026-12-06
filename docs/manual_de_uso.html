@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de uso · Chicken Lindo</title>
+<!-- Las mismas letras del sistema, guardadas en el proyecto: el manual se abre sin internet -->
+<link rel="stylesheet" href="../Assets/css/fonts.css">
+<style>
+  :root {
+    --papel: #FAF6F0;
+    --tinta: #221D1A;
+    --tinta-suave: #5E544B;
+    --brasa: #C7511F;
+    --brasa-texto: #A3441B;
+    --brasa-clara: #FBEADF;
+    --oxido: #A23B2E;
+    --oxido-claro: #F8E3E0;
+    --borde: #DDD1C2;
+    --blanco: #FFFFFF;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body {
+    margin: 0;
+    background: var(--papel);
+    color: var(--tinta);
+    font: 17px/1.6 'Inter', -apple-system, 'Segoe UI', sans-serif;
+  }
+  .hoja { max-width: 880px; margin: 0 auto; padding: 48px 28px 96px; }
+  h1, h2, h3, h4 { font-family: 'Fraunces', Georgia, serif; line-height: 1.2; font-weight: 700; }
+  h1 { font-size: 2.6rem; margin: .4rem 0 .8rem; }
+  h2 { font-size: 2rem; margin: 3.6rem 0 1rem; }
+  h3 { font-size: 1.45rem; margin: 2.8rem 0 .7rem; padding-top: .9rem; border-top: 1px solid var(--borde); }
+  h4 { font-size: 1.12rem; margin: 1.8rem 0 .5rem; }
+  p, ul, ol { margin: .6rem 0; }
+  li { margin: .3rem 0; }
+  a { color: var(--brasa-texto); }
+  code {
+    font-family: 'IBM Plex Mono', Consolas, monospace;
+    font-size: .88em;
+    background: #F0E8DC;
+    padding: .05rem .35rem;
+    border-radius: 4px;
+  }
+
+  /* Portada */
+  .portada { display: flex; align-items: center; gap: 24px; padding-bottom: 28px; border-bottom: 3px solid var(--brasa); }
+  .portada img { width: 112px; height: 112px; border-radius: 50%; object-fit: cover; flex: none; }
+  .marca { margin: 0; font-family: 'IBM Plex Mono', monospace; font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; color: var(--brasa-texto); }
+  .bajada { margin: 0; color: var(--tinta-suave); font-size: 1.08rem; }
+
+  /* Índice */
+  .indice { margin: 28px 0 8px; padding: 22px 26px; background: var(--blanco); border: 1px solid var(--borde); border-radius: 12px; }
+  .indice h2 { margin: 0 0 .6rem; font-size: 1.3rem; }
+  .indice ol { margin: 0; padding-left: 1.5rem; }
+  .indice > ol { columns: 2; column-gap: 36px; list-style: none; padding-left: 0; }
+  .indice > ol > li { break-inside: avoid; margin: 0 0 .5rem; font-weight: 600; }
+  .indice li li { font-weight: 400; margin: .1rem 0; }
+  .indice a { color: var(--tinta); text-decoration: none; }
+  .indice a:hover { color: var(--brasa-texto); text-decoration: underline; }
+
+  /* Partes */
+  .parte { margin: 4.4rem 0 0; padding: 26px 28px; background: var(--tinta); color: #F1E9DD; border-radius: 14px; }
+  .parte p { margin: 0; }
+  .parte .numero { font-family: 'IBM Plex Mono', monospace; font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; color: #E5722F; }
+  .parte h2 { margin: .2rem 0 .3rem; color: #F1E9DD; }
+  .parte .bajada { color: #B9AC9B; }
+
+  /* Pasos numerados */
+  ol.pasos { list-style: none; padding: 0; counter-reset: paso; }
+  ol.pasos > li { counter-increment: paso; position: relative; padding-left: 2.7rem; margin: .8rem 0; }
+  ol.pasos > li::before {
+    content: counter(paso);
+    position: absolute; left: 0; top: .1rem;
+    width: 1.85rem; height: 1.85rem; border-radius: 50%;
+    background: var(--brasa); color: var(--blanco);
+    font-weight: 700; font-size: .95rem; line-height: 1.85rem; text-align: center;
+  }
+  ol.pasos ul { padding-left: 1.2rem; }
+
+  /* Un turno, de principio a fin */
+  .turno { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; padding: 0; margin: 1.4rem 0; list-style: none; counter-reset: turno; }
+  .turno li { counter-increment: turno; margin: 0; padding: 14px 12px; background: var(--blanco); border: 1px solid var(--borde); border-radius: 10px; font-size: .92rem; line-height: 1.35; }
+  .turno li::before { content: counter(turno); display: block; font-family: 'Fraunces', serif; font-size: 1.6rem; font-weight: 700; color: var(--brasa); line-height: 1; margin-bottom: 6px; }
+  .turno a { color: var(--tinta); text-decoration: none; font-weight: 600; }
+
+  /* Botones, teclas y lo que dice la pantalla */
+  .boton {
+    display: inline-block; padding: 0 .55rem; border-radius: 6px;
+    background: var(--brasa); color: var(--blanco); font-weight: 600; font-size: .9em; white-space: nowrap;
+  }
+  .boton.sec { background: transparent; color: var(--tinta); border: 1px solid #BFB09D; }
+  kbd {
+    font-family: 'IBM Plex Mono', Consolas, monospace; font-size: .82em; font-weight: 600;
+    padding: .05rem .45rem; border-radius: 5px; border: 1px solid #BFB09D; border-bottom-width: 3px;
+    background: var(--blanco); white-space: nowrap;
+  }
+  .dice { font-style: italic; color: var(--tinta-suave); }
+  .dice::before { content: "«"; }
+  .dice::after { content: "»"; }
+
+  /* Fotos */
+  figure { margin: 1.5rem 0; }
+  figure img {
+    display: block; max-width: 100%; height: auto;
+    border: 1px solid #CFC2B1; border-radius: 10px;
+    box-shadow: 0 8px 22px rgba(34, 29, 26, .14);
+  }
+  figure.centro img { margin: 0 auto; }
+  figure.chica img { width: 360px; }
+  figcaption { margin-top: .55rem; font-size: .88rem; color: var(--tinta-suave); }
+  figure.centro figcaption { text-align: center; }
+
+  /* Notas */
+  .nota, .ojo { margin: 1.4rem 0; padding: .9rem 1.1rem; border-radius: 0 10px 10px 0; }
+  .nota { background: var(--brasa-clara); border-left: 4px solid var(--brasa); }
+  .ojo { background: var(--oxido-claro); border-left: 4px solid var(--oxido); }
+  .nota p, .ojo p { margin: .3rem 0; }
+
+  /* Tablas */
+  table { width: 100%; border-collapse: collapse; margin: 1.2rem 0; font-size: .95rem; background: var(--blanco); border: 1px solid var(--borde); border-radius: 10px; overflow: hidden; }
+  th, td { text-align: left; vertical-align: top; padding: .6rem .8rem; border-bottom: 1px solid var(--borde); }
+  th { font-family: 'IBM Plex Mono', monospace; font-size: .76rem; letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-suave); background: #F3ECE2; }
+  tr:last-child td { border-bottom: 0; }
+  td:first-child { width: 38%; font-weight: 600; }
+  table.atajos td:first-child { width: 22%; }
+
+  .arriba { font-size: .85rem; text-align: right; margin-top: 1.6rem; }
+  .arriba a { text-decoration: none; }
+  .pie { margin-top: 4rem; padding-top: 1.2rem; border-top: 1px solid var(--borde); font-size: .85rem; color: var(--tinta-suave); }
+
+  @media screen and (max-width: 760px) {
+    body { font-size: 16px; }
+    .portada { flex-direction: column; align-items: flex-start; }
+    .indice > ol { columns: 1; }
+    .turno { grid-template-columns: repeat(2, 1fr); }
+    td:first-child { width: auto; }
+  }
+
+  /* Al imprimir o guardar como PDF (Ctrl + P) */
+  @page { size: letter; margin: 15mm 14mm; }
+  @media print {
+    body { background: var(--blanco); font-size: 11pt; }
+    .hoja { max-width: none; padding: 0; }
+    .arriba { display: none; }
+    a { color: inherit; text-decoration: none; }
+    /* La parte del dueño y "Qué hacer si…" empiezan en hoja nueva; la de la cajera sigue a "Antes de empezar" */
+    #dueno > .parte, #problemas > .parte { break-before: page; margin-top: 0; }
+    #cajera > .parte { margin-top: 2rem; }
+    h3, h4 { break-after: avoid; page-break-after: avoid; }
+    figure, .nota, .ojo, tr, .turno li, ol.pasos > li { break-inside: avoid; }
+    /* El círculo del número es más alto que un renglón: el paso lo contiene entero y no se parte entre dos hojas */
+    ol.pasos > li { min-height: 1.95rem; }
+    figure img { box-shadow: none; width: auto; max-height: 120mm; margin: 0 auto; }
+    figure.centro img, figure.chica img { width: auto; max-height: 92mm; }
+    figure.alta img { max-height: 135mm; }
+    /* Un título no queda solo al pie de una hoja, ni los atajos partidos en dos */
+    .junto, table.atajos { break-inside: avoid; }
+    figcaption { text-align: center; }
+    .boton, .nota, .ojo, .parte, kbd, code, th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<main class="hoja">
+
+<header class="portada">
+  <img src="../Assets/images/logo_documentos.jpg" width="112" height="112" alt="Logo de Chicken Lindo a la Leña">
+  <div>
+    <p class="marca">Chicken Lindo a la Leña · sistema de ventas</p>
+    <h1>Manual de uso</h1>
+    <p class="bajada">Para la cajera y para el dueño: cómo vender, abrir y cerrar la caja, anotar lo que sale del
+      inventario y revisar cómo va el negocio.</p>
+  </div>
+</header>
+
+<nav class="indice" id="indice" aria-label="Índice">
+  <h2>Índice</h2>
+  <ol>
+    <li><a href="#antes">Antes de empezar</a></li>
+    <li><a href="#cajera">Para la cajera</a>
+      <ol>
+        <li><a href="#entrar">Entrar al sistema</a></li>
+        <li><a href="#abrir">Abrir la caja</a></li>
+        <li><a href="#vender">Vender</a></li>
+        <li><a href="#cobro">Si algo sale raro al cobrar</a></li>
+        <li><a href="#sacar">Sacar dinero del cajón</a></li>
+        <li><a href="#salidas">Lo que sale sin venderse</a></li>
+        <li><a href="#cerrar">Cerrar la caja</a></li>
+        <li><a href="#cuenta">Tu contraseña y salir</a></li>
+      </ol>
+    </li>
+    <li><a href="#dueno">Para el dueño</a>
+      <ol start="9">
+        <li><a href="#inicio">Inicio</a></li>
+        <li><a href="#tickets">Tickets y anulaciones</a></li>
+        <li><a href="#carta">Productos y precios</a></li>
+        <li><a href="#inventario">Inventario</a></li>
+        <li><a href="#reportes">Reportes</a></li>
+        <li><a href="#usuarios">Usuarios</a></li>
+        <li><a href="#configuracion">Configuración</a></li>
+        <li><a href="#respaldos">Respaldos</a></li>
+      </ol>
+    </li>
+    <li><a href="#problemas">Qué hacer si…</a></li>
+    <li><a href="#atajos">Atajos de teclado</a></li>
+    <li><a href="#palabras">Palabras del sistema</a></li>
+  </ol>
+</nav>
+
+<section id="antes">
+  <h2>Antes de empezar</h2>
+  <ul>
+    <li>El sistema se usa en la PC de la caja, con el navegador (Chrome o Firefox), en la dirección
+      <code>http://localhost/pollo</code>. Conviene guardarla en favoritos.</li>
+    <li><b>No necesita internet.</b> Si se corta, se sigue vendiendo igual.</li>
+    <li>Hay dos tipos de usuario. <b>Cajero</b>: Vender, Caja e Inventario (en Inventario, solo para anotar lo que sale
+      sin venderse). <b>Administrador</b>: todo el sistema. En este manual, «el dueño» es quien entra como
+      administrador.</li>
+    <li>Cada persona entra con <b>su cédula y su contraseña</b>. Así cada venta y cada cierre de caja quedan a nombre de
+      quien los hizo. No le prestes tu contraseña a nadie y cierra tu sesión al terminar el turno.</li>
+    <li>Si nadie usa el sistema durante 60 minutos, la sesión se cierra sola. Vuelve a entrar: lo que ya se guardó no se
+      pierde.</li>
+    <li>Este manual se abre desde el sistema: haz clic en tu nombre, arriba a la derecha, y elige
+      <b>Manual de uso</b>. Para imprimirlo o guardarlo como PDF: <kbd>Ctrl</kbd> + <kbd>P</kbd>.</li>
+  </ul>
+  <p>Las fotos de este manual tienen datos de ejemplo.</p>
+</section>
+
+<!-- ================================================================== PARTE 1 -->
+<section id="cajera">
+  <div class="parte">
+    <p class="numero">Parte 1</p>
+    <h2>Para la cajera</h2>
+    <p class="bajada">Todo lo de un turno: entrar, abrir la caja, vender, anotar lo que sale y cerrar.</p>
+  </div>
+
+  <ol class="turno" aria-label="Un turno, de principio a fin">
+    <li><a href="#entrar">Entra</a> con tu cédula</li>
+    <li><a href="#abrir">Abre la caja</a> con el cambio</li>
+    <li><a href="#vender">Vende</a> y cobra</li>
+    <li><a href="#sacar">Anota</a> el dinero y el pollo que salen</li>
+    <li><a href="#cerrar">Cierra la caja</a> contando el efectivo</li>
+    <li><a href="#cuenta">Cierra tu sesión</a></li>
+  </ol>
+
+  <h3 id="entrar">1. Entrar al sistema</h3>
+  <ol class="pasos">
+    <li>En <b>Cédula de identidad</b>, escribe tu número de cédula. Si tiene complemento, con el guion:
+      <code>1234567-1A</code>.</li>
+    <li>En <b>Contraseña</b>, escribe la tuya y haz clic en <span class="boton">Entrar</span>.</li>
+  </ol>
+  <figure class="centro">
+    <img src="manual/entrar.jpg" width="440" height="580" alt="Pantalla Iniciar sesión, con los campos Cédula de identidad y Contraseña y el botón Entrar">
+    <figcaption>Se entra con la cédula, no con el nombre.</figcaption>
+  </figure>
+
+  <h4>La primera vez: elige tu contraseña</h4>
+  <p>El administrador te da una <b>contraseña temporal</b>. La primera vez que entres con ella, el sistema te pide que
+    elijas la tuya, y no deja usar nada más hasta que lo hagas:</p>
+  <ol class="pasos">
+    <li>En <b>Contraseña temporal</b>, escribe la que te dio el administrador.</li>
+    <li>En <b>Contraseña nueva</b> y en <b>Repite la contraseña nueva</b>, escribe la que tú elijas.</li>
+    <li>Haz clic en <span class="boton">Guardar</span>. Desde ahí entras siempre con la tuya.</li>
+  </ol>
+  <figure class="centro">
+    <img src="manual/elige_contrasena.jpg" width="520" height="618" alt="Pantalla Elige tu contraseña, con la contraseña temporal, la nueva y su repetición">
+  </figure>
+  <div class="nota">
+    <p><b>Una buena contraseña</b> tiene 8 caracteres o más y la sabes solo tú. No sirven tu cédula, un mismo carácter
+      repetido (<code>aaaaaaaa</code>), números seguidos (<code>12345678</code>) ni las más usadas
+      (<code>password</code>). Una frase corta que recuerdes funciona bien.</p>
+  </div>
+  <p>Si escribes mal la contraseña 5 veces seguidas, el sistema te hace esperar un par de minutos antes de dejarte
+    probar otra vez. Si la olvidaste, pídele al administrador una contraseña temporal nueva.</p>
+
+  <h3 id="abrir">2. Abrir la caja</h3>
+  <p>Para vender necesitas una caja abierta. Si entras a Vender sin caja, el sistema te lleva a <b>Caja</b> y te lo
+    dice.</p>
+  <ol class="pasos">
+    <li>En <b>¿Con cuánto cambio empiezas?</b>, escribe el dinero que hay en el cajón para dar cambio (por ejemplo
+      <code>100</code>). Si no hay nada, haz clic en <span class="boton sec">Sin cambio</span>.</li>
+    <li>Haz clic en <span class="boton">Abrir caja</span>. El cajón se abre en la pantalla, aparece
+      <span class="dice">¡A vender!</span> y el sistema pasa solo a <b>Vender</b>.</li>
+  </ol>
+  <figure>
+    <img src="manual/caja_abrir.jpg" width="1094" height="471" alt="Pantalla Caja cerrada, con la pregunta ¿Con cuánto cambio empiezas? y el botón Abrir caja">
+  </figure>
+  <p>Cada persona abre su propia caja: lo que vendes y lo que sacas del cajón queda en la tuya.</p>
+
+  <h3 id="vender">3. Vender</h3>
+  <figure>
+    <img src="manual/vender.jpg" width="1366" height="768" alt="Pantalla Vender: los productos a la izquierda y el pedido con el cobro a la derecha">
+    <figcaption>A la izquierda, la carta; a la derecha, el pedido y el cobro. El menú de la cajera tiene Vender, Caja e
+      Inventario.</figcaption>
+  </figure>
+  <ol class="pasos">
+    <li><b>Elige los productos.</b> Haz clic en un producto: cada clic suma uno. También puedes buscarlo: aprieta
+      <kbd>F2</kbd>, escribe parte del nombre y <kbd>Enter</kbd> agrega el primero de la lista. Arriba,
+      <b>Todos</b>, <b>Platos</b>, <b>Refrescos</b> y <b>Combos</b> muestran solo esa parte de la carta.</li>
+    <li><b>Revisa el pedido</b>, a la derecha: con <b>−</b> y <b>+</b> cambias la cantidad de cada producto.</li>
+    <li><b>Mesa o para llevar</b>, si quieres anotarlo: haz clic en <b>Para llevar</b> o en el número de la mesa. Otro
+      clic lo quita.</li>
+    <li><b>Nota para cocina</b>, si hace falta: por ejemplo, «sin ensalada».</li>
+    <li><b>Descuento</b>, solo si el dueño lo autorizó: haz clic en <b>Agregar descuento</b> y escribe el
+      porcentaje.</li>
+    <li><b>¿Cómo paga?</b>
+      <ul>
+        <li><b>Efectivo</b>: en <b>Efectivo recibido</b>, escribe cuánto te dio el cliente (si te da justo, escribe el
+          total). Al lado ves el cambio.</li>
+        <li><b>QR</b>: paga todo por QR.</li>
+        <li><b>Mixto</b>: una parte por QR y el resto en efectivo. En <b>Monto por QR</b>, lo que pagó por QR; en
+          <b>Efectivo recibido</b>, lo que te dio en billetes y monedas.</li>
+      </ul>
+    </li>
+    <li><b>Cobra.</b> <span class="boton">Cobrar · 1 ticket</span> (<kbd>F8</kbd>) imprime solo la comanda para cocina.
+      <span class="boton sec">Cobrar · 2 tickets</span> (<kbd>F9</kbd>) imprime además el ticket para el cliente.</li>
+    <li>Aparece <span class="dice">¡Cobrado!</span> con el <b>cambio a entregar</b> en grande. Entrégalo: el pedido
+      queda vacío para el siguiente cliente.</li>
+  </ol>
+  <figure class="centro chica">
+    <img src="manual/vender_cobrado.jpg" width="422" height="676" alt="Aviso ¡Cobrado! con el número de pedido, la mesa y el cambio a entregar">
+    <figcaption>Después de cobrar: el cambio que hay que entregar.</figcaption>
+  </figure>
+  <ul>
+    <li><b>Vaciar (Esc)</b> borra el pedido que estás armando. No borra ninguna venta ya cobrada.</li>
+    <li>Si debajo de un producto dice <span class="dice">Sin stock</span>, el sistema cree que ya no hay. Puedes
+      venderlo igual; avisa al dueño (falta anotar una compra o contar).</li>
+    <li><b>Reimprimir último</b> vuelve a imprimir el ticket del cliente o la comanda de tu última venta. La copia sale
+      marcada <code>*** COPIA ***</code>, para que en cocina no la preparen dos veces.</li>
+    <li>Para corregir una venta ya cobrada (un producto equivocado, un monto de más), avisa al dueño: él la anula y la
+      vuelves a cobrar bien.</li>
+  </ul>
+
+  <h3 id="cobro">4. Si algo sale raro al cobrar</h3>
+  <table>
+    <thead><tr><th>Si el sistema dice…</th><th>Qué hacer</th></tr></thead>
+    <tbody>
+      <tr><td>El efectivo recibido no alcanza</td>
+        <td>Revisa lo que escribiste en Efectivo recibido. Si el cliente paga una parte por QR, elige Mixto.</td></tr>
+      <tr><td>Cambió la carta</td>
+        <td>El dueño cambió un precio mientras vendías. El pedido ya quedó con los precios nuevos: revisa el total con el
+          cliente y vuelve a cobrar. Si ya pagó por QR, arregla la diferencia con él antes de cobrar.</td></tr>
+      <tr><td>La venta quedó guardada, pero no se pudo imprimir</td>
+        <td>La venta está bien. Revisa que la impresora esté prendida y con papel, y haz clic en
+          <b>Reimprimir</b>.</td></tr>
+      <tr><td>El sistema no responde. No vuelvas a cobrar todavía.</td>
+        <td>No cobres otra vez. Espera un momento y haz clic en <b>Comprobar otra vez</b>: el sistema te dice si la
+          venta se guardó.</td></tr>
+      <tr><td>Ya estaba guardada: no se cobró dos veces</td>
+        <td>Todo bien: la venta se guardó una sola vez. Revisa si salió el ticket.</td></tr>
+      <tr><td>La venta no se guardó. Vuelve a cobrar.</td>
+        <td>El pedido sigue en la pantalla: cobra de nuevo.</td></tr>
+      <tr><td>Tu caja se cerró mientras cobrabas</td>
+        <td>No se cobró nada. Abre la caja y vuelve a cobrar.</td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="sacar">5. Sacar dinero del cajón</h3>
+  <p>Cada vez que sale dinero del cajón (el gas, un delivery, lo que se lleva el dueño), anótalo. Así, al cerrar, el
+    sistema sabe que ese dinero salió y la caja no queda con un faltante.</p>
+  <ol class="pasos">
+    <li>En el menú, entra a <b>Caja</b> y haz clic en <span class="boton sec">Sacar dinero</span>.</li>
+    <li><b>¿Cuánto?</b> El monto que sale.</li>
+    <li><b>¿Para qué?</b> <b>Gasto</b> (algo que se pagó o se compró), <b>Retiro del dueño</b> u <b>Otro</b>.</li>
+    <li><b>Detalle</b>: en qué fue, por ejemplo «gas». Con <b>Otro</b> es obligatorio.</li>
+    <li>Haz clic en <span class="boton">Anotar salida</span>.</li>
+  </ol>
+  <figure>
+    <img src="manual/caja_sacar_dinero.jpg" width="1094" height="521" alt="Paso Sacar dinero del cajón: el monto, para qué y el detalle">
+  </figure>
+  <p>Si el dueño saca dinero de tu cajón, anótalo tú como <b>Retiro del dueño</b>. Si anotaste una salida por error,
+    avisa al dueño: él la anula.</p>
+  <figure>
+    <img src="manual/caja_abierta.jpg" width="1094" height="464" alt="Caja abierta: desde qué hora, ventas, cobrado por QR, cambio inicial y salidas">
+    <figcaption>La caja abierta: desde cuándo, cuántas ventas, lo cobrado por QR (no entra al cajón), el cambio inicial
+      y las salidas.</figcaption>
+  </figure>
+
+  <h3 id="salidas">6. Anotar lo que sale sin venderse</h3>
+  <p>El sistema descuenta solo el pollo y las bebidas que se venden. Lo que sale sin venderse hay que anotarlo: el
+    almuerzo y la cena del personal, lo que se regala (cortesía) y lo que se pierde (daño: se quemó, se cayó).</p>
+  <ol class="pasos">
+    <li>En el menú, entra a <b>Inventario</b>.</li>
+    <li><b>¿Qué salió?</b> El pollo o una bebida.</li>
+    <li><b>¿Cuántas presas?</b> (si es una bebida, <b>¿Cuántas unidades?</b>).</li>
+    <li><b>¿Por qué?</b> Almuerzo del personal, Cena del personal, Cortesía, Daño u Otro. El detalle es opcional; con
+      Otro, obligatorio.</li>
+    <li>Haz clic en <span class="boton">Anotar salida</span>. A la derecha ves lo que se anotó hoy.</li>
+  </ol>
+  <figure>
+    <img src="manual/inventario_salidas.jpg" width="1077" height="604" alt="Inventario de la cajera: el formulario Anotar una salida y la lista de hoy">
+  </figure>
+  <p>Las presas cocidas que sobran al final del día no se anotan aquí: se anotan al cerrar la caja.</p>
+
+  <h3 id="cerrar">7. Cerrar la caja</h3>
+  <ol class="pasos">
+    <li>En el menú, entra a <b>Caja</b> y haz clic en <span class="boton">Cerrar caja</span>.</li>
+    <li><b>¿Cuánto efectivo hay en el cajón?</b> Cuenta todos los billetes y monedas del cajón, también el cambio con el
+      que empezaste, y escribe el total. No sumes lo que entró por QR: ese dinero no está en el cajón (la pantalla te
+      recuerda cuánto fue).</li>
+    <li><b>¿Cuántas presas cocidas sobraron?</b> Las que ya no se venden. Escribe <code>0</code> si no sobró
+      ninguna.</li>
+    <li>Revisa los números y haz clic en <span class="boton">Sí, cerrar</span>. Con <b>Corregir</b> vuelves atrás.
+      Después de cerrar ya no se puede cambiar.</li>
+    <li>Aparece <span class="dice">Caja cerrada</span> con el efectivo que contaste. Haz clic en <b>Listo</b>.</li>
+  </ol>
+  <figure>
+    <img src="manual/caja_contar.jpg" width="1094" height="464" alt="Paso ¿Cuánto efectivo hay en el cajón?, con el recordatorio de no sumar lo cobrado por QR">
+  </figure>
+  <figure>
+    <img src="manual/caja_presas.jpg" width="1094" height="464" alt="Paso ¿Cuántas presas cocidas sobraron?">
+    <figcaption>Si hoy ya se cerró otra caja, el sistema avisa cuántas presas sobrantes se anotaron: no las vuelvas a
+      contar.</figcaption>
+  </figure>
+  <div class="nota">
+    <p><b>¿Por qué no ves si la caja cuadra?</b> Es un <b>cierre a ciegas</b>: el sistema no muestra cuánto debería
+      haber, para que cuentes lo que de verdad hay en el cajón. El cuadre lo revisa el dueño. Si te equivocaste al
+      contar, avísale.</p>
+  </div>
+
+  <h3 id="cuenta">8. Tu contraseña y salir</h3>
+  <ul>
+    <li><b>Cambiar tu contraseña</b>: haz clic en tu nombre, arriba a la derecha, y elige <b>Cambiar contraseña</b>.
+      Escribe la actual, la nueva dos veces y <span class="boton">Guardar</span>. Si tenías el sistema abierto en otro
+      navegador o en otra PC, ahí se cierra la sesión.</li>
+    <li><b>Salir</b>: <b>Cerrar sesión</b>, abajo en el menú de la izquierda o en el menú de tu nombre. Hazlo siempre
+      al terminar tu turno, para que nadie venda a tu nombre.</li>
+  </ul>
+  <p class="arriba"><a href="#indice">↑ Volver al índice</a></p>
+</section>
+
+<!-- ================================================================== PARTE 2 -->
+<section id="dueno">
+  <div class="parte">
+    <p class="numero">Parte 2</p>
+    <h2>Para el dueño</h2>
+    <p class="bajada">Lo que ve y hace el administrador: el día, las ventas, la carta, el inventario, los reportes y el
+      sistema.</p>
+  </div>
+
+  <p>El administrador puede hacer todo lo de la cajera (también vender y abrir su propia caja) y, además, mirar y
+    ordenar el negocio. El menú de la izquierda lo agrupa así: <b>Día a día</b> (Inicio, Vender, Caja, Inventario,
+    Tickets), <b>Carta</b> (Productos, Categorías), <b>Control</b> (Reportes) y <b>Administración</b> (Usuarios,
+    Configuración, Respaldos).</p>
+  <div class="nota">
+    <p><b>Cada día</b>: mira <a href="#inicio">Inicio</a>, revisa los cierres marcados para revisar y anota las compras
+      de pollo y de bebidas.</p>
+    <p><b>De vez en cuando</b>: cuenta el inventario (mejor justo antes de una compra), mira la merma en Reportes y, una
+      vez por semana, copia los respaldos a otro lugar.</p>
+  </div>
+
+  <h3 id="inicio">9. Inicio: cómo va el día</h3>
+  <figure>
+    <img src="manual/inicio.jpg" width="1349" height="768" alt="Pantalla Inicio del administrador: lo vendido hoy, los últimos 14 días, la caja y el pollo">
+  </figure>
+  <ul>
+    <li><b>Lo de hoy</b>: lo vendido (con lo de ayer debajo, para comparar), cuántas ventas, cuánto en efectivo, cuánto
+      por QR y, si hubo, las anuladas.</li>
+    <li><b>Para mirar hoy</b>: avisos que salen solo cuando hay algo que atender, y cada uno lleva a donde se resuelve:
+      un cierre para revisar, una caja que quedó abierta de otro día, comprar o contar el pollo, bebidas por reponer, el
+      respaldo, la hora de la PC… Si no sale ninguno, está todo en orden.</li>
+    <li><b>Últimos 14 días</b>: lo vendido cada día; pasa el mouse sobre una barra para ver el monto exacto. Arriba, lo
+      vendido en el mes.</li>
+    <li><b>Caja</b>: las cajas abiertas (desde cuándo y quién) con su <b>Arqueo parcial</b>, y el último cierre: si
+      cuadró o cuánto sobró o faltó, con <b>Ver arqueo</b>.</li>
+    <li><b>Pollo</b>: cuánto queda y hasta qué día alcanza, y cuántos pollos preparar hoy (con lo que se vendería, de
+      menos a más). Si lo que queda no alcanza hasta que llegue el próximo pedido, «Para mirar hoy» dice cuántos pollos
+      comprar.</li>
+  </ul>
+  <p>El pronóstico del pollo se calcula solo cada mañana, con las ventas de los días anteriores. Empieza cuando hay
+    14 días de ventas (o desde el primer día, si al instalar se cargó la historia de la versión anterior del
+    sistema).</p>
+
+  <h3 id="tickets">10. Tickets: ventas, salidas y anulaciones</h3>
+  <figure>
+    <img src="manual/tickets.jpg" width="1077" height="615" alt="Pantalla Tickets con las ventas del día; una aparece anulada y tachada">
+  </figure>
+  <ul>
+    <li><b>Ventas</b>: cada venta con sus productos, la mesa, cómo se pagó, el total y quién la cobró. Muestra las de
+      hoy; con <b>Desde</b> y <b>Hasta</b> eliges otros días (hasta 31 a la vez). El buscador encuentra por número de
+      pedido, producto o monto.</li>
+    <li><b>Salidas de caja</b>: el dinero que se sacó de los cajones, para qué y quién lo anotó.</li>
+  </ul>
+  <h4>Anular una venta</h4>
+  <p>Una venta mal cobrada no se borra: se anula. Se puede mientras la caja en que se cobró sigue abierta.</p>
+  <ol class="pasos">
+    <li>En <b>Tickets</b>, busca la venta y haz clic en <b>Anular</b>.</li>
+    <li>Escribe el motivo (por ejemplo, «se cobró dos veces») y confirma.</li>
+    <li>La venta queda tachada, con el motivo, quién y cuándo, y el aviso dice cuánto devolver al cliente. El pollo y
+      las bebidas vuelven al inventario, y la venta deja de contar en la caja y en los reportes.</li>
+  </ol>
+  <p>Una <b>salida de caja</b> se anula igual, desde <b>Salidas de caja</b>, y solo si ese dinero no salió del cajón
+    (por ejemplo, se anotó dos veces).</p>
+
+  <h3 id="carta">11. La carta: productos, precios y categorías</h3>
+  <figure>
+    <img src="manual/productos.jpg" width="1077" height="682" alt="Pantalla Productos: la lista con categoría, lo que descuenta, el precio y el estado">
+  </figure>
+  <ul>
+    <li><span class="boton">Nuevo producto</span>: el nombre (hasta 30 letras: es lo que entra en el ticket), el precio,
+      la categoría y qué descuenta del inventario cada vez que se vende: <b>No descuenta nada</b> (papa, arroz,
+      refrescos de vaso), <b>Descuenta presas de pollo</b> (y cuántas) o <b>Se cuenta por unidad</b> (las bebidas en
+      botella). La descripción y la foto son opcionales.</li>
+    <li><b>Editar</b> cambia sus datos. <b>Precios</b> muestra su historial: cuándo cambió el precio, de cuánto a cuánto
+      y quién lo cambió.</li>
+    <li><b>Desactivar</b>: el producto deja de salir en Vender, pero no se borra (sus ventas lo nombran). Se vuelve a
+      activar desde Editar. Arriba, <b>Activos</b>, <b>Inactivos</b> y <b>Todos</b> filtran la lista.</li>
+  </ul>
+  <h4>Cambiar varios precios de una vez</h4>
+  <ol class="pasos">
+    <li>En <b>Productos</b>, haz clic en <span class="boton sec">Cambiar precios</span>.</li>
+    <li>Escribe el precio nuevo encima del que quieres cambiar. <kbd>Enter</kbd> o <kbd>↓</kbd> pasan al siguiente y
+      <kbd>Esc</kbd> deja el precio como estaba. Al lado de cada cambio ves el precio de antes.</li>
+    <li>Haz clic en <span class="boton">Guardar</span>: el sistema te muestra la lista de cambios para que la revises
+      (por ejemplo, que no escribiste 160 en vez de 16) y los guarda todos juntos.</li>
+  </ol>
+  <figure>
+    <img src="manual/cambiar_precios.jpg" width="1077" height="682" alt="Pantalla Cambiar precios, con tres precios cambiados y el precio de antes al lado">
+  </figure>
+  <p>Vender usa los precios nuevos desde ese momento. Si una cajera estaba armando un pedido, el sistema le avisa antes
+    de cobrar.</p>
+  <p><b>Categorías</b> (Platos, Refrescos, Combos…) se crean y se editan en su pantalla. Una categoría solo se puede
+    eliminar si no tiene productos.</p>
+
+  <h3 id="inventario">12. Inventario: compras, mínimos y conteos</h3>
+  <p>Se cuentan dos cosas: el <b>pollo</b> (en pollos y presas: 8 presas por pollo) y cada <b>bebida</b> por unidad.
+    Arroz, papa, fideo y los refrescos preparados no se cuentan. Cada venta descuenta sola lo suyo, cada anulación lo
+    devuelve y cada cierre de caja anota las presas que sobraron.</p>
+  <figure>
+    <img src="manual/inventario.jpg" width="1077" height="682" alt="Pantalla Inventario, parte Existencias: cuánto hay, el mínimo, el costo y el estado de cada artículo">
+  </figure>
+  <ul>
+    <li><b>Existencias</b>: cuánto hay, el mínimo, el costo y el estado: <b>Bien</b>, <b>Poco</b> (llegó al mínimo),
+      <b>Agotado</b> o <b>Sin contar</b> (todavía no se contó ni se compró). <b>Para reponer</b> muestra solo lo que
+      hay que comprar.</li>
+    <li><b>Mínimo</b>: desde cuánto avisar que queda poco (por ejemplo, 10 pollos).</li>
+    <li><b>Historial</b>: cada movimiento (compra, venta, anulación, salida o conteo) con lo que quedó después. No se
+      borra ni se cambia: si algo quedó mal anotado, se corrige contando.</li>
+  </ul>
+  <h4>Anotar una compra</h4>
+  <ol class="pasos">
+    <li>Haz clic en <span class="boton">Anotar compra</span> (o en <b>Compra</b>, en la fila del artículo).</li>
+    <li><b>¿Qué compraste?</b>, <b>¿Cuántos pollos?</b> (o unidades) y el <b>Total pagado</b>.</li>
+    <li><span class="boton">Guardar</span>. El sistema repite la compra para que la revises (por ejemplo, «20 pollos por
+      Bs 900.00, Bs 45.00 cada pollo») y la anota con <span class="boton">Sí, anotar</span>.</li>
+  </ol>
+  <figure class="centro">
+    <img src="manual/inventario_compra.jpg" width="500" height="381" alt="Ventana Anotar compra: qué se compró, cuántos pollos y el total pagado">
+  </figure>
+  <h4>Contar el inventario</h4>
+  <p>Con el tiempo, lo que dice el sistema y lo que hay en el refrigerador se separan (algo que no se anotó, una presa
+    que se regaló). Contar lo pone al día:</p>
+  <ol class="pasos">
+    <li>En <b>Inventario</b>, haz clic en <span class="boton sec">Contar</span>.</li>
+    <li>Escribe lo que hay: el pollo en <b>pollos enteros</b> y <b>presas sueltas</b> (también las presas cocidas que
+      todavía no se vendieron) y cada bebida en unidades. Lo que dejes vacío no se cuenta.</li>
+    <li>Haz clic en <span class="boton">Guardar conteo</span>. El sistema muestra lo que decía, lo que contaste y la
+      diferencia.</li>
+  </ol>
+  <figure>
+    <img src="manual/inventario_contar.jpg" width="1094" height="682" alt="Pantalla Contar el inventario: el pollo en pollos enteros y presas sueltas, y cada bebida">
+  </figure>
+  <div class="nota">
+    <p>El mejor momento para contar es justo antes de anotar una compra, cuando el refrigerador está casi vacío, y sin
+      vender mientras tanto. El primer conteo es el punto de partida: desde ahí el sistema descuenta lo que se vende. Lo
+      que un conteo encuentra de menos es merma sin explicar, y sale en Reportes.</p>
+  </div>
+
+  <div class="junto">
+  <h3 id="reportes">13. Reportes</h3>
+  <p>Reportes tiene cuatro partes, en las pestañas junto al título.</p>
+  <h4>Ventas</h4>
+  <figure>
+    <img src="manual/reportes_ventas.jpg" width="1077" height="682" alt="Reportes, parte Ventas: lo vendido en el mes, en efectivo y por QR, y la lista por producto">
+  </figure>
+  </div>
+  <p>Elige el período con <b>Hoy</b>, <b>Ayer</b>, <b>Esta semana</b>, <b>Este mes</b>, <b>Mes pasado</b> o con las dos
+    fechas (hasta un año). Ves lo vendido, cuántas ventas, cuánto en efectivo y cuánto por QR, y el detalle
+    <b>Por producto</b> o <b>Por día</b>. <span class="boton">Ver en PDF</span> arma el mismo reporte para imprimirlo o
+    guardarlo.</p>
+  <h4>Pollo</h4>
+  <figure>
+    <img src="manual/reportes_pollo.jpg" width="1077" height="814" alt="Reportes, parte Pollo: la merma, las presas vendidas, lo del personal y la tabla por día">
+  </figure>
+  <p>Cuánto pollo salió en el período y por qué: lo vendido, la comida del personal (almuerzo y cena), las cortesías y
+    la <b>merma</b> (lo que sobró al cerrar, lo dañado y lo que faltó en los conteos), con su porcentaje de todo lo que
+    salió y su valor en Bs. Debajo, día por día, y las bebidas.</p>
+  <h4>Pronóstico</h4>
+  <figure>
+    <img src="manual/reportes_pronostico.jpg" width="1077" height="590" alt="Reportes, parte Pronóstico: los próximos siete días con cuántos pollos preparar, y qué tan bien acertó">
+  </figure>
+  <p>Cuántas presas se venderían los próximos días (lo más probable y de menos a más) y cuántos pollos conviene preparar
+    cada día. Debajo, qué tan bien acertó: cuántas presas se equivocó por día, comparado con la cuenta simple de los
+    últimos 7 días, y en cuántos días faltó pollo; y una gráfica de lo pronosticado contra lo vendido. Se calcula solo
+    cada mañana; <b>Calcular ahora</b> lo vuelve a calcular.</p>
+  <h4>Arqueos de caja</h4>
+  <figure>
+    <img src="manual/reportes_arqueos.jpg" width="1077" height="682" alt="Reportes, parte Arqueos de caja: cada caja con lo vendido, lo que debía haber, lo contado y la diferencia">
+  </figure>
+  <p>Todas las cajas, con lo vendido, cuánto debía haber en el cajón, cuánto se contó y la diferencia. <b>Para
+    revisar</b> muestra solo las que piden atención. <b>Ver arqueo</b> abre el arqueo en PDF de una caja cerrada;
+    <b>Arqueo parcial</b>, el de una caja que sigue abierta.</p>
+  <p>Un cierre queda <b>para revisar</b> cuando la diferencia pasa la tolerancia de la caja (en Configuración), cuando
+    se vendió bastante menos de lo que esperaba el pronóstico, o cuando la IA lo ve distinto a los cierres de siempre.
+    Para revisarlo:</p>
+  <ol class="pasos">
+    <li>Haz clic en <b>Revisar</b>. La ventana dice el resultado, la <b>causa probable</b> (por ejemplo, «falta justo un
+      billete de Bs 50») y la verificación del turno: el efectivo, las ventas contra el pronóstico, el pollo y lo que
+      vio la IA.</li>
+    <li>Averigua con la cajera qué pasó.</li>
+    <li>En <b>¿Cómo quedó?</b>, elige <b>Era cierto</b> (faltó o sobró dinero, o algo se anotó mal) o
+      <b>Falsa alarma</b> (estaba todo bien). Si quieres, escribe qué pasó, y haz clic en
+      <span class="boton">Guardar</span>.</li>
+  </ol>
+  <figure class="centro alta">
+    <img src="manual/revisar_cierre.jpg" width="760" height="720" alt="Ventana Revisar cierre: el resultado, la causa probable, la verificación del turno y la pregunta ¿Cómo quedó?">
+  </figure>
+  <p>Tu respuesta sirve: la IA no aprende de los cierres que marcaste como «Era cierto», y con el tiempo se ve cuántas
+    veces acertó cada aviso.</p>
+
+  <h3 id="usuarios">14. Usuarios</h3>
+  <figure>
+    <img src="manual/usuarios.jpg" width="1094" height="447" alt="Pantalla Usuarios: la lista con cédula, celular, rol y estado">
+  </figure>
+  <ol class="pasos">
+    <li><span class="boton">Nuevo usuario</span>: nombre, apellido, cédula (con ella entra), celular (opcional), el rol
+      (<b>Cajero</b> o <b>Administrador</b>) y una <b>contraseña temporal</b>.</li>
+    <li>Dale la contraseña temporal en persona. La primera vez que entre, el sistema le pide que elija la suya.</li>
+  </ol>
+  <figure class="centro">
+    <img src="manual/usuario_nuevo.jpg" width="500" height="531" alt="Ventana Nuevo usuario con nombre, apellido, cédula, rol Cajero y contraseña temporal">
+  </figure>
+  <ul>
+    <li><b>Editar</b> cambia sus datos o su rol. Si alguien olvidó su contraseña, escribe ahí una contraseña temporal
+      nueva: entra con ella y elige otra.</li>
+    <li><b>Dar de baja</b>: ya no puede entrar, pero no se borra (sus ventas y cierres lo nombran). Se reactiva desde
+      Editar. A quien tiene una caja abierta no se le puede dar de baja: primero se cierra su caja.</li>
+    <li>Nadie puede darse de baja ni quitarse el rol de administrador a sí mismo: así el sistema nunca se queda sin
+      administrador. Conviene que haya dos administradores.</li>
+  </ul>
+
+  <h3 id="configuracion">15. Configuración</h3>
+  <figure>
+    <img src="manual/configuracion.jpg" width="1094" height="944" alt="Pantalla Configuración: ventas y caja, pollo, impresora de tickets y datos del negocio">
+  </figure>
+  <ul>
+    <li><b>Cantidad de mesas</b>: los números que aparecen en Vender.</li>
+    <li><b>Tolerancia de la caja (Bs)</b>: cuánta diferencia se acepta al cerrar sin marcar el cierre para revisar (por
+      ejemplo, Bs 5).</li>
+    <li><b>Días que tarda en llegar el pollo pedido</b>: con esa anticipación avisa Inicio que hay que comprar.</li>
+    <li><b>Impresora de tickets</b>: dónde salen los tickets (tiene que estar compartida en Windows). <b>Probar</b>
+      imprime una hoja de prueba: la regla de números tiene que entrar en un solo renglón. Si hay papeles atascados, se ve
+      cuántos esperan y aparece <b>Cancelar los papeles en espera</b>. Con <b>Ninguna</b>, el sistema vende sin
+      imprimir.</li>
+    <li><b>Datos del negocio</b>: la sucursal, la dirección y el teléfono para pedidos, que salen en el ticket del
+      cliente y arriba de los PDF.</li>
+  </ul>
+  <p>Después de cambiar algo, haz clic en <span class="boton">Guardar cambios</span>.</p>
+
+  <h3 id="respaldos">16. Respaldos</h3>
+  <figure>
+    <img src="manual/respaldos.jpg" width="1077" height="682" alt="Pantalla Respaldos: el último respaldo, que se hace solo todos los días, dónde se guardan y la lista">
+  </figure>
+  <p>El sistema guarda solo una copia de toda la base cada noche (si la PC estaba apagada, al prenderla). Conserva las
+    de los últimos 30 días y una por mes del último año. La pantalla dice cuándo fue el último respaldo, si se hace solo
+    y dónde se guardan.</p>
+  <ul>
+    <li><span class="boton">Respaldar ahora</span> hace una copia en el momento: úsalo antes de un cambio grande (muchos
+      precios, una actualización del sistema).</li>
+    <li>Los respaldos están en la misma PC: si el disco se daña, se pierden con todo lo demás. <b>Una vez por semana,
+      copia la carpeta de respaldos a otro lugar</b> (una laptop o un disco externo) y guárdala bien: tiene las ventas y
+      los datos de las personas.</li>
+    <li>Si Inicio avisa <span class="dice">Sin respaldo desde…</span> o <span class="dice">El último respaldo
+      falló</span>, avisa a quien instaló el sistema.</li>
+  </ul>
+  <p class="arriba"><a href="#indice">↑ Volver al índice</a></p>
+</section>
+
+<!-- ================================================================== PARTE 3 -->
+<section id="problemas">
+  <div class="parte">
+    <p class="numero">Parte 3</p>
+    <h2>Qué hacer si…</h2>
+    <p class="bajada">Lo que puede pasar en el día y cómo resolverlo.</p>
+  </div>
+  <table>
+    <thead><tr><th>Si…</th><th>Qué hacer</th></tr></thead>
+    <tbody>
+      <tr><td>Olvidaste tu contraseña</td>
+        <td>El administrador te pone una temporal (Usuarios → Editar). Entras con ella y eliges otra.</td></tr>
+      <tr><td>El administrador olvidó la suya</td>
+        <td>Si hay otro administrador, él le pone una temporal. Si es el único, quien instaló el sistema la repone desde
+          esta PC.</td></tr>
+      <tr><td>Dice «Demasiados intentos fallidos»</td>
+        <td>Espera un par de minutos y vuelve a probar con calma.</td></tr>
+      <tr><td>Dice «Tu usuario está dado de baja»</td>
+        <td>Habla con el administrador.</td></tr>
+      <tr><td>La sesión se cerró sola</td>
+        <td>Pasaron 60 minutos sin usar el sistema, o cambió tu contraseña. Vuelve a entrar.</td></tr>
+      <tr><td>Dice «Ya no tienes permiso»</td>
+        <td>Te cambiaron el rol mientras usabas una pantalla del administrador. Sigue desde la pantalla a la que te lleva
+          el sistema.</td></tr>
+      <tr><td>No sale el ticket</td>
+        <td>Revisa que la impresora esté prendida, con papel y con la tapa cerrada. En Configuración, <b>Probar</b>; si
+          hay papeles en espera, <b>Cancelar los papeles en espera</b>. Después, en Vender, <b>Reimprimir
+          último</b>.</td></tr>
+      <tr><td>Cobraste mal una venta</td>
+        <td>El dueño la anula en Tickets (con la caja todavía abierta) y la vuelves a cobrar bien.</td></tr>
+      <tr><td>Anotaste mal una salida de dinero</td>
+        <td>El dueño la anula en Tickets → Salidas de caja (con la caja todavía abierta).</td></tr>
+      <tr><td>Anotaste mal una salida del inventario</td>
+        <td>No se borra: el dueño lo corrige con un conteo.</td></tr>
+      <tr><td>Una caja quedó abierta de un día anterior</td>
+        <td>Inicio lo avisa. Quien la abrió la cierra contando lo que hay en el cajón, y el dueño revisa el cierre.</td></tr>
+      <tr><td>Se cortó la luz</td>
+        <td>Prende la PC y vuelve a entrar: lo guardado no se pierde. Si estabas cobrando justo en ese momento, revisa
+          con el dueño en Tickets si esa venta se guardó antes de volver a cobrarla.</td></tr>
+      <tr><td>Se cortó el internet</td>
+        <td>Nada: el sistema no lo usa.</td></tr>
+      <tr><td>Inicio dice «Revisar la hora de la PC»</td>
+        <td>La fecha o la hora de Windows están mal: corrígelas (zona horaria de La Paz). Cada venta se guarda con la
+          hora de la PC.</td></tr>
+      <tr><td>Inicio dice «Revisar la IA de la caja»</td>
+        <td>La IA de la caja no pudo aprender esta mañana. Lo vuelve a intentar sola mañana; si sigue igual, reinicia la
+          PC y, si aun así sigue, avisa a quien instaló el sistema. Mientras tanto, la caja se revisa igual con la
+          tolerancia.</td></tr>
+      <tr><td>El sistema no abre</td>
+        <td>Reinicia la PC. Si sigue sin abrir, avisa a quien instaló el sistema.</td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="atajos">Atajos de teclado</h3>
+  <table class="atajos">
+    <thead><tr><th>Tecla</th><th>Qué hace</th></tr></thead>
+    <tbody>
+      <tr><td><kbd>F2</kbd></td><td>En Vender: busca un producto.</td></tr>
+      <tr><td><kbd>Enter</kbd></td><td>En Vender, al buscar: agrega el primer producto de la lista.</td></tr>
+      <tr><td><kbd>F8</kbd></td><td>En Vender: cobra con 1 ticket (solo la comanda).</td></tr>
+      <tr><td><kbd>F9</kbd></td><td>En Vender: cobra con 2 tickets (el del cliente y la comanda).</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>En Vender: vacía el pedido que estás armando. En Cambiar precios: deja el precio
+        como estaba.</td></tr>
+      <tr><td><kbd>Enter</kbd> o <kbd>↓</kbd> / <kbd>↑</kbd></td><td>En Cambiar precios: pasa al precio siguiente o al
+        anterior.</td></tr>
+      <tr><td><kbd>Ctrl</kbd> + <kbd>P</kbd></td><td>Imprime este manual o lo guarda como PDF.</td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="palabras">Palabras del sistema</h3>
+  <table>
+    <tbody>
+      <tr><td>Arqueo</td><td>El papel (PDF) de una caja: lo vendido, lo que debía haber en el cajón, lo contado y la
+        diferencia. «Arqueo parcial» es el de una caja que sigue abierta.</td></tr>
+      <tr><td>Cambio inicial</td><td>El dinero con el que empieza el cajón, para dar cambio.</td></tr>
+      <tr><td>Cierre a ciegas</td><td>Cerrar la caja contando el efectivo sin ver cuánto debería haber.</td></tr>
+      <tr><td>Comanda</td><td>El papel para cocina: lo que hay que preparar, sin precios.</td></tr>
+      <tr><td>Ticket del cliente</td><td>El papel para el cliente, con los precios y el total.</td></tr>
+      <tr><td>Debe haber</td><td>Lo que tendría que haber en el cajón: el cambio inicial, más las ventas en efectivo, menos
+        las salidas.</td></tr>
+      <tr><td>Diferencia</td><td>Lo contado menos lo que debía haber: «Sobran», «Faltan» o «Cuadra».</td></tr>
+      <tr><td>Tolerancia</td><td>La diferencia que se acepta sin marcar el cierre para revisar.</td></tr>
+      <tr><td>Salida de caja</td><td>Dinero que sale del cajón durante el turno (un gasto, un retiro del dueño).</td></tr>
+      <tr><td>Salida del inventario</td><td>Pollo o bebidas que salen sin venderse (personal, cortesía, daño).</td></tr>
+      <tr><td>Sobrante</td><td>Las presas cocidas que quedan al cerrar la caja y ya no se venden.</td></tr>
+      <tr><td>Merma</td><td>El pollo que se pierde: el sobrante, lo dañado y lo que falta en los conteos.</td></tr>
+      <tr><td>Conteo</td><td>Contar lo que hay de verdad para poner el inventario al día.</td></tr>
+      <tr><td>Mínimo</td><td>Desde cuánto avisa el sistema que queda poco de algo.</td></tr>
+      <tr><td>Pronóstico</td><td>Cuánto pollo se vendería los próximos días, calculado con las ventas anteriores.</td></tr>
+      <tr><td>Anular</td><td>Dejar sin efecto una venta o una salida sin borrarla: queda tachada, con el motivo, quién y
+        cuándo.</td></tr>
+      <tr><td>Respaldo</td><td>Una copia de toda la base de datos, para recuperarla si algo se daña.</td></tr>
+    </tbody>
+  </table>
+  <p class="arriba"><a href="#indice">↑ Volver al índice</a></p>
+</section>
+
+<footer class="pie">
+  Chicken Lindo a la Leña · Manual de uso del sistema de ventas (versión 2) · diciembre de 2026
+</footer>
+
+</main>
+</body>
+</html>
