@@ -12,6 +12,8 @@ internet. Toma alrededor de dos horas (la IA baja alrededor de 1.2 GB).
 - Usa una cuenta de Windows con permiso de administrador (para instalar MySQL y los servicios).
 - Ten a mano la sucursal, la dirección y el teléfono para pedidos (salen en el ticket), y saber cuál es la
   impresora de los tickets.
+- La versión 1 no se borra: si los primeros días algo impide vender, se vuelve a ella en unos minutos (mira
+  "Volver a la versión 1", al final).
 
 Las órdenes de esta guía se escriben en **PowerShell** (menú Inicio, escribir "PowerShell"). Donde dice "como
 administrador": clic derecho sobre PowerShell (o sobre el programa) y "Ejecutar como administrador".
@@ -270,6 +272,24 @@ después de ese respaldo (las ventas de después también).
 
    (con el nombre del respaldo elegido).
 5. La revisión del paso 11, y abre el sistema.
+
+## Volver a la versión 1
+
+Solo si los primeros días algo impide vender con la versión 2. Las ventas que se hagan en la versión 1 no pasan a la
+versión 2. (Si se hizo el anexo del XAMPP nuevo, los pasos son otros: pregúntalos a quien instaló el sistema.)
+
+1. En PowerShell **como administrador**:
+
+   ```powershell
+   Stop-Service MySQL84
+   ```
+
+2. En el panel de XAMPP **como administrador**: **Start** en la fila de **MySQL** (la base de la versión 1 sigue ahí).
+3. En `C:\xampp\htdocs`, cambia el nombre de la carpeta `pollo` por `pollo_v2`, y el de `pollo_v1` por `pollo`.
+4. Abre `http://localhost/pollo`: es la versión 1.
+
+Para volver a la versión 2: **Stop** en el MySQL de XAMPP, `Start-Service MySQL84` (como administrador) y los
+nombres de las carpetas al revés (`pollo` a `pollo_v1` y `pollo_v2` a `pollo`).
 
 ## Si algo falla
 
