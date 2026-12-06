@@ -211,10 +211,10 @@ $carpetaModelo = CARPETA_MODELOS_IA . '/' . Pronostico::MODELO;
 $hayPython = is_file(PYTHON_IA);
 $hayModelo = is_file($carpetaModelo . '/model.safetensors') && is_file($carpetaModelo . '/config.json');
 if (!$hayPython) {
-    linea('OJO', 'No está el Python de la IA: ' . PYTHON_IA . ' ("python_ia" en config.local.php). Sin él no hay pronóstico: Inicio sigue con la regla de los últimos 7 días');
+    linea('OJO', 'No está el Python de la IA: ' . PYTHON_IA . ' (se instala con herramientas\instalar_ia.ps1). Sin él no hay pronóstico: Inicio sigue con la regla de los últimos 7 días');
 }
 if (!$hayModelo) {
-    linea('OJO', 'No está el modelo Chronos-2 en ' . $carpetaModelo . ' ("carpeta_modelos_ia" en config.local.php). Sin él no hay pronóstico: Inicio sigue con la regla de los últimos 7 días');
+    linea('OJO', 'No está el modelo Chronos-2 en ' . $carpetaModelo . ' (se baja con herramientas\instalar_ia.ps1). Sin él no hay pronóstico: Inicio sigue con la regla de los últimos 7 días');
 }
 if ($hayPython && $hayModelo) {
     // Que ese Python tenga las librerías del pronóstico (cargarlas tarda unos segundos)
@@ -224,7 +224,7 @@ if ($hayPython && $hayModelo) {
     $codigo = is_resource($proceso) ? proc_close($proceso) : -1;
     $ultimaLinea = $errores === '' ? 'terminó con el código ' . $codigo : trim((string) array_slice(preg_split('/\R/', $errores), -1)[0]);
     linea($codigo === 0 ? 'bien' : 'OJO', $codigo === 0 ? 'Modelo Chronos-2 en ' . $carpetaModelo . ' (' . Respaldo::tamano((int) filesize($carpetaModelo . '/model.safetensors'))
-        . ') y el Python de la IA con sus librerías' : 'Al Python de la IA (' . PYTHON_IA . ') le faltan las librerías del pronóstico: ' . $ultimaLinea);
+        . ') y el Python de la IA con sus librerías' : 'Al Python de la IA (' . PYTHON_IA . ') le faltan las librerías del pronóstico (herramientas\instalar_ia.ps1): ' . $ultimaLinea);
 }
 if ($pdo) {
     $datosPronostico = new PronosticoModel();
@@ -243,7 +243,48 @@ if ($pdo) {
 }
 $programado = Pronostico::programado();
 linea($programado === true ? 'bien' : 'OJO', $programado === true ? 'Se calcula solo cada mañana (tarea de Windows "' . Pronostico::TAREA . '")'
-    : ($programado === false ? 'Falta programar el pronóstico de cada mañana: herramientas\programar_pronostico.ps1' : 'No se pudo preguntar a Windows por la tarea del pronóstico'));
+    : ($programado === false ? 'Falta programar el pronóstico de cada mañana: ' . ($hayPython ? 'herramientas\programar_pronostico.ps1' : 'herramientas\instalar_ia.ps1 (instala la IA y la programa)')
+        : 'No se pudo preguntar a Windows por la tarea del pronóstico'));
+
+parte('IA de la caja');
+// La segunda opinión de cada cierre: el servicio ia_caja/app.py, que arranca al iniciar sesión en Windows y aprende cada
+// mañana con la tarea del pronóstico. Sin él el cierre sigue con la tolerancia y las ventas bajas: lo que falte es OJO
+require_once 'Libraries/IA/IACaja.php';
+if (!preg_match('#^http://(127\.0\.0\.1|localhost):\d{1,5}$#', URL_SERVICIO_IA)) {
+    linea('OJO', 'url_servicio_ia (' . URL_SERVICIO_IA . ') no es la de esta PC: el servicio de IA solo escucha a la propia PC (por ejemplo http://127.0.0.1:5001)');
+}
+$salud = (new IAClienteCaja())->salud();
+if ($salud === null) {
+    linea('OJO', 'El servicio de IA no responde en ' . URL_SERVICIO_IA . ': el cierre sigue solo con la tolerancia y las ventas bajas ('
+        . ($hayPython ? 'reinicia la PC o corre herramientas\programar_ia_caja.ps1' : 'falta instalar la IA: herramientas\instalar_ia.ps1') . ')');
+} elseif (empty($salud['status'])) {
+    // Responde otro programa en ese puerto, o el servicio tuvo un error
+    linea('OJO', 'En ' . URL_SERVICIO_IA . ' responde algo que no es el servicio de IA de la caja ('
+        . (is_string($salud['msg'] ?? null) ? $salud['msg'] : 'no dice qué') . '): revisa que no haya otro programa en ese puerto y reinicia la PC');
+} else {
+    linea('bien', 'El servicio de IA responde en ' . URL_SERVICIO_IA . (!empty($salud['modelo_entrenado']) ? ' (aprendió con ' . (int) ($salud['cierres'] ?? 0) . ' cierres)' : ' (todavía no aprendió)'));
+}
+$programado = IACaja::programado();
+linea($programado === true ? 'bien' : 'OJO', $programado === true ? 'Arranca solo al iniciar sesión en Windows (tarea "' . IACaja::TAREA . '")'
+    : ($programado === false ? 'Falta programar el servicio de IA: ' . ($hayPython ? 'herramientas\programar_ia_caja.ps1' : 'herramientas\instalar_ia.ps1 (instala la IA y la programa)')
+        : 'No se pudo preguntar a Windows por la tarea del servicio de IA'));
+// Con qué cierres aprende sale de las tablas de las migraciones 10 y 11: sin ellas, esta parte espera (la de la base
+// ya dijo qué migraciones faltan)
+if ($pdo && empty($pendientes)) {
+    $paraAprender = (new CajaModel())->cierresParaAprender();
+    $estado = IACaja::estado();
+    $hoy = $hoy ?? date('Y-m-d');
+    if ($paraAprender < IACaja::MINIMO_CIERRES) {
+        linea('bien', IACaja::textoDeFaltan($paraAprender) . ' Aprende sola, cada mañana');
+    } elseif (IACaja::aviso($estado, $paraAprender, $hoy) === '') {
+        linea('bien', $estado['bien'] === '' ? 'Todavía no aprendió: lo hace la próxima mañana, con la tarea del pronóstico'
+            : 'Aprendió el ' . formatoFecha($estado['bien']) . ' con ' . $estado['cierres'] . ' cierres');
+    } else {
+        linea('OJO', IACaja::frase($estado, $paraAprender, $hoy)['texto']);
+    }
+} elseif ($pdo) {
+    linea('OJO', 'Con qué cierres aprende la IA de la caja se revisa después de correr las migraciones que faltan');
+}
 
 parte('Impresora de tickets');
 if ($pdo) {

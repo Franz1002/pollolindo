@@ -274,7 +274,7 @@ class Pronostico
     {
         $guion = dirname(__DIR__, 2) . '/ia_caja/pronosticar.py';
         if (!is_file(PYTHON_IA)) {
-            return [null, 'No se encontró el Python de la IA (' . PYTHON_IA . '). Revisa "python_ia" en Config/config.local.php.'];
+            return [null, 'No se encontró el Python de la IA (' . PYTHON_IA . '): falta instalar la IA (herramientas\instalar_ia.ps1).'];
         }
         $archivos = ['entrada' => tempnam(sys_get_temp_dir(), 'pro'), 'salida' => tempnam(sys_get_temp_dir(), 'pro'), 'errores' => tempnam(sys_get_temp_dir(), 'pro')];
         try {

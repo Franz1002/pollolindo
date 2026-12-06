@@ -12,6 +12,9 @@ y devuelve por la salida estándar, en JSON, lo que dicen dos métodos para cada
     - regla7: el promedio de los últimos 7 días, la regla de siempre, con la que se compara en Reportes.
 Si el modelo no se puede usar, devuelve igual la regla, con "ok": false y el motivo en "error".
 No usa internet ni la base de datos: todo lo que necesita le llega en la entrada.
+
+Con --prueba <carpeta del modelo> no lee nada: pronostica 4 semanas de ventas inventadas y dice si el modelo funciona
+(lo usa el instalador, herramientas/instalar_ia.ps1, para saberlo el mismo día y no recién con 14 días de ventas).
 """
 
 import contextlib
@@ -113,7 +116,31 @@ def calcular(texto):
     return respuesta
 
 
+def prueba(carpeta):
+    """¿Funciona el modelo de esta carpeta? Pronostica 4 semanas inventadas: 300 presas cada día y 420 los domingos.
+    Devuelve (ok, frase)."""
+    noche = date.today() - timedelta(days=1)
+    fechas = [noche - timedelta(days=k) for k in range(27, -1, -1)]
+    dias = [{"fecha": f.isoformat(), "presas": 420 if f.weekday() == 6 else 300} for f in fechas]
+    respuesta = calcular(json.dumps({"noche": noche.isoformat(), "dias": dias, "nivel": 0.7, "modelo": carpeta}))
+    if not respuesta["ok"]:
+        return False, f"El pronóstico de prueba no salió: {respuesta['error']}"
+    p50 = [dia["p50"] for dia in respuesta["chronos2"]]
+    domingo = [dia["p50"] for dia in respuesta["chronos2"] if date.fromisoformat(dia["fecha"]).weekday() == 6]
+    otros = [dia["p50"] for dia in respuesta["chronos2"] if date.fromisoformat(dia["fecha"]).weekday() != 6]
+    if len(p50) != DIAS or len(domingo) != 1 or not otros or domingo[0] <= max(otros):
+        return False, f"El pronóstico de prueba salió raro (se esperaba más el domingo): {p50}"
+    return True, (f"El modelo funciona: con 4 semanas inventadas pronosticó de {min(p50):.0f} a {max(p50):.0f} presas"
+                  f" (el domingo, {domingo[0]:.0f}) en {respuesta['segundos']} s.")
+
+
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--prueba":
+        sys.stdout.reconfigure(encoding="utf-8")
+        with contextlib.redirect_stdout(sys.stderr):
+            ok, frase = prueba(sys.argv[2])
+        print(frase)
+        sys.exit(0 if ok else 1)
     texto = sys.stdin.buffer.read().decode("utf-8")
     salida = sys.stdout
     # Lo que escriban las librerías mientras cargan el modelo va al canal de errores: la salida es solo el JSON

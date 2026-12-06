@@ -1,10 +1,10 @@
 # Instalar Chicken Lindo en la PC del local
 
 Al terminar, el sistema abre en `http://localhost/pollo` solo desde esa PC, empieza con la carta y sin ventas,
-se respalda solo todos los días, y Apache y MySQL arrancan solos al prender la PC.
+se respalda solo todos los días, la IA trabaja sola cada mañana, y Apache y MySQL arrancan solos al prender la PC.
 
 Se instala en la misma PC del local, con internet solo para las descargas. Después, el sistema funciona sin
-internet. Toma alrededor de una hora y media.
+internet. Toma alrededor de dos horas (la IA baja alrededor de 1.2 GB).
 
 **Antes de empezar**
 
@@ -152,7 +152,38 @@ powershell -ExecutionPolicy Bypass -File herramientas\programar_respaldo.ps1 -Ho
 Los respaldos se guardan en la misma PC: si el disco se daña, se pierden con la base. Una vez por semana, copia
 la carpeta `D:\respaldos-chickenlindo` a otro lugar (tu laptop o un disco externo).
 
-## 9. Primer uso
+## 9. La IA: el pronóstico del pollo y la IA de la caja
+
+La IA corre en esta PC, sin internet. Cada mañana pronostica cuánto pollo se venderá en los próximos 7 días
+(Inicio dice cuánto preparar y cuándo pedir) y aprende cómo es un cierre de caja normal, para dar una segunda
+opinión en cada cierre. Se instala una sola vez, con internet: baja alrededor de 1.2 GB y necesita unos 3 GB
+libres en el disco.
+
+1. Instala **Python 3.14** de 64 bits: en <https://www.python.org/downloads/windows/>, el **Windows installer
+   (64-bit)** de la 3.14 más nueva, con las opciones que trae.
+2. En PowerShell, dentro de `C:\xampp\htdocs\pollo`, con la misma cuenta de Windows del paso 8:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File herramientas\instalar_ia.ps1
+   ```
+
+   Prepara el Python de la IA con sus librerías, baja el modelo Chronos-2 (y comprueba que sea exactamente el que
+   se evaluó), hace un pronóstico de prueba con ventas inventadas y programa dos tareas de Windows: el servicio de
+   la IA de la caja, que arranca solo al entrar a Windows, y el pronóstico de cada mañana a las 06:00 (si a esa
+   hora la PC está apagada, apenas se prenda). Según la conexión, tarda de 20 minutos a una hora. Si se corta,
+   vuelve a correrlo: lo que ya está hecho no se repite.
+3. Si la PC se prende después de las 06:00, no hace falta nada (se calcula al prenderla). Para otra hora:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File herramientas\programar_pronostico.ps1 -Hora 07:30
+   ```
+
+Las dos tareas corren mientras esa cuenta de Windows tiene la sesión abierta. El primer pronóstico sale cuando hay
+14 días de ventas: hasta entonces Inicio calcula para cuántos días alcanza el pollo al ritmo de los últimos 7 días.
+La IA de la caja empieza a opinar cuando hay 15 cierres comparados con el pronóstico (alrededor de un mes después
+de la primera venta): hasta entonces cada cierre se revisa con la tolerancia que se pone en Configuración.
+
+## 10. Primer uso
 
 En el sistema, con el administrador:
 
@@ -176,7 +207,7 @@ En el sistema, con el administrador:
 
 No hagas ventas de prueba: la base empieza sin ventas y así queda limpia para el primer día.
 
-## 10. Revisión final
+## 11. Revisión final
 
 En PowerShell, dentro de `C:\xampp\htdocs\pollo`:
 
@@ -186,8 +217,7 @@ C:\xampp\php\php.exe herramientas\comprobar_instalacion.php
 
 Revisa todo lo anterior (solo mira, no cambia nada). Cada línea dice **bien**, **OJO** (conviene mirarlo) o
 **FALTA** (hay que arreglarlo antes de usar el sistema), y al lado qué hacer. Al terminar la instalación
-tiene que decir "todo bien", salvo "Pronóstico del pollo" mientras no esté la IA (mira "El pronóstico del
-pollo", más abajo). Si los respaldos quedaron en la misma unidad que la base (por ejemplo los dos en
+tiene que decir "todo bien". Si los respaldos quedaron en la misma unidad que la base (por ejemplo los dos en
 `C:`), dice OJO: ahí, la copia semanal del paso 8 es la que protege los datos.
 
 ---
@@ -205,14 +235,24 @@ Cuando haya una versión nueva:
    ```
 
 4. Si la versión nueva trae una migración (un archivo nuevo en `base de datos\migraciones`, por ejemplo
-   `10_....sql`), córrela con la clave de root, en orden si son varias:
+   `12_....sql`), córrela con la clave de root, en orden si son varias:
 
    ```powershell
-   & "C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe" -u root -p chickenlindo -e "source C:/xampp/htdocs/pollo/base de datos/migraciones/10_....sql"
+   & "C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe" -u root -p chickenlindo -e "source C:/xampp/htdocs/pollo/base de datos/migraciones/12_....sql"
    ```
 
    (con el nombre completo del archivo; no muestra nada si sale bien).
-5. La revisión del paso 10, y en el navegador **Ctrl + F5**.
+5. La IA, con la misma cuenta de Windows del paso 8:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File herramientas\instalar_ia.ps1
+   ```
+
+   Si la versión nueva no cambió las librerías ni el modelo, no baja nada; si los cambió, los baja (con
+   internet). Mientras instala detiene el servicio de IA de la caja (Windows no deja cambiar sus librerías mientras
+   anda); al final lo vuelve a arrancar con el código nuevo y deja el pronóstico a la misma hora que tenía. Si se
+   corta a mitad de camino, vuelve a correrlo: el servicio queda detenido hasta que termine.
+6. La revisión del paso 11, y en el navegador **Ctrl + F5**.
 
 ## Volver a un respaldo
 
@@ -229,33 +269,8 @@ después de ese respaldo (las ventas de después también).
    ```
 
    (con el nombre del respaldo elegido).
-5. La revisión del paso 10, y abre el sistema.
+5. La revisión del paso 11, y abre el sistema.
 
-## El pronóstico del pollo
-
-Inicio dice cuántos pollos preparar cada día y cuándo pedir más, y Reportes → **Pronóstico** compara lo
-pronosticado con lo vendido. Lo calcula cada mañana la IA de esta PC (el modelo Chronos-2, sin internet) con
-las ventas hasta la noche anterior, desde que hay 14 días de ventas.
-
-La IA (Python y el modelo, carpeta `ia_caja`) todavía no se instala con esta guía: llega con su paso. Mientras
-tanto el sistema funciona igual: Inicio calcula para cuántos días alcanza el pollo al ritmo de los últimos 7
-días, la revisión del paso 10 dice OJO en "Pronóstico del pollo" y, desde el día 15 de ventas, Inicio muestra
-"Revisar el pronóstico". El cierre de caja usa la tolerancia que se pone en Configuración.
-
-Cuando la IA esté instalada:
-
-1. En `Config\config.local.php`, si no están dentro de `ia_caja`: dónde está el Python de la IA (`python_ia`) y
-   la carpeta de los modelos (`carpeta_modelos_ia`, la que tiene adentro la carpeta `chronos-2`).
-2. En PowerShell, dentro de `C:\xampp\htdocs\pollo`, con la cuenta de Windows que se usa todos los días en el
-   local:
-
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File herramientas\programar_pronostico.ps1
-   ```
-
-   Calcula un pronóstico de prueba y programa uno todos los días a las 06:00 (para otra hora, `-Hora 07:30`).
-   Si a esa hora la PC está apagada, se calcula apenas se prenda.
-3. La revisión del paso 10: en "Pronóstico del pollo" todo tiene que decir **bien**.
 ## Si algo falla
 
 | Qué pasa | Qué hacer |
@@ -265,7 +280,10 @@ Cuando la IA esté instalada:
 | No salen los tickets | Revisa que la impresora esté prendida y con papel. En **Configuración**, **Probar**; si hay papeles esperando, cancélalos desde ahí. |
 | Inicio dice "Revisar la hora de la PC" | Corrige la hora de Windows (paso 3). |
 | Inicio avisa que el respaldo es viejo | La PC estaba apagada a la hora del respaldo: **Respaldos** → **Respaldar ahora**. |
-| Inicio dice "Revisar el pronóstico" | **Reportes** → **Pronóstico**: la línea de arriba dice por qué no se calculó. Si la PC estuvo apagada, **Calcular ahora**. Si falta la IA, mira "El pronóstico del pollo". |
+| Inicio dice "Revisar el pronóstico" | **Reportes** → **Pronóstico**: la línea de arriba dice por qué no se calculó. Si la PC estuvo apagada, **Calcular ahora**. Si la IA no está instalada, haz el paso 9. |
+| Inicio dice "Revisar la IA de la caja" | **Reportes** → **Arqueos de caja**: la línea de arriba de la lista dice qué pasó. Si dice que no aprendió, lo vuelve a intentar sola la mañana siguiente (reiniciar la PC no la hace aprender ese mismo día); si al otro día sigue igual, reinicia la PC. Si dice que la tarea de cada mañana no está corriendo y la PC estuvo apagada, se pone al día sola unos minutos después de prenderla. Si nada de eso alcanza, quien instaló el sistema corre en PowerShell, en la carpeta del sistema, `powershell -ExecutionPolicy Bypass -File herramientas\programar_ia_caja.ps1` (el servicio) y después `powershell -ExecutionPolicy Bypass -File herramientas\programar_pronostico.ps1` (la tarea de cada mañana: su prueba también le enseña a la IA de la caja, así aprende ese mismo día). Mientras tanto, cada cierre se revisa con la tolerancia. |
+| Reportes dice que la IA de la caja "empieza a aprender cuando haya 15 cierres" y el número no sube | Un cierre cuenta solo si su caja fue la única del día y ya había pronóstico. Si Inicio dice "Caja abierta desde…", cierra esa caja: mientras esté abierta, ningún cierre se compara con el pronóstico. |
+| En el Programador de tareas, el pronóstico diario dice "0x2" | Quiere decir que el pronóstico salió pero la IA de la caja no aprendió (no que falte un archivo): mira la fila de "Revisar la IA de la caja". |
 | Una cajera olvidó su clave | El administrador, en **Usuarios** → **Editar**, le pone una contraseña temporal nueva. Al entrar con ella, elige la suya. |
 | El administrador olvidó su clave y no hay otro | En PowerShell, en la carpeta del sistema: `..\..\php\php.exe "base de datos\instalacion\crear_admin.php"`. Escribe su cédula y una contraseña temporal; al entrar con ella, elige la suya. |
 | Alguien dejó de trabajar en el local | **Usuarios** → **Dar de baja**. Ya no puede entrar y, si tenía el sistema abierto, se le cierra. Sus ventas y cierres se conservan. Si tiene una caja abierta, el sistema no lo deja: primero esa persona cierra su caja. Si ya no está, ponle una contraseña temporal nueva (así no puede entrar) y avisa a quien instaló el sistema. |
