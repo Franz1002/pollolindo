@@ -3,6 +3,8 @@ ia_caja/venv/
 ia_caja/modelos/
 __pycache__/
 ia_caja/*.pkl
+ia_caja/servicio.log*
+ia_caja/*.nuevo
 
 # Registros
 *.log
