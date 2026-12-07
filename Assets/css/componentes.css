@@ -1158,8 +1158,9 @@ table.tabla-sistema td .sobro{ color:var(--oliva-claro); }
 .form-cuenta{ max-width:440px; }
 .frase-cuenta{ margin:0 0 20px; padding:10px 14px; border-left:3px solid var(--brasa-viva); border-radius:0 var(--radius) var(--radius) 0; background:rgba(229,114,47,0.08); color:var(--hueso-tenue); font-size:0.95rem; }
 .form-cuenta .pantalla-acciones{ margin:18px 0 0; }
-/* "Mostrar lo que escribo": las contraseñas se ven mientras se escriben, si la persona quiere */
-.mostrar-claves{ display:inline-flex; align-items:center; gap:8px; margin:0; font-size:0.9rem; color:var(--hueso-tenue); cursor:pointer; }
+/* "Mostrar lo que escribo": las contraseñas se ven mientras se escriben, si la persona quiere.
+   Va siempre en su propio renglón (no se acomoda al final de la ayuda de arriba) y mide solo lo que su texto */
+.mostrar-claves{ display:flex; width:fit-content; align-items:center; gap:8px; margin:0; font-size:0.9rem; color:var(--hueso-tenue); cursor:pointer; }
 .mostrar-claves input{ width:16px; height:16px; margin:0; accent-color:var(--brasa); cursor:pointer; }
 /* Elegir entre pocas opciones (el rol, el estado): botones de opción con forma de píldora, como en Caja */
 .grupo-opciones{ min-width:0; margin:0 0 1rem; padding:0; border:0; }
