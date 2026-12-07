@@ -30,7 +30,7 @@ internet. Toma de 2 a 3 horas, con el primer uso (la IA baja alrededor de 1.2 GB
 - [ ] 8. El respaldo diario (5 min)
 - [ ] 9. La IA y la historia de la versión 1 para el pronóstico (20 a 40 min: baja alrededor de 1.2 GB)
 - [ ] 10. Primer uso, con el dueño: datos del negocio, la impresora (la regla de 48 cifras de la hoja de prueba
-  tiene que entrar en un renglón), las cajeras, los precios y el primer conteo (30 a 60 min)
+  tiene que entrar en un renglón), las cajeras, los precios, el primer conteo y el manual de uso (30 a 60 min)
 - [ ] 11. Revisión final: `comprobar_instalacion.php` sin "FALTA"; guarda lo que muestra (5 min)
 
 Las órdenes de esta guía se escriben en **PowerShell** (menú Inicio, escribir "PowerShell"). Donde dice "como
@@ -242,6 +242,8 @@ En el sistema, con el administrador:
 5. **Productos** y **Cambiar precios**: los precios del local.
 6. **Inventario** → **Contar**: el primer conteo del pollo y de las bebidas es el punto de partida del
    inventario.
+7. El **Manual de uso** (clic en tu nombre, arriba a la derecha → **Manual de uso**): repásalo con cada cajera
+   (la parte 1 es la suya) y, si quieren tenerlo en papel, imprímelo con Ctrl + P.
 
 No hagas ventas de prueba: la base empieza sin ventas y así queda limpia para el primer día.
 

@@ -5,3 +5,5 @@ inventario de pollo y bebidas, reportes y respaldo diario de la base. Funciona e
 internet, con XAMPP (Apache y PHP 8.2) y MySQL 8.4.
 
 - Instalar o actualizar en la PC del local: [docs/instalacion.md](docs/instalacion.md)
+- Manual de uso para la cajera y el dueño: [docs/manual_de_uso.html](docs/manual_de_uso.html) (dentro del
+  sistema: clic en tu nombre, arriba a la derecha → Manual de uso)

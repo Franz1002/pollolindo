@@ -120,6 +120,17 @@ if ($claveTemporalMenu) {
                 <p class="preview-subject mb-1">Cambiar contraseña</p>
               </div>
             </a>
+            <!-- El manual de uso: una página del proyecto, se abre en otra pestaña y sin internet -->
+            <a class="dropdown-item preview-item" href="<?= base_url(); ?>/docs/manual_de_uso.html" target="_blank" rel="noopener">
+              <div class="preview-thumbnail">
+                <div class="preview-icon bg-dark rounded-circle">
+                  <i class="mdi mdi-book-open-page-variant"></i>
+                </div>
+              </div>
+              <div class="preview-item-content">
+                <p class="preview-subject mb-1">Manual de uso</p>
+              </div>
+            </a>
             <div class="dropdown-divider"></div>
             <a class="dropdown-item preview-item" href="<?= base_url(); ?>/login/logout">
               <div class="preview-thumbnail">
