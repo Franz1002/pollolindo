@@ -110,7 +110,6 @@ CREATE TABLE IF NOT EXISTS `caja` (
   `fecha_apertura` DATETIME DEFAULT CURRENT_TIMESTAMP,
   `fondo_inicial` DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT 'Cambio con el que se abrió la caja',
   `fecha_cierre` DATETIME DEFAULT NULL,
-  `total_cierre` DECIMAL(10,2) DEFAULT NULL COMMENT 'Se deja de usar con el módulo Caja: guardaba lo mismo que efectivo_esperado',
   `total_vendido` DECIMAL(10,2) DEFAULT NULL COMMENT 'Lo vendido, sin las ventas anuladas (se guarda al cerrar)',
   `ventas_efectivo` DECIMAL(10,2) DEFAULT NULL COMMENT 'Lo cobrado en efectivo (se guarda al cerrar)',
   `ventas_qr` DECIMAL(10,2) DEFAULT NULL COMMENT 'Lo cobrado por QR, que no entra al cajón (se guarda al cerrar)',
