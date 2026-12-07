@@ -120,12 +120,13 @@ if ($pdo) {
         '09' => $existe('usuario', 'cambiar_clave') && !$existe('usuario', 'email'),
         '10' => $existe('pronostico'),
         '11' => $existe('caja', 'revision') && $existe('caja', 'pronostico_noche'),
+        '12' => !$existe('caja', 'total_cierre'),
     ];
     $pendientes = array_keys(array_filter($migraciones, fn($aplicada) => !$aplicada));
     if ($pendientes) {
         linea('FALTA', 'Migraciones sin correr: ' . implode(', ', $pendientes) . ' (base de datos/migraciones/, en orden y después de respaldar)');
     } else {
-        linea('bien', 'Al día con la última migración (11, revisión de los cierres)');
+        linea('bien', 'Al día con la última migración (12, la caja sin la columna total_cierre)');
     }
 
     // Permisos del usuario del sistema: los que necesita y ninguno más
@@ -371,6 +372,29 @@ if (!is_file($conf)) {
     }
     linea($abiertos ? 'OJO' : 'bien', $abiertos ? 'Apache acepta conexiones de la red: ' . implode(', ', $abiertos)
         . '. El sistema las rechaza, pero es mejor cambiarlo a 127.0.0.1 (está en la guía de instalación)' : 'Apache escucha solo a esta PC');
+}
+// Por el navegador solo se piden las pantallas, los estilos, los scripts y las imágenes. La carpeta .git (la copia
+// del repositorio) y los demás archivos no se entregan: lo hace el .htaccess de la raíz, si Apache lo lee
+$pedido = stream_context_create(['http' => ['timeout' => 5, 'ignore_errors' => true, 'follow_location' => 0]]);
+$respondio = false;
+$entregados = [];
+foreach (['.git/HEAD' => 'la carpeta .git', 'composer.json' => 'composer.json', 'README.md' => 'README.md'] as $ruta => $que) {
+    if (!is_file($ruta)) {
+        continue;
+    }
+    $respuesta = @file_get_contents(BASE_URL . '/' . $ruta, false, $pedido);
+    $respondio = $respondio || $respuesta !== false;
+    if ($respuesta !== false && $respuesta !== '' && $respuesta === file_get_contents($ruta)) {
+        $entregados[] = $que;
+    }
+}
+if (!$respondio) {
+    linea('OJO', 'Apache no responde en ' . BASE_URL . ' (¿está prendido?): no se revisó qué entrega por el navegador');
+} elseif ($entregados) {
+    linea('FALTA', 'Por el navegador se puede bajar ' . implode(', ', $entregados) . ': falta el archivo .htaccess de la carpeta del sistema'
+        . ' o Apache no lo lee (en httpd.conf, la carpeta htdocs lleva "AllowOverride All")');
+} else {
+    linea('bien', 'Por el navegador no se baja la carpeta .git ni los archivos del sistema');
 }
 
 echo PHP_EOL . 'Resultado: ' . ($cuenta['FALTA'] === 0 && $cuenta['OJO'] === 0 ? 'todo bien.'
