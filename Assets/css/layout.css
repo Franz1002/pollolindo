@@ -2,7 +2,7 @@
    LAYOUT ADMIN — Chicken Lindo
    Sobrescribe el sidebar y la barra superior de la plantilla
    AdminKit con los tokens del sistema de diseño. Se carga
-   DESPUÉS de style.css / main.css para poder ganar en cascada.
+   DESPUÉS de la hoja de la plantilla (style.css) para poder ganar en cascada.
    ========================================================= */
 
 body{
