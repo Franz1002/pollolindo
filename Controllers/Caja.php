@@ -87,6 +87,17 @@ class Caja extends Controllers
         if ($anotada) {
             $this->responderRepetida($anotada, $monto, $motivo, $detalle);
         }
+        // La misma salida anotada dos veces (pasa: se anota, se duda y se vuelve a anotar). Si hace un momento esa
+        // persona ya anotó el mismo monto para lo mismo, no se anota: la pantalla pregunta y, si de verdad es
+        // otra, la vuelve a mandar con es_otra
+        if (($_POST['es_otra'] ?? '') !== '1') {
+            $parecida = $this->model->salidaParecida($idCaja, $usuarioId, $monto, $motivo, $clave);
+            if ($parecida) {
+                $paraQue = motivosDeSalida()[$motivo] . (($parecida['detalle'] ?? '') !== '' ? ' · ' . $parecida['detalle'] : '');
+                $this->responder(false, 'A las ' . substr(formatoFecha($parecida['fecha']), -5) . ' ya anotaste una salida de ' . formatoBs($monto) . ' (' . $paraQue . '). Si es la misma, no la anotes otra vez.',
+                    ['parecida' => true]);
+            }
+        }
         try {
             $resultado = $this->model->registrarSalida($usuarioId, $idCaja, $monto, $motivo, $detalle === '' ? null : $detalle, $clave);
         } catch (PDOException $e) {
@@ -152,7 +163,7 @@ class Caja extends Controllers
             $this->responder(false, 'Ya tienes una caja abierta.');
         }
         try {
-            $this->model->abrirCaja($usuarioId, $fondo);
+            $idCaja = (int) $this->model->abrirCaja($usuarioId, $fondo);
         } catch (PDOException $e) {
             // La base no admite dos cajas abiertas de la misma persona: si se abrió desde otro navegador
             // en este mismo instante, la segunda llega aquí
@@ -161,6 +172,10 @@ class Caja extends Controllers
             }
             error_log('No se pudo abrir la caja: ' . $e->getMessage());
             $this->responder(false, 'No se pudo abrir la caja. Inténtalo de nuevo.');
+        }
+        if ($idCaja <= 0) {
+            // Le dieron de baja mientras abría la caja: no se abre (nadie podría entrar a cerrarla)
+            $this->responder(false, 'Tu usuario está dado de baja: no se abrió la caja. Habla con el administrador.');
         }
         $this->responder(true, 'Ya puedes vender.');
     }

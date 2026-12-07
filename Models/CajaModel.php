@@ -23,13 +23,27 @@ class CajaModel extends Mysql
     // cerraron dejan de compararse con el pronóstico: ese día tiene ahora otro turno (dejarDeCompararElDia). Eso va
     // primero: su lectura bloquea las cajas, así dos aperturas al mismo tiempo hacen fila en vez de trabarse, y un
     // cierre que se está guardando termina antes (si se compara, aquí se deshace; si todavía no, ya verá esta caja)
+    // Abre la caja de esa persona y devuelve su número; 0 si no se abrió porque la persona está dada de baja
     public function abrirCaja(int $usuarioId, float $fondoInicial = 0.0)
     {
-        return $this->transaccion(function () use ($usuarioId, $fondoInicial) {
-            $this->dejarDeCompararElDia();
-            return $this->insert("INSERT INTO caja (usuario_id, fecha_apertura, fondo_inicial, estado) VALUES (?, NOW(), ?, 'abierta')",
-                [$usuarioId, number_format($fondoInicial, 2, '.', '')]);
-        });
+        try {
+            return $this->transaccion(function () use ($usuarioId, $fondoInicial) {
+                $this->dejarDeCompararElDia();
+                // A quien están dando de baja en este mismo instante no se le abre una caja: quedaría abierta sin
+                // nadie que pueda entrar a cerrarla. La fila de la persona se lee con el mismo bloqueo compartido
+                // que toma la llave foránea al guardar la caja (y en el mismo orden, después de las cajas del día):
+                // si la baja está a medio hacer, espera a que termine y ve cómo quedó. Si está de baja no queda
+                // nada hecho: la transacción se revierte entera, también lo que dejó de compararse
+                $persona = $this->select("SELECT estado FROM usuario WHERE id = ? LOCK IN SHARE MODE", [$usuarioId]);
+                if (!$persona || (int) $persona['estado'] !== 1) {
+                    throw new CajaDeAlguienDeBaja();
+                }
+                return $this->insert("INSERT INTO caja (usuario_id, fecha_apertura, fondo_inicial, estado) VALUES (?, NOW(), ?, 'abierta')",
+                    [$usuarioId, number_format($fondoInicial, 2, '.', '')]);
+            });
+        } catch (CajaDeAlguienDeBaja $e) {
+            return 0;
+        }
     }
 
     // El cierre compara las presas vendidas con el pronóstico de todo el día solo si su caja fue la única del día
@@ -96,6 +110,25 @@ class CajaModel extends Mysql
     public function salidaPorClave(string $clave, int $usuarioId)
     {
         return $this->select("SELECT id_salida, caja_id, monto, motivo, detalle FROM salida_caja WHERE clave_salida = ? AND usuario_id = ?", [$clave, $usuarioId]);
+    }
+
+    // Una salida vigente que esa persona anotó hace un momento en esa caja (todavía abierta) con el mismo monto y
+    // para lo mismo: lo más probable es que sea la misma, anotada dos veces. El detalle no se compara: la segunda
+    // vez se suele escribir distinto ("gas", "para el gas"). Solo sirve para preguntar antes de anotar otra.
+    // No cuenta la que lleva la misma clave: es este mismo envío, que llegó dos veces en el mismo instante (el
+    // otro acaba de guardarla); a ese no se le pregunta nada: sigue y recibe "ya estaba anotada", como siempre
+    public const MINUTOS_SALIDA_PARECIDA = 10;
+
+    public function salidaParecida(int $idCaja, int $usuarioId, float $monto, string $motivo, string $clave)
+    {
+        return $this->select("SELECT s.fecha, s.detalle
+                                FROM salida_caja s
+                                INNER JOIN caja c ON c.id_caja = s.caja_id
+                               WHERE s.caja_id = ? AND s.usuario_id = ? AND s.estado = 'vigente' AND s.motivo = ? AND s.monto = ?
+                                 AND s.clave_salida <> ?
+                                 AND s.fecha >= NOW() - INTERVAL " . self::MINUTOS_SALIDA_PARECIDA . " MINUTE
+                                 AND c.estado = 'abierta' AND c.usuario_id = s.usuario_id
+                               ORDER BY s.id_salida DESC LIMIT 1", [$idCaja, $usuarioId, $motivo, number_format($monto, 2, '.', ''), $clave]);
     }
 
     // Anota una salida de dinero en la caja que la pantalla mostraba ($idCajaVista), si es de la persona y sigue
@@ -357,4 +390,9 @@ class CajaModel extends Mysql
                 WHERE " . ($idCaja === null ? self::PARA_APRENDER . " ORDER BY c.id_caja" : "c.estado = 'cerrada' AND c.id_caja = ?");
         return $this->select_all($sql, $idCaja === null ? [] : [$idCaja]);
     }
+}
+
+// Quien quiso abrir una caja está dado de baja: la apertura se revierte entera (abrirCaja devuelve 0)
+class CajaDeAlguienDeBaja extends RuntimeException
+{
 }

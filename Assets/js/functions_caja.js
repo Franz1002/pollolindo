@@ -339,16 +339,42 @@ function anotarSalida(boton) {
     if (!claveSalida) {
         claveSalida = nuevaClaveSalida();
     }
-    const datos = new FormData();
-    // La caja que se está viendo: si desde otra pestaña se cerró o se abrió otra, el servidor no anota nada
-    datos.append('id_caja', estadoCaja ? estadoCaja.id_caja : '');
-    datos.append('clave_salida', claveSalida);
-    datos.append('monto', texto);
-    datos.append('motivo', elegido.value);
-    datos.append('detalle', detalle);
-    enviarUnaVez(boton, () => fetch(base_url + '/Caja/registrarSalida', { method: 'POST', body: datos })
-        .then(response => response.json())
+    const enviar = esOtra => {
+        const datos = new FormData();
+        // La caja que se está viendo: si desde otra pestaña se cerró o se abrió otra, el servidor no anota nada
+        datos.append('id_caja', estadoCaja ? estadoCaja.id_caja : '');
+        datos.append('clave_salida', claveSalida);
+        datos.append('monto', texto);
+        datos.append('motivo', elegido.value);
+        datos.append('detalle', detalle);
+        if (esOtra) {
+            datos.append('es_otra', '1');
+        }
+        return fetch(base_url + '/Caja/registrarSalida', { method: 'POST', body: datos }).then(response => response.json());
+    };
+    enviarUnaVez(boton, () => enviar(false)
         .then(result => {
+            if (result.status || !result.parecida) {
+                return result;
+            }
+            // Hace un momento se anotó lo mismo: no se anotó nada y se pregunta. Lo que queda elegido es no anotar
+            // (un Enter de más no la anota dos veces); si de verdad es otra, viaja de nuevo con la misma clave
+            return Swal.fire({
+                icon: 'question', title: '¿Es otra salida?', text: result.msg, showCancelButton: true,
+                confirmButtonText: 'Sí, es otra', cancelButtonText: 'No, es la misma', focusCancel: true, allowOutsideClick: false
+            }).then(respuesta => respuesta.isConfirmed ? enviar(true) : { status: false, es_la_misma: true });
+        })
+        .then(result => {
+            if (result.es_la_misma) {
+                // Ya estaba anotada: se vuelve a la caja sin anotar nada
+                claveSalida = null;
+                salidaSinRespuesta = false;
+                fijarDatosSalida(false);
+                mostrarPaso('abierta');
+                document.getElementById('btnSacarDinero').focus();
+                anunciar('No se anotó otra salida.');
+                return;
+            }
             if (!result.status) {
                 if (result.caja_cambio) {
                     claveSalida = null;
