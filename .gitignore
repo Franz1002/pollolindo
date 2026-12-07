@@ -13,3 +13,11 @@ ia_caja/historia*.csv
 
 # Configuración propia de cada instalación (base de datos, impresora)
 Config/config.local.php
+
+# Volcados de la base (ventas y datos de personas): no van a GitHub. Solo entran a git los .sql de la
+# instalación y de las migraciones; un respaldo o una exportación se guarda fuera del proyecto
+*.sql
+*.sql.gz
+*.sql.zip
+!/base de datos/instalacion/*.sql
+!/base de datos/migraciones/*.sql
