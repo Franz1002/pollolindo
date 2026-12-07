@@ -1,8 +1,23 @@
 Options -Indexes
 RewriteEngine On
-RewriteCond %{REQUEST_URI} !^/index.php
-RewriteCond %{REQUEST_FILENAME} !-f
-RewriteCond %{REQUEST_FILENAME} !-d
+
+# Apache entrega tal cual solo lo que es para el navegador: los estilos, scripts, letras e imágenes (Assets y la
+# plantilla, y solo esos tipos de archivo: ahí no se ejecuta nada) y el manual de uso. Todo lo demás pasa por
+# index.php, exista o no el archivo: así nadie baja la carpeta .git, el código, las librerías ni un archivo
+# dejado en la carpeta, lo pida como lo pida.
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteCond %{PATH_INFO} ^$
+RewriteCond $1 !(^|/)\.
+RewriteRule ^((Assets|template)/.+\.(css|js|map|png|jpe?g|gif|webp|svg|ico|woff2?|ttf|eot|otf))$ - [L,NC]
+
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^docs/(manual_de_uso\.html|manual/[^/]+\.jpg)$ - [L,NC]
+
+# Copias de las pantallas que arman las pruebas: solo existen en la PC de desarrollo, mientras se prueba
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^((docs/)?zz_[A-Za-z0-9_]+\.html|zz_espera\.php)$ - [L]
+
+# La carpeta del sistema sin nada más (abre el inicio de sesión) y el propio index.php
+RewriteRule ^(index\.php)?$ - [L]
+
 RewriteRule ^(.*)$ index.php?url=$1 [L,QSA]
-
-

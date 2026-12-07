@@ -112,9 +112,12 @@ El sistema guarda cada venta con la hora de esta PC.
 
    ```powershell
    cd C:\xampp\htdocs
-   git clone --branch mejoras-v2 https://github.com/Franz1002/pollolindo.git pollo
+   git clone --depth 1 --branch mejoras-v2 https://github.com/Franz1002/pollolindo.git pollo
    cd pollo
    ```
+
+   Con `--depth 1` baja solo la última versión, sin la historia de cambios: es más rápido y a la PC del local
+   no llega nada de las versiones anteriores. Actualizar con `git pull` funciona igual.
 
    (Cuando la versión 2 pase a la rama `main`, se descarga sin `--branch mejoras-v2`. Si el repositorio es
    privado, Git pide entrar con la cuenta de GitHub.)
