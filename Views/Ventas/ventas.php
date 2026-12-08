@@ -19,6 +19,8 @@
 
       <!-- Pedido y cobro -->
       <aside class="vn-pedido" aria-label="Pedido">
+        <!-- Las dos mitades del pedido (armarlo y cobrarlo): en una tablet parada van una al lado de la otra -->
+        <div class="vn-arma">
         <div class="vn-titulo">
           <h2>Pedido <span class="vn-contador" id="vn-contador" aria-hidden="true"></span></h2>
           <div class="vn-titulo-enlaces">
@@ -37,7 +39,9 @@
         </ul>
 
         <input type="text" class="vn-campo" id="vn-nota" maxlength="120" placeholder="Nota para cocina (opcional)" autocomplete="off">
+        </div>
 
+        <div class="vn-cobra">
         <div>
           <div class="vn-fila vn-oculto" id="vn-fila-subtotal"><span>Subtotal</span><b id="vn-subtotal">0.00</b></div>
           <div class="vn-fila vn-oculto" id="vn-fila-descuento">
@@ -79,6 +83,7 @@
         <div class="vn-cobrar">
           <button type="button" class="vn-btn principal" id="vn-cobrar-1">Cobrar · 1 ticket<small>F8</small></button>
           <button type="button" class="vn-btn secundario" id="vn-cobrar-2">Cobrar · 2 tickets<small>F9</small></button>
+        </div>
         </div>
       </aside>
 

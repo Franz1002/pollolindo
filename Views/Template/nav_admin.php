@@ -102,6 +102,8 @@ if ($claveTemporalMenu) {
         <li class="nav-item dropdown">
           <a class="nav-link" id="profileDropdown" href="#" data-toggle="dropdown">
             <div class="navbar-profile">
+              <i class="mdi mdi-account-circle icono-perfil d-sm-none" aria-hidden="true"></i>
+              <span class="sr-only d-sm-none">Tu cuenta</span>
               <p class="mb-0 d-none d-sm-block navbar-profile-name"><?= escapar($_SESSION['idUsuario']['nombre'] . ' ' . $_SESSION['idUsuario']['apellido']); ?></p>
               <i class="mdi mdi-menu-down d-none d-sm-block"></i>
             </div>

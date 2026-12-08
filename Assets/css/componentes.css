@@ -1950,3 +1950,104 @@ table.tabla-sistema td .btn-fila.revisado{ display:flex; margin:4px 0 0 auto; }
   .vn-layout{ grid-template-columns:1fr; height:auto; }
   .vn-grilla{ max-height:50vh; }
 }
+
+/* =========================================================
+   TABLET, MONITOR TÁCTIL Y CELULAR
+   Dos condiciones distintas, que no se mezclan:
+   - "Se toca con el dedo" (any-pointer: coarse): lo que se pulsa crece hasta unos 44 px de alto. En una PC con
+     mouse y sin pantalla táctil esta parte no se aplica: todo queda como estaba.
+   - "La pantalla es angosta" (max-width): las partes se acomodan una debajo de la otra.
+   ========================================================= */
+
+/* Vender: el pedido tiene dos mitades (armar el pedido y cobrarlo). En la PC no se notan: sus piezas se acomodan
+   como siempre, una debajo de otra; en una tablet parada van una al lado de la otra */
+.vn-arma, .vn-cobra{ display:contents; }
+/* En Android la barra de direcciones se esconde y vuelve: "dvh" es el alto que de verdad se ve */
+@media (min-width:1001px){
+  @supports (height:100dvh){ .vn-layout{ height:calc(100dvh - 104px); } }
+}
+/* El dibujo de la persona abre el menú del nombre en un celular, donde el nombre no entra */
+.navbar .navbar-profile i.icono-perfil{ font-size:1.7rem !important; line-height:1; }
+
+/* ----- Se toca con el dedo ----- */
+@media (any-pointer: coarse){
+  /* Piezas comunes: campos, botones, píldoras de opción y la casilla de mostrar la contraseña */
+  .main-panel .form-control, .modal .form-control{ min-height:44px; }
+  .main-panel .btn:not(.btn-lg):not(.btn-fila), .modal .btn:not(.btn-lg){ min-height:44px; padding-top:10px; padding-bottom:10px; }
+  .opcion-chip span{ padding-top:10px; padding-bottom:10px; }
+  .mostrar-claves{ padding:11px 0; }
+  .mostrar-claves input{ width:20px; height:20px; }
+  /* El menú lateral y el menú del nombre */
+  .sidebar .nav .nav-item.menu-items .nav-link{ padding-top:8px !important; padding-bottom:8px !important; }
+  .navbar #profileDropdown{ display:flex; align-items:center; justify-content:center; min-width:44px; min-height:44px; }
+
+  /* Vender */
+  .vn-chip{ min-height:44px; padding-top:9px; padding-bottom:9px; }
+  .vn-mesa{ height:44px; }
+  .vn-opcion{ min-height:44px; }
+  #vn-nota{ min-height:44px; }
+  .vn-fila .vn-campo-descuento{ width:76px; min-height:40px; padding:6px 8px; }
+  /* Los enlaces chicos ("Reimprimir último", "Vaciar", "Agregar descuento") se pulsan también alrededor */
+  .vn-enlace{ position:relative; }
+  .vn-enlace::after{ content:""; position:absolute; top:-10px; right:-6px; bottom:-10px; left:-6px; }
+  /* Cada línea del pedido: botones de 40 px y el nombre en hasta dos renglones */
+  .vn-mini{ width:40px; height:40px; font-size:1.2rem; }
+  .vn-linea{ grid-template-columns:minmax(0,1fr) auto 70px 40px; gap:6px; padding:2px 2px 2px 12px; }
+  .vn-linea-nombre{ display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; white-space:normal; line-height:1.2; }
+  .vn-lineas{ min-height:96px; }
+}
+
+/* Sin mouse no hay "pasar por encima": la tarjeta que se tocó no se queda levantada */
+@media (hover:none){
+  .vn-prod:hover{ transform:none; border-color:rgba(72,61,52,0.95); box-shadow:0 1px 0 rgba(241,233,221,0.07) inset, 0 10px 22px -16px rgba(0,0,0,0.95); }
+  .vn-prod:hover::before, .vn-prod:hover::after{ opacity:0; }
+  .vn-prod:active{ transform:scale(0.97); }
+  .vn-chip:hover, .vn-mesa:hover{ transform:none; }
+}
+/* En una tablet o un celular no hay teclas F2, F8 ni F9: no se anuncian */
+@media (hover:none) and (pointer:coarse){
+  .vn-tecla, .vn-btn small{ display:none; }
+  #vn-buscar{ padding-right:20px; }
+}
+
+/* ----- La barra de arriba en pantallas angostas: un solo renglón (la fecha se esconde donde no entra) ----- */
+@media (max-width:991px){
+  .navbar{ flex-wrap:nowrap; }
+  .navbar .navbar-menu-wrapper{ flex:1 1 auto; min-width:0; }
+}
+@media (max-width:767px){ .fecha-navbar{ display:none; } }
+
+/* ----- Vender en pantallas angostas ----- */
+/* Monitor cuadrado o tablet chica acostada: tarjetas un poco más angostas, para que entren dos columnas */
+@media (max-width:1199px){ .vn-grilla{ grid-template-columns:repeat(auto-fill,minmax(118px,1fr)); } }
+/* Tablet parada o celular: los productos arriba y el pedido abajo */
+@media (max-width:1000px){
+  .vn-contenido{ padding:12px !important; }
+  .vn-layout{ min-height:0; gap:12px; }
+  .vn-pedido{ overflow:visible; }
+  .vn-arma, .vn-cobra{ display:flex; flex-direction:column; gap:7px; min-width:0; min-height:0; }
+}
+/* Tablet parada: el pedido a la izquierda y el cobro a la derecha... */
+@media (min-width:600px) and (max-width:1000px){
+  .vn-pedido{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:0 18px; }
+  .vn-lineas{ max-height:190px; }
+}
+/* ...y si la pantalla es alta, todo entra sin desplazarse: el cobro queda siempre a la vista */
+@media (min-width:600px) and (max-width:1000px) and (min-height:820px){
+  .vn-layout{ grid-template-rows:minmax(0,1fr) auto; height:calc(100vh - 94px); height:calc(100dvh - 94px); }
+  .vn-grilla{ max-height:none; }
+  .vn-pedido{ height:410px; }
+  .vn-lineas{ max-height:none; }
+  .vn-cobra{ overflow-y:auto; }
+}
+/* Celular: una sola columna que se desplaza, con los botones de cobrar fijos abajo */
+@media (max-width:599px){
+  .vn-contenido{ padding:8px 8px 92px !important; }
+  .vn-productos{ padding:12px 12px 6px; }
+  .vn-grilla{ max-height:48vh; }
+  .vn-pedido{ padding:12px; }
+  .vn-cobrar{
+    position:fixed; left:0; right:0; bottom:0; z-index:30; margin:0; padding:10px 12px;
+    border-top:1px solid var(--carbon-borde); background:var(--carbon-alto); box-shadow:0 -10px 24px -12px rgba(0,0,0,0.8);
+  }
+}
