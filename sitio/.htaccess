@@ -21,6 +21,7 @@ AddDefaultCharset utf-8
   ExpiresByType text/css "access plus 10 minutes"
   ExpiresByType text/javascript "access plus 10 minutes"
   ExpiresByType application/javascript "access plus 10 minutes"
+  ExpiresByType application/x-javascript "access plus 10 minutes"
   ExpiresByType image/webp "access plus 7 days"
   ExpiresByType image/jpeg "access plus 7 days"
   ExpiresByType image/png "access plus 7 days"
@@ -31,6 +32,11 @@ AddDefaultCharset utf-8
   Header set X-Content-Type-Options "nosniff"
   Header set Referrer-Policy "strict-origin-when-cross-origin"
   Header set X-Frame-Options "SAMEORIGIN"
+  # Los estilos y los scripts, 10 minutos, llame como llame el servidor al tipo de un .js
+  # (en el hosting es application/x-javascript, y sin esto se guardaban una semana)
+  <FilesMatch "\.(css|js)$">
+    Header set Cache-Control "public, max-age=600"
+  </FilesMatch>
 </IfModule>
 
 # Los textos viajan comprimidos (las fotos y las letras ya lo están)
