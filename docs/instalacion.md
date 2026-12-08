@@ -35,8 +35,8 @@ que se puede llevar en un disco o en un celular.
    powershell -ExecutionPolicy Bypass -File herramientas\armar_kit.ps1 -Destino E:\kit-chickenlindo -Instaladores C:\Users\tu-usuario\Downloads
    ```
 
-   Al final dice si el kit quedó completo o qué le falta. Lleva lo que está en git: después de un commit nuevo,
-   vuelve a armar solo el sistema agregando `-Partes sistema`.
+   Al final dice si el kit quedó completo o qué le falta. Lleva lo que está en la rama `main` (la que va al local):
+   después de pasar a `main` una versión nueva, vuelve a armar solo el sistema agregando `-Partes sistema`.
 2. En el local, copia la carpeta entera a la PC (por ejemplo a `C:\kit-chickenlindo`) y comprueba que llegó
    entera:
 
@@ -45,8 +45,25 @@ que se puede llevar en un disco o en un celular.
    ```
 
    Tiene que decir "El kit está entero". Si nombra archivos que faltan o que se dañaron, vuelve a copiarlos.
-3. Sigue esta guía (el kit trae una copia: `guia_instalacion.md`). En los pasos 4, 5 y 9 y en el anexo, donde
-   dice **Con el kit**, se usa esa carpeta en vez de internet.
+3. Instala todo de una vez. En PowerShell **como administrador**, con la cuenta de Windows que se usa todos los
+   días en el local:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File C:\kit-chickenlindo\instalar_todo.ps1
+   ```
+
+   Hace los pasos 1 a 9 y 11 de esta guía, en orden, y dice qué hace en cada uno: exporta la versión 1 (a
+   `D:\version1`, o `C:\version1` si no hay D:) y le cambia el nombre a su carpeta, pone la hora de La Paz,
+   detiene el MySQL de XAMPP, instala Visual C++, Git y Python sin preguntar, saca el sistema del kit, deja Apache
+   solo para esta PC y como servicio, programa el respaldo, arma la historia de la versión 1 e instala la IA.
+   Pregunta solo si la fecha y la hora están bien, la clave de root del MySQL de XAMPP (si tiene) y la del MySQL
+   nuevo, y los datos del primer administrador; para MySQL 8.4 abre su asistente y muestra en pantalla qué
+   elegir. Si un paso falla, dice por qué: se arregla y se vuelve a correr (lo que ya está hecho no se repite).
+   Con `-SoloMirar` dice qué falta sin cambiar nada. Al terminar, guarda la revisión del paso 11 en la carpeta del
+   kit y queda el primer uso con el dueño (paso 10).
+
+   Si prefieres hacerlo a mano, sigue esta guía (el kit trae una copia: `guia_instalacion.md`): en los pasos 4, 5
+   y 9 y en el anexo, donde dice **Con el kit**, se usa esa carpeta en vez de internet.
 
 **El día, en orden** (unas 2 a 3 horas; marca cada paso al terminarlo; los tiempos son aproximados)
 
@@ -147,15 +164,13 @@ El sistema guarda cada venta con la hora de esta PC.
 
    ```powershell
    cd C:\xampp\htdocs
-   git clone --depth 1 --branch mejoras-v2 https://github.com/Franz1002/pollolindo.git pollo
+   git clone --depth 1 https://github.com/Franz1002/pollolindo.git pollo
    cd pollo
    ```
 
-   Con `--depth 1` baja solo la última versión, sin la historia de cambios: es más rápido y a la PC del local
-   no llega nada de las versiones anteriores. Actualizar con `git pull` funciona igual.
-
-   (Cuando la versión 2 pase a la rama `main`, se descarga sin `--branch mejoras-v2`. Si el repositorio es
-   privado, Git pide entrar con la cuenta de GitHub.)
+   Baja la rama `main`, que es la que va al local. Con `--depth 1` baja solo la última versión, sin la historia
+   de cambios: es más rápido y a la PC del local no llega nada de las versiones anteriores. Actualizar con
+   `git pull` funciona igual. (Si el repositorio es privado, Git pide entrar con la cuenta de GitHub.)
 
    **Con el kit:** Git se instala con `C:\kit-chickenlindo\instaladores\Git-…-64-bit.exe` y, en vez de
    `git clone`, el sistema se saca del kit:

@@ -6,15 +6,17 @@
   carpeta de destino:
     ruedas\         las librerías de Python de la IA, con las versiones de ia_caja\requirements.txt
     modelo\         el modelo Chronos-2 del pronóstico, comprobado
-    sistema\        pollo.zip: el sistema tal como está en git (la última versión de la rama, con su carpeta .git,
-                    así después se actualiza con git pull)
+    sistema\        pollo.zip: el sistema tal como está en git, en la rama main (la que va al local), con su carpeta
+                    .git, así después se actualiza con git pull
     instaladores\   MySQL 8.4, Git, Python 3.14 y Visual C++ (y XAMPP con PHP 8.2, por si el del local es viejo)
-    comprobar_kit.ps1 y huellas.txt (para saber si la carpeta llegó entera), LEEME.txt y la guía de instalación
+    instalar_todo.ps1 (instala todo de una vez en el local), comprobar_kit.ps1 y huellas.txt (para saber si la
+                    carpeta llegó entera), LEEME.txt y la guía de instalación
   Los instaladores no los baja este script: se bajan de su página oficial y se le dice en qué carpeta están
   (-Instaladores), o se copian a mano a instaladores\. Al final dice cuáles faltan.
 
   Las librerías que ya están no se vuelven a bajar. Después de un commit nuevo alcanza con volver a armar el
-  sistema (-Partes sistema): lleva lo que está en git, no los cambios sin commit.
+  sistema (-Partes sistema): lleva lo que está en la rama main de esta PC (otra, con -Rama), no los cambios sin
+  commit; si la rama de trabajo tiene commits que todavía no pasaron a main, lo avisa.
 
   Uso, en PowerShell, desde la carpeta del sistema:
     powershell -ExecutionPolicy Bypass -File herramientas\armar_kit.ps1 -Destino E:\kit-chickenlindo
@@ -25,7 +27,8 @@
 param(
     [Parameter(Mandatory = $true)][string]$Destino,
     [string]$Instaladores = '',
-    [string[]]$Partes = @('ruedas', 'modelo', 'sistema', 'instaladores')
+    [string[]]$Partes = @('ruedas', 'modelo', 'sistema', 'instaladores'),
+    [string]$Rama = 'main'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -72,7 +75,7 @@ $xampp = Split-Path -Parent (Split-Path -Parent $proyecto)
 $phpConsola = Join-Path $xampp 'php\php.exe'
 $carpetaIA = Join-Path $proyecto 'ia_caja'
 $requisitos = Join-Path $carpetaIA 'requirements.txt'
-foreach ($archivo in @($phpConsola, $requisitos, (Join-Path $carpetaIA 'bajar_modelo.py'), (Join-Path $PSScriptRoot 'comprobar_kit.ps1'))) {
+foreach ($archivo in @($phpConsola, $requisitos, (Join-Path $carpetaIA 'bajar_modelo.py'), (Join-Path $PSScriptRoot 'comprobar_kit.ps1'), (Join-Path $PSScriptRoot 'instalar_todo.ps1'))) {
     if (-not (Test-Path -LiteralPath $archivo -PathType Leaf)) {
         Terminar "No se encontró $archivo. El sistema tiene que estar dentro de la carpeta htdocs de XAMPP."
     }
@@ -160,12 +163,27 @@ if ($Partes -contains 'sistema') {
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
         Terminar 'No se encontró Git en esta PC.'
     }
-    $rama = (Correr-Programa 'git' @('-C', $proyecto, 'rev-parse', '--abbrev-ref', 'HEAD')).salida
-    $commit = (Correr-Programa 'git' @('-C', $proyecto, 'rev-parse', 'HEAD')).salida
+    # El kit lleva la rama que va al local (main), no necesariamente la rama en la que se está trabajando
+    $rama = $Rama
+    $commit = (Correr-Programa 'git' @('-C', $proyecto, 'rev-parse', '--verify', '--quiet', "refs/heads/$rama")).salida
+    if ($commit -notmatch '^[0-9a-f]{40}$') {
+        Terminar "Esta PC no tiene la rama $rama (la que lleva el kit). Elige otra con -Rama."
+    }
     $origen = (Correr-Programa 'git' @('-C', $proyecto, 'remote', 'get-url', 'origin')).salida
-    $fecha = (Correr-Programa 'git' @('-C', $proyecto, 'log', '-1', '--format=%cd', '--date=format:%d/%m/%Y %H:%M')).salida
-    if ($commit -notmatch '^[0-9a-f]{40}$' -or -not $rama -or $origen -notmatch '^https?://') {
-        Terminar "No se pudo leer de git la rama, el commit o la dirección del repositorio (rama: $rama; origen: $origen)."
+    $fecha = (Correr-Programa 'git' @('-C', $proyecto, 'log', '-1', '--format=%cd', '--date=format:%d/%m/%Y %H:%M', $commit)).salida
+    if ($origen -notmatch '^https?://') {
+        Terminar "No se pudo leer de git la dirección del repositorio (origen: $origen)."
+    }
+    $enGitHub = (Correr-Programa 'git' @('-C', $proyecto, 'rev-parse', '--verify', '--quiet', "refs/remotes/origin/$rama")).salida
+    if ($enGitHub -and $enGitHub -ne $commit) {
+        Write-Host "OJO: la rama $rama de esta PC no es igual a la de GitHub (falta un git push, o un git fetch origin ${rama}:${rama}). El kit lleva la de esta PC." -ForegroundColor Yellow
+    }
+    $actual = (Correr-Programa 'git' @('-C', $proyecto, 'rev-parse', '--abbrev-ref', 'HEAD')).salida
+    if ($actual -and $actual -ne $rama) {
+        $sinPasar = (Correr-Programa 'git' @('-C', $proyecto, 'rev-list', '--count', "$commit..HEAD")).salida
+        if ($sinPasar -match '^\d+$' -and [int]$sinPasar -gt 0) {
+            Write-Host "OJO: la rama $actual tiene $sinPasar commits que todavía no están en ${rama}: el kit NO los lleva. Para llevarlos: git push origin ${actual}:${rama}, git fetch origin ${rama}:${rama} y vuelve a armar el sistema." -ForegroundColor Yellow
+        }
     }
     if ((Correr-Programa 'git' @('-C', $proyecto, 'status', '--porcelain')).salida) {
         Write-Host 'OJO: hay cambios sin commit en esta carpeta. NO van en el kit: lleva lo que está en git.' -ForegroundColor Yellow
@@ -254,6 +272,7 @@ if ($Partes -contains 'instaladores') {
 # ---------------------------------------------------------------------------------------------- lo que acompaña
 Paso '5. La comprobación, la lista de huellas y las instrucciones'
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'comprobar_kit.ps1') -Destination (Join-Path $Destino 'comprobar_kit.ps1') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'instalar_todo.ps1') -Destination (Join-Path $Destino 'instalar_todo.ps1') -Force
 $version = 'no se armó todavía el sistema'
 $archivoVersion = Join-Path $Destino 'sistema\version.txt'
 if (Test-Path -LiteralPath $archivoVersion -PathType Leaf) {
@@ -270,8 +289,15 @@ $leeme = @(
     '2. Comprueba que llegó entera. En PowerShell:',
     '      powershell -ExecutionPolicy Bypass -File C:\kit-chickenlindo\comprobar_kit.ps1',
     '   Tiene que decir "El kit está entero". Si no, vuelve a copiar los archivos que nombra.',
-    '3. Sigue la guía de instalación (guia_instalacion.md, se abre con el Bloc de notas).',
-    '   En cada paso que dice "Con el kit" se usa esta carpeta en vez de internet:',
+    '3. Instala todo de una vez. En PowerShell COMO ADMINISTRADOR, con la cuenta de Windows de todos los días:',
+    '      powershell -ExecutionPolicy Bypass -File C:\kit-chickenlindo\instalar_todo.ps1',
+    '   Va paso por paso y dice qué hace. Pregunta solo si la hora está bien, las opciones del asistente de MySQL',
+    '   (las muestra en pantalla), la clave de root y los datos del primer administrador. Si un paso falla, dice',
+    '   por qué: se arregla y se vuelve a correr (lo hecho no se repite). Para ver qué falta sin cambiar nada,',
+    '   agrega -SoloMirar.',
+    '4. Después, el primer uso con el dueño: paso 10 de la guía (guia_instalacion.md, con el Bloc de notas).',
+    '',
+    'Si prefieres hacerlo a mano, la guía tiene cada paso. Donde dice "Con el kit" se usa esta carpeta:',
     '      paso 4   instaladores\VC_redist.x64.exe y después instaladores\mysql-...msi',
     '      paso 5   instaladores\Git-...exe y sistema\pollo.zip (la orden para descomprimirlo está en la guía)',
     '      paso 9   instaladores\python-3.14...exe y herramientas\instalar_ia.ps1 -Kit C:\kit-chickenlindo',
