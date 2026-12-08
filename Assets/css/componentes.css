@@ -1980,6 +1980,12 @@ table.tabla-sistema td .btn-fila.revisado{ display:flex; margin:4px 0 0 auto; }
   /* El menú lateral y el menú del nombre */
   .sidebar .nav .nav-item.menu-items .nav-link{ padding-top:8px !important; padding-bottom:8px !important; }
   .navbar #profileDropdown{ display:flex; align-items:center; justify-content:center; min-width:44px; min-height:44px; }
+  /* Tablas y pantallas con partes: botones de fila, pestañas, filtros, páginas y los avisos de Inicio */
+  .btn-fila{ height:40px; }
+  .pestana{ min-height:44px; }
+  .filtro{ min-height:40px; }
+  .aviso{ min-height:40px; }
+  div.dt-container.dt-sistema .dt-paging .dt-paging-button{ min-width:44px; min-height:44px; }
 
   /* Vender */
   .vn-chip{ min-height:44px; padding-top:9px; padding-bottom:9px; }
@@ -2003,6 +2009,10 @@ table.tabla-sistema td .btn-fila.revisado{ display:flex; margin:4px 0 0 auto; }
   .vn-prod:hover::before, .vn-prod:hover::after{ opacity:0; }
   .vn-prod:active{ transform:scale(0.97); }
   .vn-chip:hover, .vn-mesa:hover{ transform:none; }
+  /* Lo que un estado explicaba al pasar el mouse (por qué un cierre quedó para revisar) se lee debajo */
+  .estado[title]{ flex-wrap:wrap; white-space:normal; cursor:default; }
+  .estado[title]::after{ content:attr(title); flex-basis:100%; font-size:0.76rem; font-weight:400; line-height:1.3; color:var(--hueso-opaco); }
+  table.tabla-sistema tbody tr:hover td{ background:transparent !important; }
 }
 /* En una tablet o un celular no hay teclas F2, F8 ni F9: no se anuncian */
 @media (hover:none) and (pointer:coarse){
@@ -2050,4 +2060,63 @@ table.tabla-sistema td .btn-fila.revisado{ display:flex; margin:4px 0 0 auto; }
     position:fixed; left:0; right:0; bottom:0; z-index:30; margin:0; padding:10px 12px;
     border-top:1px solid var(--carbon-borde); background:var(--carbon-alto); box-shadow:0 -10px 24px -12px rgba(0,0,0,0.8);
   }
+}
+
+/* ----- Las demás pantallas en pantallas angostas ----- */
+/* Menos de 1366 px (una tablet acostada, un monitor cuadrado): menos aire alrededor y entre las columnas, para que
+   las tablas tengan más lugar */
+@media (max-width:1365px){
+  .content-wrapper{ padding:20px 16px !important; }
+  .card .card-body{ padding:20px 18px !important; }
+  table.tabla-sistema thead th{ padding-left:8px !important; }
+  table.tabla-sistema tbody td{ padding-left:8px !important; padding-right:8px !important; }
+  .celda-producto{ min-width:170px; }
+  /* La tabla de muchas columnas (los arqueos, los productos) va más apretada todavía */
+  table.tabla-sistema.muchas-columnas thead th{ padding-left:5px !important; }
+  table.tabla-sistema.muchas-columnas tbody td{ padding-left:5px !important; padding-right:5px !important; }
+
+  /* La tabla que igual no entra en su marco se dibuja como tarjetas: cada fila es una tarjeta y cada dato lleva
+     al lado el título de su columna. crearTabla (comunes.js) mide la tabla, le pone "en-tarjetas" a su marco y
+     deja el título en data-rotulo */
+  div.dt-container.dt-sistema.en-tarjetas .dt-layout-table{ overflow-x:visible; }
+  div.dt-container.dt-sistema.en-tarjetas table.tabla-sistema thead,
+  div.dt-container.dt-sistema.en-tarjetas table.tabla-sistema colgroup{ display:none; }
+  div.dt-container.dt-sistema.en-tarjetas table.tabla-sistema,
+  div.dt-container.dt-sistema.en-tarjetas table.tabla-sistema tbody,
+  div.dt-container.dt-sistema.en-tarjetas table.tabla-sistema tbody tr,
+  div.dt-container.dt-sistema.en-tarjetas table.tabla-sistema tbody td{ display:block; width:auto !important; }
+  div.dt-container.dt-sistema.en-tarjetas table.tabla-sistema tbody tr{ padding:10px 0; border-bottom:1px solid rgba(66,56,48,0.6); }
+  div.dt-container.dt-sistema.en-tarjetas table.tabla-sistema tbody td{
+    position:relative; min-height:1.7em; padding:3px 0 3px 39% !important; border:0 !important;
+    text-align:left !important; white-space:normal !important;
+  }
+  div.dt-container.dt-sistema.en-tarjetas table.tabla-sistema tbody td[data-rotulo]::before{
+    content:attr(data-rotulo); position:absolute; top:6px; left:0; width:36%;
+    font-family:var(--font-mono); font-size:0.66rem; line-height:1.3; letter-spacing:0.06em; text-transform:uppercase; color:var(--hueso-opaco);
+  }
+  /* Lo que no tiene título (los botones de la fila, el aviso de tabla vacía) ocupa todo el ancho */
+  div.dt-container.dt-sistema.en-tarjetas table.tabla-sistema tbody td:not([data-rotulo]){ padding-left:0 !important; }
+  div.dt-container.dt-sistema.en-tarjetas table.tabla-sistema tbody td.acciones{ display:flex; flex-wrap:wrap; gap:8px; padding-top:8px !important; }
+  div.dt-container.dt-sistema.en-tarjetas table.tabla-sistema tbody td.acciones .btn-fila{ margin-left:0; }
+  div.dt-container.dt-sistema.en-tarjetas table.tabla-sistema tbody td.dt-empty{ text-align:center !important; }
+  div.dt-container.dt-sistema.en-tarjetas table.tabla-sistema tbody tr:hover td{ background:transparent !important; }
+  div.dt-container.dt-sistema.en-tarjetas .celda-producto{ min-width:0; }
+}
+/* En una tablet, las tarjetas van de a dos */
+@media (min-width:760px) and (max-width:1365px){
+  div.dt-container.dt-sistema.en-tarjetas table.tabla-sistema tbody{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:0 32px; }
+}
+/* Celular */
+@media (max-width:599px){
+  .content-wrapper{ padding:12px 8px !important; }
+  .card .card-body{ padding:16px 14px !important; overflow-x:auto; }
+  .pantalla-cabecera .pestanas{ margin-left:0; flex-basis:100%; gap:18px; overflow-x:auto; scrollbar-width:none; }
+  .pestana{ white-space:nowrap; }
+  .semana-pronostico{ grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  .fila-impresora select.form-control{ min-width:0; max-width:100%; }
+  div.dt-container.dt-sistema .dt-search, div.dt-container.dt-sistema .dt-search input{ width:100%; }
+  /* La gráfica de barras: las catorce columnas se achican para entrar */
+  .grafica-dia, .grafica-pie span{ min-width:0; }
+  .grafica-pie span{ font-size:0.58rem; }
+  .grafica-pie span b{ font-size:0.68rem; }
 }

@@ -332,6 +332,26 @@ function crearTabla(selector, opciones) {
         }
     }
 
+    // El título de cada columna va también en cada celda: en un celular la tabla se dibuja como tarjetas
+    // (componentes.css) y cada dato lleva al lado el título de su columna
+    const rotulos = tabla.querySelectorAll
+        ? Array.from(tabla.querySelectorAll('thead th')).map(function (titulo) { return titulo.textContent.trim(); })
+        : [];
+
+    // Si la tabla no entra en su marco (una pantalla angosta), componentes.css la dibuja como tarjetas. Se mide con
+    // su forma de tabla, después de cada dibujo y cada vez que el marco cambia de ancho o pasa a verse
+    let contenedor = null;
+    let marco = null;
+    function acomodar() {
+        if (!marco) {
+            return;
+        }
+        contenedor.classList.remove('en-tarjetas');
+        if (tabla.scrollWidth > marco.clientWidth + 1) {
+            contenedor.classList.add('en-tarjetas');
+        }
+    }
+
     // A la derecha del buscador van los filtros o, si la pantalla lo pide, otra pieza suya (las fechas)
     const arriba = cajaFiltros || (opciones.arriba ? document.querySelector(opciones.arriba) : null);
 
@@ -363,6 +383,14 @@ function crearTabla(selector, opciones) {
             }
         },
         columns: opciones.columnas,
+        columnDefs: [{
+            targets: '_all',
+            createdCell: function (celda, dato, fila, numeroDeFila, columna) {
+                if (rotulos[columna]) {
+                    celda.dataset.rotulo = rotulos[columna];
+                }
+            }
+        }],
         order: opciones.orden || [[0, 'asc']],
         pageLength: 25,
         lengthChange: false,
@@ -387,8 +415,16 @@ function crearTabla(selector, opciones) {
         createdRow: opciones.fila || null,
         drawCallback: function () {
             alDibujar(this.api());
+            acomodar();
         }
     });
+
+    contenedor = api.table().container();
+    marco = contenedor && contenedor.querySelector ? contenedor.querySelector('.dt-layout-table') : null;
+    if (marco && typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(acomodar).observe(marco);
+    }
+    acomodar();
 
     // Un solo oyente para todos los botones de fila: el botón dice qué acción es y la fila da los datos
     $(tabla).on('click', 'tbody button[data-accion]', function () {
