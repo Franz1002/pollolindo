@@ -43,6 +43,10 @@
   <link rel="stylesheet" href="<?= archivoConVersion('Assets/css/layout.css'); ?>">
   <link rel="stylesheet" href="<?= archivoConVersion('Assets/css/componentes.css'); ?>">
 
+  <!-- El sistema se puede instalar como aplicación (PWA): su manifiesto, su color y su ícono -->
+  <link rel="manifest" href="<?= archivoConVersion('Assets/manifest.webmanifest'); ?>">
+  <meta name="theme-color" content="#2B241F">
+  <link rel="apple-touch-icon" href="<?= archivoConVersion('Assets/images/icono-192.png'); ?>">
   <link rel="shortcut icon" href="<?= base_url_template(); ?>/assets/images/favicon.png" />
 </head>
 

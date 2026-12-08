@@ -35,6 +35,9 @@
 <script src="<?= media(); ?>/js/<?= $scriptPagina; ?>?v=<?= $versionJs; ?>"></script>
 <?php } ?>
 
+<!-- Instalar el sistema como aplicación (PWA) -->
+<script src="<?= archivoConVersion('Assets/js/pwa.js'); ?>"></script>
+
 </body>
 
 </html>

@@ -15,6 +15,10 @@
 
   <link rel="stylesheet" href="<?= archivoConVersion('Assets/css/tokens.css'); ?>">
   <link rel="stylesheet" href="<?= archivoConVersion('Assets/css/login.css'); ?>">
+  <!-- El sistema se puede instalar como aplicación (PWA): su manifiesto, su color y su ícono -->
+  <link rel="manifest" href="<?= archivoConVersion('Assets/manifest.webmanifest'); ?>">
+  <meta name="theme-color" content="#2B241F">
+  <link rel="apple-touch-icon" href="<?= archivoConVersion('Assets/images/icono-192.png'); ?>">
   <link rel="icon" href="<?php echo BASE_URL; ?>/template/assets/images/favicon.png" type="image/png">
 
   <title>Iniciar sesión · Chicken Lindo</title>
@@ -69,6 +73,8 @@
 
   <!-- funciones js (con versión: si el archivo cambia, el navegador no usa la copia vieja) -->
   <script src="<?= archivoConVersion('Assets/js/functions_login.js'); ?>"></script>
+  <!-- Instalar el sistema como aplicación (PWA) -->
+  <script src="<?= archivoConVersion('Assets/js/pwa.js'); ?>"></script>
 </body>
 
 </html>

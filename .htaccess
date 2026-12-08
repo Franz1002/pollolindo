@@ -1,4 +1,6 @@
 Options -Indexes
+# El manifiesto de la aplicación instalable (PWA) viaja con su tipo
+AddType application/manifest+json .webmanifest
 RewriteEngine On
 
 # Apache entrega tal cual solo lo que es para el navegador: los estilos, scripts, letras e imágenes (Assets y la
@@ -8,10 +10,15 @@ RewriteEngine On
 RewriteCond %{REQUEST_FILENAME} -f
 RewriteCond %{PATH_INFO} ^$
 RewriteCond $1 !(^|/)\.
-RewriteRule ^((Assets|template)/.+\.(css|js|map|png|jpe?g|gif|webp|svg|ico|woff2?|ttf|eot|otf))$ - [L,NC]
+RewriteRule ^((Assets|template)/.+\.(css|js|map|png|jpe?g|gif|webp|svg|ico|woff2?|ttf|eot|otf|webmanifest))$ - [L,NC]
 
 RewriteCond %{REQUEST_FILENAME} -f
 RewriteRule ^docs/(manual_de_uso\.html|manual/[^/]+\.jpg)$ - [L,NC]
+
+# El service worker de la aplicación instalable (PWA): tiene que estar en la raíz para alcanzar todas las pantallas
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteCond %{PATH_INFO} ^$
+RewriteRule ^sw\.js$ - [L]
 
 # Copias de las pantallas que arman las pruebas: solo existen en la PC de desarrollo, mientras se prueba
 RewriteCond %{REQUEST_FILENAME} -f

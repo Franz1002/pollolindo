@@ -30,7 +30,8 @@ internet. Toma de 2 a 3 horas, con el primer uso (la IA baja alrededor de 1.2 GB
 - [ ] 8. El respaldo diario (5 min)
 - [ ] 9. La IA y la historia de la versión 1 para el pronóstico (20 a 40 min: baja alrededor de 1.2 GB)
 - [ ] 10. Primer uso, con el dueño: datos del negocio, la impresora (la regla de 48 cifras de la hoja de prueba
-  tiene que entrar en un renglón), las cajeras, los precios, el primer conteo y el manual de uso (30 a 60 min)
+  tiene que entrar en un renglón), las cajeras, los precios, el primer conteo, el manual de uso y, si quieren,
+  instalarlo como aplicación (30 a 60 min)
 - [ ] 11. Revisión final: `comprobar_instalacion.php` sin "FALTA"; guarda lo que muestra (5 min)
 
 Las órdenes de esta guía se escriben en **PowerShell** (menú Inicio, escribir "PowerShell"). Donde dice "como
@@ -247,6 +248,14 @@ En el sistema, con el administrador:
    inventario.
 7. El **Manual de uso** (clic en tu nombre, arriba a la derecha → **Manual de uso**): repásalo con cada cajera
    (la parte 1 es la suya) y, si quieren tenerlo en papel, imprímelo con Ctrl + P.
+8. **Instalarlo como aplicación** (opcional): en **Chrome** o **Edge**, con el sistema abierto en
+   `http://localhost/pollo`, pulsa el ícono de instalar que aparece al final de la barra de direcciones (una
+   pantalla con una flecha) o, en el menú de los tres puntos, **Instalar Chicken Lindo…** (según la versión del
+   navegador puede estar dentro de "Guardar y compartir" o de "Aplicaciones"). Queda "Chicken Lindo" con su
+   ícono en el escritorio y se abre en su propia ventana, sin la barra del navegador. Es el mismo sistema: no
+   guarda copias de nada y no usa internet; los datos siguen en esta PC. Entra siempre por `localhost` (la
+   instalación vale para esa dirección). En otro equipo (una tablet) el navegador solo deja instalarlo por
+   HTTPS: eso se prepara aparte, si algún día se usa uno.
 
 No hagas ventas de prueba: la base empieza sin ventas y así queda limpia para el primer día.
 
@@ -337,6 +346,7 @@ nombres de las carpetas al revés (`pollo` a `pollo_v1` y `pollo_v2` a `pollo`).
 | Qué pasa | Qué hacer |
 |---|---|
 | El navegador dice que no puede abrir `localhost` | Apache está detenido: panel de XAMPP → **Start** (y revisa la casilla **Service**, paso 7). |
+| Sale una página que dice "El sistema no responde" | Es lo mismo que la fila de arriba (así lo dice el sistema instalado como aplicación): prende Apache y pulsa **Volver a intentar**. Lo que ya se guardó no se pierde. |
 | "No se pudo conectar a la base de datos" | MySQL está detenido. En PowerShell como administrador: `Start-Service MySQL84`. |
 | No salen los tickets | Revisa que la impresora esté prendida y con papel. En **Configuración**, **Probar**; si hay papeles esperando, cancélalos desde ahí. |
 | Inicio dice "Revisar la hora de la PC" | Corrige la hora de Windows (paso 3). |
