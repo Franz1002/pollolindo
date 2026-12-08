@@ -1,0 +1,41 @@
+# El sitio web de Chicken Lindo en el hosting (Apache o LiteSpeed).
+# No lleva reglas de reescritura a propósito: "forzar HTTPS" se enciende en el panel del hosting.
+
+# Una carpeta sin página no muestra su lista de archivos, y lo que no existe muestra la página del sitio
+Options -Indexes
+ErrorDocument 404 /404.html
+AddDefaultCharset utf-8
+
+<IfModule mod_mime.c>
+  AddType image/webp .webp
+  AddType font/woff2 .woff2
+  AddCharset utf-8 .html .css .js
+</IfModule>
+
+# Cuánto puede guardar el navegador cada cosa: la página, nada (así un cambio se ve al instante);
+# los estilos y los scripts (con ellos van los precios), 10 minutos; las fotos, una semana; las letras, un mes
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresDefault "access plus 10 minutes"
+  ExpiresByType text/html "access plus 0 seconds"
+  ExpiresByType text/css "access plus 10 minutes"
+  ExpiresByType text/javascript "access plus 10 minutes"
+  ExpiresByType application/javascript "access plus 10 minutes"
+  ExpiresByType image/webp "access plus 7 days"
+  ExpiresByType image/jpeg "access plus 7 days"
+  ExpiresByType image/png "access plus 7 days"
+  ExpiresByType font/woff2 "access plus 30 days"
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  Header set Referrer-Policy "strict-origin-when-cross-origin"
+  Header set X-Frame-Options "SAMEORIGIN"
+</IfModule>
+
+# Los textos viajan comprimidos (las fotos y las letras ya lo están)
+<IfModule mod_deflate.c>
+  <IfModule mod_filter.c>
+    AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json image/svg+xml
+  </IfModule>
+</IfModule>

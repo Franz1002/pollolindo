@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Página no encontrada · Chicken Lindo</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#120C09">
+  <!-- Esta página sale en cualquier dirección que no existe: por eso sus archivos se piden desde la raíz del sitio ("/") -->
+  <link rel="icon" type="image/png" href="/img/icono-192.png">
+  <link rel="stylesheet" href="/css/sitio.css">
+  <style>
+    .perdida{
+      min-height:100svh;
+      display:grid; place-content:center; justify-items:center; gap:1.3rem;
+      padding:2rem var(--lado);
+      text-align:center;
+      background:radial-gradient(60% 50% at 50% 36%, rgba(255, 107, 26, .22), transparent 70%);
+    }
+    .perdida img{ width:min(220px, 55vw); }
+    .perdida h1{ font:700 clamp(2.2rem, 7vw, 4rem)/1.04 var(--letra-titulo); letter-spacing:-.02em; text-wrap:balance; }
+    .perdida h1 em{ font-style:normal; color:var(--amarillo); }
+    .perdida p{ max-width:34rem; color:var(--hueso-2); }
+    .perdida div{ display:flex; flex-wrap:wrap; justify-content:center; gap:.8rem; margin-top:.4rem; }
+  </style>
+</head>
+<body>
+  <main class="perdida">
+    <a href="/" aria-label="Chicken Lindo, ir al inicio"><img src="/img/logo-360.webp" width="360" height="256" alt="Chicken Lindo a la leña"></a>
+    <h1>Aquí no hay <em>pollo</em>.</h1>
+    <p>La página que buscas no existe o cambió de lugar. El menú, las promociones y el pedido están en el inicio.</p>
+    <div>
+      <a class="boton boton-fuego" href="/">Ir al inicio</a>
+      <a class="boton boton-linea" href="/#menu">Ver el menú</a>
+    </div>
+  </main>
+</body>
+</html>
