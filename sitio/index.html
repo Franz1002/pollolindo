@@ -58,6 +58,7 @@
     <symbol id="i-flecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
     <symbol id="i-moto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="16.5" r="3"/><circle cx="18.5" cy="16.5" r="3"/><path d="M8.5 16.5h6.5l2-6.5h-3M11 10H7l-1.5 3.5M15.5 10l3 6.5"/></symbol>
     <symbol id="i-llama" viewBox="0 0 24 24"><path d="M12.3 2c.4 3.2-1.3 4.9-2.8 6.6C7.9 10.4 6.5 12.2 6.5 15a5.5 5.5 0 0 0 11 0c0-2-.8-3.6-1.9-5-.3 1.3-.9 2.2-1.9 2.8.5-3.6-.1-7.9-1.4-10.8Z"/></symbol>
+    <symbol id="i-torta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1.2 1.4 1.8 2.4 1.8 3.3a1.8 1.8 0 0 1-3.6 0C10.2 5.4 10.8 4.4 12 3Z"/><path d="M12 8.5V11M6 21v-7a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v7M4 21h16M6 16.5c1.5 1.2 3 1.2 4.5 0s3-1.2 4.5 0 1.5 1.2 3 0"/></symbol>
     <symbol id="i-cerrar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   </svg>
 
@@ -70,6 +71,7 @@
     </a>
     <nav class="barra-enlaces" aria-label="Partes de la página">
       <a href="#menu">Menú</a>
+      <a href="#promos">Promos</a>
       <a href="#llevar">Delivery</a>
       <a href="#donde">Dónde estamos</a>
     </nav>
@@ -123,7 +125,7 @@
     <!-- Las dos cintas que cruzan la página -->
     <div class="cintas" aria-hidden="true">
       <div class="cinta cinta-roja"><div class="cinta-pista">
-        <span>Chancho a la leña los fines de semana</span><i>✦</i><span>Delivery a Bs 5</span><i>✦</i><span>Frente a la terminal de Shinahota</span><i>✦</i><span>Pedidos por WhatsApp</span><i>✦</i>
+        <span>Chancho a la leña los fines de semana</span><i>✦</i><span>Delivery a Bs 5</span><i>✦</i><span>Promoción cumpleañero a Bs 1</span><i>✦</i><span>Frente a la terminal de Shinahota</span><i>✦</i><span>Pedidos por WhatsApp</span><i>✦</i>
       </div></div>
       <div class="cinta cinta-amarilla"><div class="cinta-pista">
         <span>Pollo a la leña</span><i>✦</i><span>Puro sabor</span><i>✦</i><span>Todos los días de 11:00 a 22:30</span><i>✦</i><span>Para comer en familia</span><i>✦</i>
@@ -154,6 +156,24 @@
             <li>Chancho económico (fines de semana) <b>Bs 50</b></li><li>Chancho familiar (fines de semana) <b>Bs 70</b></li>
           </ul>
           <p>Pedidos al WhatsApp 72254464.</p>
+        </noscript>
+      </div>
+    </section>
+
+    <!-- ================= Las promociones ================= -->
+    <section class="seccion promos" id="promos">
+      <div class="contenido">
+        <div class="cabecera" data-aparece>
+          <p class="ceja"><svg class="icono"><use href="#i-llama"/></svg> Promociones</p>
+          <h2 class="titulo">Para celebrar y <em>para compartir</em>.</h2>
+        </div>
+        <div class="cupones" data-cupones data-aparece></div>
+        <p class="letra-chica" data-aparece>Las promociones las confirma el local al hacer tu pedido.</p>
+        <noscript>
+          <ul class="menu-simple">
+            <li>Promoción cumpleañero a <b>Bs 1</b> (trae tu cédula de identidad)</li>
+            <li>Combo Chicken Familiar: <b>no pagas el envío</b> del delivery</li>
+          </ul>
         </noscript>
       </div>
     </section>
@@ -223,6 +243,7 @@
       <p>Pollos a la leña · Shinahota, Cochabamba, Bolivia</p>
       <nav aria-label="Enlaces del pie">
         <a href="#menu">Menú</a>
+        <a href="#promos">Promos</a>
         <a href="#llevar">Delivery</a>
         <a href="#donde">Dónde estamos</a>
         <button class="enlace" type="button" data-movimiento aria-pressed="false">Pausar animaciones</button>

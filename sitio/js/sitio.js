@@ -1,6 +1,6 @@
 // El sitio web de Chicken Lindo: arma el menú con lo que dice datos.js, lleva el pedido (que se envía por
 // WhatsApp: aquí no se cobra ni se guarda nada en ningún servidor) y enciende los efectos de la página.
-import { negocio, grupos, platos } from './datos.js';
+import { negocio, grupos, platos, promos } from './datos.js';
 import { encenderBrasas } from './brasas.js';
 
 const $ = (selector, dentro = document) => dentro.querySelector(selector);
@@ -361,6 +361,18 @@ $('.pestanas').addEventListener('keydown', (evento) => {
 });
 pintarMenu();
 
+/* ------------------------------------------------------------------ Las promociones */
+$('[data-cupones]').innerHTML = promos.map((promo) => `<article class="cupon cupon-${promo.color}">
+    <div class="cupon-caja">
+        <p class="cupon-grande"><svg class="icono" aria-hidden="true"><use href="#i-${promo.icono}"/></svg><b>${promo.grande}</b></p>
+        <div class="cupon-texto">
+            <h3>${promo.nombre}</h3>
+            <p>${promo.texto}</p>
+            <a class="boton boton-oscuro" href="https://wa.me/${negocio.whatsapp}?text=${encodeURIComponent(promo.mensaje)}" target="_blank" rel="noopener"><svg class="icono" aria-hidden="true"><use href="#i-whatsapp"/></svg> <span>Preguntar<span class="cupon-largo"> por WhatsApp</span></span></a>
+        </div>
+    </div>
+</article>`).join('');
+
 // La luz y la inclinación de cada tarjeta siguen al mouse
 if (conMouse) {
     panel.addEventListener('pointermove', (evento) => {
@@ -500,7 +512,7 @@ new IntersectionObserver((entradas) => {
         }
     }
 }, { rootMargin: '-45% 0px -50% 0px' }).observe($('#menu'));
-['llevar', 'donde'].forEach((id) => {
+['promos', 'llevar', 'donde'].forEach((id) => {
     new IntersectionObserver(([entrada]) => {
         if (entrada.isIntersecting) {
             enlaces.forEach((otro) => otro.removeAttribute('aria-current'));

@@ -464,6 +464,58 @@ button{ font:inherit; color:inherit; cursor:pointer; }
 .menu-simple{ margin-top:2rem; columns:2; }
 .menu-simple li{ padding:.3rem 0; }
 
+/* ---------- Las promociones: dos cupones ---------- */
+.promos{ background:radial-gradient(55% 60% at 10% 45%, rgba(255, 199, 15, .09), transparent 70%); }
+.cupones{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:1.7rem; margin:2.8rem 0 1.5rem; }
+.cupon{
+  filter:drop-shadow(0 26px 30px rgba(0, 0, 0, .55));
+  transition:rotate .45s var(--suave), translate .45s var(--suave);
+}
+.cupon:nth-child(odd){ rotate:-1.4deg; }
+.cupon:nth-child(even){ rotate:1.2deg; }
+.cupon:hover{ rotate:0deg; translate:0 -6px; }
+.cupon-caja{
+  /* --corte: dónde se "recorta" el cupón (ahí van la línea punteada y las dos muescas) */
+  --corte:38%;
+  position:relative; overflow:hidden;
+  display:grid; grid-template-columns:var(--corte) 1fr; align-items:stretch;
+  min-height:236px; border-radius:26px;
+  -webkit-mask:
+    radial-gradient(circle 15px at var(--corte) 0, #0000 97%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle 15px at var(--corte) 100%, #0000 97%, #000) bottom / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle 15px at var(--corte) 0, #0000 97%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle 15px at var(--corte) 100%, #0000 97%, #000) bottom / 100% 51% no-repeat;
+}
+.cupon-amarillo .cupon-caja{ background:linear-gradient(135deg, #FFDC55, var(--amarillo) 55%, #FFB200); color:#1A120C; }
+.cupon-rojo .cupon-caja{ background:linear-gradient(135deg, #F7322A, var(--rojo) 55%, #BF0E08); color:#fff; }
+/* El brillo que cruza el cupón al pasar el mouse */
+.cupon-caja::after{
+  content:'';
+  position:absolute; inset:0;
+  background:linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, .42) 50%, transparent 60%);
+  transform:translateX(-130%);
+  transition:transform .9s var(--suave);
+  pointer-events:none;
+}
+.cupon:hover .cupon-caja::after{ transform:translateX(130%); }
+.cupon-grande{
+  display:grid; align-content:center; justify-items:center; gap:.6rem;
+  padding:1.4rem .8rem;
+  border-right:2px dashed rgba(26, 18, 12, .38);
+  text-align:center;
+}
+.cupon-rojo .cupon-grande{ border-right-color:rgba(255, 255, 255, .5); }
+.cupon-grande .icono{ width:2.1rem; height:2.1rem; opacity:.85; }
+.cupon-grande b{ font:700 clamp(2.1rem, 4vw, 3.4rem)/.95 var(--letra-titulo); letter-spacing:-.02em; }
+.cupon-texto{ display:grid; align-content:center; justify-items:start; gap:.65rem; padding:1.5rem 1.6rem; }
+.cupon-texto h3{ font:700 .8rem var(--letra); letter-spacing:.16em; text-transform:uppercase; opacity:.82; }
+.cupon-texto p{ font-size:1.03rem; font-weight:500; line-height:1.45; }
+.boton-oscuro{ margin-top:.3rem; padding:.72rem 1.15rem; background:#1A120C; color:#fff; font-size:.93rem; }
+.boton-oscuro:hover{ transform:translateY(-2px); background:#000; }
+.cupon-rojo .boton-oscuro{ background:#fff; color:#1A120C; }
+.cupon-rojo .boton-oscuro:hover{ background:var(--amarillo-claro); }
+
 /* ---------- La frase ---------- */
 .frase{ overflow:clip; background:linear-gradient(180deg, transparent, rgba(255, 107, 26, .07) 50%, transparent); }
 .frase-texto{
@@ -659,6 +711,8 @@ button{ font:inherit; color:inherit; cursor:pointer; }
   .portada-plato{ margin-top:2.2rem; }
   .bajar{ display:none; }
   .dos-columnas{ grid-template-columns:1fr; }
+  .cupones{ grid-template-columns:1fr; }
+  .cupon:nth-child(n){ rotate:0deg; }
   .donde .local{ order:-1; }
   .frase-plato{ opacity:.28; }
   .frase-texto{ max-width:none; }
@@ -676,6 +730,10 @@ button{ font:inherit; color:inherit; cursor:pointer; }
   .pestana{ flex:1; padding-inline:.6rem; font-size:.92rem; }
   .platos{ grid-template-columns:repeat(2, minmax(0, 1fr)); gap:4.2rem .75rem; margin-top:4.6rem; }
   .tarjeta{ padding:0 .8rem .9rem; border-radius:22px; }
+  .cupon-caja{ --corte:34%; min-height:0; }
+  .cupon-texto{ padding:1.2rem 1.1rem; }
+  .cupon-texto p{ font-size:.95rem; }
+  .cupon-largo{ display:none; }
   .tarjeta-foto{ width:78%; margin-top:-2.8rem; }
   .tarjeta h3{ font-size:1.15rem; }
   .tarjeta .detalle{ font-size:.82rem; }
@@ -703,4 +761,6 @@ button{ font:inherit; color:inherit; cursor:pointer; }
 .quieto [data-aparece]{ opacity:1; transform:none; transition:none; }
 .quieto .fuego{ animation:none !important; }
 .quieto .pedido, .quieto .pedido::backdrop, .quieto .flotante{ transition:none; }
+/* Al pausar, nada termina de moverse "de a poco": el plato, las tarjetas y las palabras quedan quietos de una vez */
+.quieto .plato, .quieto .tarjeta, .quieto .palabra{ transition:none; }
 html.quieto{ scroll-behavior:auto; }

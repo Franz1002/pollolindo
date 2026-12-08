@@ -64,3 +64,13 @@ export const platos = [
         detalle: 'Para compartir: chancho a la leña con arroz, papa, yuca y mote.',
         alt: 'Plato familiar de chancho a la leña con mote, papa y yuca' },
 ];
+
+// Las promociones: "grande" es lo que se lee de lejos y "mensaje" es lo que se abre escrito en WhatsApp
+export const promos = [
+    { id: 'cumple', color: 'amarillo', icono: 'torta', nombre: 'Promoción cumpleañero', grande: 'Bs 1',
+        texto: '¿Estás de cumpleaños? Aprovecha la promoción cumpleañero. No olvides traer tu cédula de identidad.',
+        mensaje: 'Hola, quiero saber de la promoción cumpleañero.' },
+    { id: 'combo', color: 'rojo', icono: 'moto', nombre: 'Combo Chicken Familiar', grande: 'Envío gratis',
+        texto: 'Con el Combo Chicken Familiar no pagas el envío del delivery.',
+        mensaje: 'Hola, quiero pedir el Combo Chicken Familiar.' },
+];
