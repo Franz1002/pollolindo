@@ -6,6 +6,9 @@ se respalda solo todos los días, la IA trabaja sola cada mañana, y Apache y My
 Se instala en la misma PC del local, con internet solo para las descargas. Después, el sistema funciona sin
 internet. Toma de 2 a 3 horas, con el primer uso (la IA baja alrededor de 1.2 GB).
 
+Si el internet del local no es de fiar, lleva el **kit de instalación** (más abajo, "Instalar sin internet, con
+el kit"): con él no hace falta internet en ningún paso.
+
 **Antes de empezar**
 
 - Hazlo con el local cerrado: en el paso 2 la versión 1 deja de funcionar.
@@ -18,6 +21,33 @@ internet. Toma de 2 a 3 horas, con el primer uso (la IA baja alrededor de 1.2 GB
   8.2, el paso 2 toma media hora más (mira el anexo).
 - Mira si la PC tiene una unidad D: (los respaldos van ahí; si no la tiene, en el paso 6 se elige otra carpeta).
 
+**Instalar sin internet, con el kit**
+
+El kit es una carpeta con todo lo que esta guía baja de internet: los instaladores (MySQL, Git, Python, Visual
+C++ y XAMPP), el sistema, las librerías de la IA y su modelo. Pesa alrededor de 1 GB y son pocos archivos, así
+que se puede llevar en un disco o en un celular.
+
+1. Se arma antes de ir, en una PC que ya tiene el sistema y la IA instalados y tiene internet. Baja los
+   instaladores de su página oficial a una carpeta (las direcciones están en los pasos 4, 5 y 9 y en el anexo;
+   Visual C++, de <https://aka.ms/vs/17/release/vc_redist.x64.exe>) y, en la carpeta del sistema:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File herramientas\armar_kit.ps1 -Destino E:\kit-chickenlindo -Instaladores C:\Users\tu-usuario\Downloads
+   ```
+
+   Al final dice si el kit quedó completo o qué le falta. Lleva lo que está en git: después de un commit nuevo,
+   vuelve a armar solo el sistema agregando `-Partes sistema`.
+2. En el local, copia la carpeta entera a la PC (por ejemplo a `C:\kit-chickenlindo`) y comprueba que llegó
+   entera:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File C:\kit-chickenlindo\comprobar_kit.ps1
+   ```
+
+   Tiene que decir "El kit está entero". Si nombra archivos que faltan o que se dañaron, vuelve a copiarlos.
+3. Sigue esta guía (el kit trae una copia: `guia_instalacion.md`). En los pasos 4, 5 y 9 y en el anexo, donde
+   dice **Con el kit**, se usa esa carpeta en vez de internet.
+
 **El día, en orden** (unas 2 a 3 horas; marca cada paso al terminarlo; los tiempos son aproximados)
 
 - [ ] 1. Exportar la base de la versión 1 y cambiarle el nombre a su carpeta (10 min)
@@ -28,7 +58,8 @@ internet. Toma de 2 a 3 horas, con el primer uso (la IA baja alrededor de 1.2 GB
 - [ ] 6. Crear la base, la configuración y el administrador (5 min)
 - [ ] 7. Apache solo para esta PC y como servicio (5 min)
 - [ ] 8. El respaldo diario (5 min)
-- [ ] 9. La IA y la historia de la versión 1 para el pronóstico (20 a 40 min: baja alrededor de 1.2 GB)
+- [ ] 9. La IA y la historia de la versión 1 para el pronóstico (20 a 40 min: baja alrededor de 1.2 GB; con el
+  kit, unos 15 min y sin bajar nada)
 - [ ] 10. Primer uso, con el dueño: datos del negocio, la impresora (la regla de 48 cifras de la hoja de prueba
   tiene que entrar en un renglón), las cajeras, los precios, el primer conteo, el manual de uso y, si quieren,
   instalarlo como aplicación (30 a 60 min)
@@ -79,6 +110,9 @@ El sistema guarda cada venta con la hora de esta PC.
 1. Descarga el instalador desde <https://dev.mysql.com/downloads/mysql/8.4.html>: en "Select Version" elige la
    **8.4** más nueva, sistema **Microsoft Windows**, y descarga **Windows (x86, 64-bit), MSI Installer**
    (por ejemplo `mysql-8.4.13-winx64.msi`). Abajo, "No thanks, just start my download".
+   **Con el kit:** usa `C:\kit-chickenlindo\instaladores\mysql-8.4…msi`, y antes instala
+   `instaladores\VC_redist.x64.exe` (Visual C++; si dice que ya está instalado, ciérralo). Sin el kit, si el
+   instalador de MySQL pide Visual C++, se baja de <https://aka.ms/vs/17/release/vc_redist.x64.exe>.
 2. Instálalo con las opciones de siempre (**Typical**). Al final se abre **MySQL Configurator**:
    - **Config Type**: Development Computer.
    - **Connectivity**: TCP/IP, puerto **3306** y X Protocol 33060. **Desmarca** "Open Windows Firewall ports
@@ -122,6 +156,18 @@ El sistema guarda cada venta con la hora de esta PC.
 
    (Cuando la versión 2 pase a la rama `main`, se descarga sin `--branch mejoras-v2`. Si el repositorio es
    privado, Git pide entrar con la cuenta de GitHub.)
+
+   **Con el kit:** Git se instala con `C:\kit-chickenlindo\instaladores\Git-…-64-bit.exe` y, en vez de
+   `git clone`, el sistema se saca del kit:
+
+   ```powershell
+   Expand-Archive -LiteralPath C:\kit-chickenlindo\sistema\pollo.zip -DestinationPath C:\xampp\htdocs
+   cd C:\xampp\htdocs\pollo
+   git status
+   ```
+
+   `git status` tiene que decir que no hay nada que confirmar ("nothing to commit, working tree clean"). La
+   carpeta queda igual que si se hubiera descargado con Git: más adelante se actualiza con `git pull`.
 
 ## 6. Crear la base y la configuración
 
@@ -197,6 +243,13 @@ libres en el disco.
    la IA de la caja, que arranca solo al entrar a Windows, y el pronóstico de cada mañana a las 06:00 (si a esa
    hora la PC está apagada, apenas se prenda). Según la conexión, tarda de 20 minutos a una hora. Si se corta,
    vuelve a correrlo: lo que ya está hecho no se repite.
+
+   **Con el kit:** Python se instala con `C:\kit-chickenlindo\instaladores\python-3.14…-amd64.exe` y la orden
+   lleva la carpeta del kit; no baja nada (las librerías y el modelo salen de ahí, con la misma comprobación):
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File herramientas\instalar_ia.ps1 -Kit C:\kit-chickenlindo
+   ```
 3. Si la PC se prende después de las 06:00, no hace falta nada (se calcula al prenderla). Para otra hora:
 
    ```powershell
@@ -345,6 +398,7 @@ nombres de las carpetas al revés (`pollo` a `pollo_v1` y `pollo_v2` a `pollo`).
 
 | Qué pasa | Qué hacer |
 |---|---|
+| `comprobar_kit.ps1` dice que el kit no está entero | Algún archivo se dañó o quedó a medio copiar (pasa al llevarlo por un celular): vuelve a copiar los archivos que nombra desde la PC donde se armó y corre la comprobación otra vez. No instales con un kit que no pasó la comprobación. |
 | El navegador dice que no puede abrir `localhost` | Apache está detenido: panel de XAMPP → **Start** (y revisa la casilla **Service**, paso 7). |
 | Sale una página que dice "El sistema no responde" | Es lo mismo que la fila de arriba (así lo dice el sistema instalado como aplicación): prende Apache y pulsa **Volver a intentar**. Lo que ya se guardó no se pierde. |
 | "No se pudo conectar a la base de datos" | MySQL está detenido. En PowerShell como administrador: `Start-Service MySQL84`. |
@@ -371,5 +425,6 @@ Si `C:\xampp\php\php.exe -v` dice una versión anterior a 8.2 (o la PC no tiene 
    casilla **Service** de los dos y cierra el panel con **Quit**.
 3. Cámbiale el nombre a la carpeta `C:\xampp` por `C:\xampp_v1` (la versión 1 queda intacta ahí, con su base).
 4. Descarga XAMPP para Windows con **PHP 8.2** desde <https://www.apachefriends.org/es/download.html> e
-   instálalo en `C:\xampp`. De los componentes, alcanza con **Apache** y **PHP**.
+   instálalo en `C:\xampp`. De los componentes, alcanza con **Apache** y **PHP**. **Con el kit:** usa
+   `C:\kit-chickenlindo\instaladores\xampp-windows-x64-8.2…-installer.exe`.
 5. Sigue desde el paso 3 de esta guía.

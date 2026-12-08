@@ -21,10 +21,15 @@
     powershell -ExecutionPolicy Bypass -File herramientas\instalar_ia.ps1
     powershell -ExecutionPolicy Bypass -File herramientas\instalar_ia.ps1 -Python C:\ruta\python.exe   (otro Python 3.14)
     powershell -ExecutionPolicy Bypass -File herramientas\instalar_ia.ps1 -SinTareas    (sin el paso 5)
+    powershell -ExecutionPolicy Bypass -File herramientas\instalar_ia.ps1 -Kit D:\kit-chickenlindo
+
+  Con -Kit no usa internet: las librerías y el modelo salen de la carpeta del kit de instalación (la que arma
+  herramientas\armar_kit.ps1 en una PC con internet), con las mismas versiones y la misma comprobación del modelo.
 #>
 param(
     [string]$Python = '',
-    [switch]$SinTareas
+    [switch]$SinTareas,
+    [string]$Kit = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -107,6 +112,25 @@ $url = $config.url
 $esEntorno = $pythonIA -match '\\Scripts\\python\.exe$'
 $entorno = if ($esEntorno) { Split-Path -Parent (Split-Path -Parent $pythonIA) } else { '' }
 
+# Con -Kit, las librerías y el modelo salen de esa carpeta: se revisa antes de tocar nada
+$ruedas = ''
+$modeloDelKit = ''
+$dondePython = 'Instálalo desde python.org (64 bits, con las opciones que trae)'
+if ($Kit) {
+    if (-not (Test-Path -LiteralPath $Kit -PathType Container)) {
+        Terminar "No se encontró la carpeta del kit ($Kit)."
+    }
+    $Kit = (Resolve-Path -LiteralPath $Kit).Path
+    $ruedas = Join-Path $Kit 'ruedas'
+    $modeloDelKit = Join-Path $Kit 'modelo'
+    if (-not (Test-Path -Path (Join-Path $ruedas '*.whl')) -or -not (Test-Path -LiteralPath (Join-Path $modeloDelKit 'chronos-2\model.safetensors') -PathType Leaf)) {
+        Terminar "La carpeta del kit ($Kit) no está completa: tiene que tener las librerías en ruedas\ y el modelo en modelo\chronos-2\. Corre antes comprobar_kit.ps1, que está en esa carpeta."
+    }
+    $instaladorPython = Get-ChildItem -Path (Join-Path $Kit 'instaladores\python-3.14*-amd64.exe') -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($instaladorPython) { $dondePython = "Instálalo con el instalador del kit ($($instaladorPython.FullName), con las opciones que trae)" }
+    Write-Host "Sin internet: las librerías y el modelo salen del kit ($Kit)."
+}
+
 Paso "1. El entorno de Python de la IA ($pythonIA)"
 if (Test-Path -LiteralPath $pythonIA -PathType Leaf) {
     $tiene = Version-DePython $pythonIA
@@ -138,7 +162,7 @@ if (Test-Path -LiteralPath $pythonIA -PathType Leaf) {
         }
     }
     if (-not $base -or -not (Test-Path -LiteralPath $base -PathType Leaf)) {
-        Terminar "No se encontró Python $versionPython. Instálalo desde python.org (64 bits, con las opciones que trae) y vuelve a correr este script, o di cuál con -Python C:\ruta\python.exe."
+        Terminar "No se encontró Python $versionPython. $dondePython y vuelve a correr este script, o di cuál con -Python C:\ruta\python.exe."
     }
     $tiene = Version-DePython $base
     if ($tiene -ne $versionPython) {
@@ -175,16 +199,23 @@ if (Preguntar-Salud) {
 }
 
 Paso '2. Las librerías (la primera vez tarda: son unos 700 MB)'
-& $pythonIA -m pip install --disable-pip-version-check --no-input -r $requisitos
+# Con el kit, pip no sale a internet (--no-index): toma cada librería de la carpeta de ruedas
+$dePip = @('-m', 'pip', 'install', '--disable-pip-version-check', '--no-input')
+if ($Kit) { $dePip += @('--no-index', '--find-links', $ruedas) }
+& $pythonIA @dePip -r $requisitos
 if ($LASTEXITCODE -ne 0) {
-    Terminar ("No se pudieron instalar las librerías (lo que dijo pip está arriba). Revisa la conexión a internet y vuelve a correr este script. " +
+    $revisa = if ($Kit) { "Revisa el kit con comprobar_kit.ps1 (está en $Kit): si la copia quedó incompleta, vuelve a copiarlo" } else { 'Revisa la conexión a internet' }
+    Terminar ("No se pudieron instalar las librerías (lo que dijo pip está arriba). $revisa y vuelve a correr este script. " +
         'Si pip dice "Acceso denegado", reinicia la PC y vuelve a correrlo.')
 }
 
 Paso "3. El modelo Chronos-2 ($carpetaModelos\chronos-2)"
-& $pythonIA -B (Join-Path $carpetaIA 'bajar_modelo.py') --carpeta $carpetaModelos
+$deModelo = @('-B', (Join-Path $carpetaIA 'bajar_modelo.py'), '--carpeta', $carpetaModelos)
+if ($Kit) { $deModelo += @('--desde', $modeloDelKit) }
+& $pythonIA @deModelo
 if ($LASTEXITCODE -ne 0) {
-    Terminar "No se pudo dejar el modelo (lo que pasó está arriba). Revisa la conexión a internet y vuelve a correr este script."
+    $revisa = if ($Kit) { "Revisa el kit con comprobar_kit.ps1 (está en $Kit)" } else { 'Revisa la conexión a internet' }
+    Terminar "No se pudo dejar el modelo (lo que pasó está arriba). $revisa y vuelve a correr este script."
 }
 
 Paso '4. Un pronóstico de prueba, sin internet (tarda alrededor de un minuto)'
