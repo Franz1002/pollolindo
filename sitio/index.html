@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chicken Lindo · Pollo a la leña en Shinahota</title>
+  <meta name="description" content="Pollo a la leña en Shinahota, frente a la terminal de buses. Todos los días de 11:00 a 22:30. Arma tu pedido y envíalo por WhatsApp; delivery a Bs 5.">
+  <meta name="theme-color" content="#120C09">
+  <link rel="icon" type="image/png" href="img/icono-192.png">
+  <link rel="apple-touch-icon" href="img/icono-192.png">
+  <!-- Lo que se ve al compartir el enlace (al publicar el sitio, og:image lleva la dirección completa) -->
+  <meta property="og:type" content="restaurant">
+  <meta property="og:locale" content="es_BO">
+  <meta property="og:title" content="Chicken Lindo · Pollo a la leña en Shinahota">
+  <meta property="og:description" content="Todos los días de 11:00 a 22:30, frente a la terminal. Arma tu pedido y envíalo por WhatsApp.">
+  <meta property="og:image" content="img/compartir.jpg">
+  <link rel="preload" href="fuentes/fraunces-500-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fuentes/inter-400-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="img/mesa.webp" as="image" type="image/webp">
+  <link rel="stylesheet" href="css/sitio.css">
+  <!-- Sin JavaScript la página se lee igual: lo que aparece al bajar solo se esconde si el script está andando -->
+  <script>document.documentElement.classList.add('con-js');</script>
+  <script type="module" src="js/sitio.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Restaurant",
+    "name": "Chicken Lindo",
+    "description": "Pollo a la leña en Shinahota",
+    "servesCuisine": "Pollo a la leña",
+    "telephone": "+59172254464",
+    "openingHours": "Mo-Su 11:00-22:30",
+    "priceRange": "Bs 5 - Bs 140",
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "Frente a la terminal de buses",
+      "addressLocality": "Shinahota",
+      "addressRegion": "Cochabamba",
+      "addressCountry": "BO"
+    },
+    "geo": { "@type": "GeoCoordinates", "latitude": -16.9938, "longitude": -65.2388 },
+    "sameAs": [
+      "https://www.tiktok.com/@chicken.lindo.shi",
+      "https://www.facebook.com/profile.php?id=61593439823115"
+    ]
+  }
+  </script>
+</head>
+<body>
+  <!-- Los dibujos de los botones, una sola vez -->
+  <svg class="oculto" aria-hidden="true">
+    <symbol id="i-whatsapp" viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-8.66 15l-1.3 4.74 4.86-1.27A10 10 0 1 0 12 2Zm0 1.8a8.2 8.2 0 1 1-4.18 15.26l-.3-.18-2.88.75.77-2.8-.2-.31A8.2 8.2 0 0 1 12 3.8Z"/><path d="M8.53 7.33c-.2-.45-.41-.46-.6-.47h-.51c-.18 0-.47.07-.71.34-.25.27-.94.92-.94 2.24s.96 2.6 1.1 2.78c.13.18 1.86 2.97 4.6 4.05 2.27.9 2.73.72 3.22.67.5-.04 1.6-.65 1.82-1.28.22-.63.22-1.17.16-1.28-.07-.11-.25-.18-.51-.31-.27-.14-1.6-.79-1.84-.88-.25-.09-.43-.13-.6.14-.18.27-.7.88-.85 1.05-.16.18-.31.2-.58.07-.27-.14-1.14-.42-2.17-1.34-.8-.72-1.34-1.6-1.5-1.87-.15-.27-.01-.42.12-.55.12-.12.27-.31.4-.47.14-.16.18-.27.27-.45.09-.18.05-.34-.02-.47-.07-.14-.59-1.47-.83-2Z"/></symbol>
+    <symbol id="i-tiktok" viewBox="0 0 24 24"><path d="M16.6 3c.3 2.1 1.5 3.5 3.6 3.8v3c-1.3 0-2.5-.4-3.6-1.1v6.2a5.6 5.6 0 1 1-5.6-5.6c.3 0 .5 0 .8.1v3.1a2.6 2.6 0 1 0 1.8 2.4V3h3Z"/></symbol>
+    <symbol id="i-facebook" viewBox="0 0 24 24"><path d="M13.6 21v-7.6h2.5l.4-3h-2.9V8.5c0-.9.3-1.5 1.5-1.5h1.5V4.3c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.4H8.2v3h2.5V21h2.9Z"/></symbol>
+    <symbol id="i-bolsa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></symbol>
+    <symbol id="i-mapa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+    <symbol id="i-reloj" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></symbol>
+    <symbol id="i-flecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-moto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="16.5" r="3"/><circle cx="18.5" cy="16.5" r="3"/><path d="M8.5 16.5h6.5l2-6.5h-3M11 10H7l-1.5 3.5M15.5 10l3 6.5"/></symbol>
+    <symbol id="i-llama" viewBox="0 0 24 24"><path d="M12.3 2c.4 3.2-1.3 4.9-2.8 6.6C7.9 10.4 6.5 12.2 6.5 15a5.5 5.5 0 0 0 11 0c0-2-.8-3.6-1.9-5-.3 1.3-.9 2.2-1.9 2.8.5-3.6-.1-7.9-1.4-10.8Z"/></symbol>
+    <symbol id="i-cerrar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  </svg>
+
+  <a class="saltar" href="#menu">Ir al menú</a>
+  <div class="progreso" aria-hidden="true"></div>
+
+  <header class="barra" id="barra">
+    <a class="barra-logo" href="#inicio" aria-label="Chicken Lindo, ir al inicio">
+      <img src="img/logo-360.webp" width="360" height="256" alt="Chicken Lindo a la leña">
+    </a>
+    <nav class="barra-enlaces" aria-label="Partes de la página">
+      <a href="#menu">Menú</a>
+      <a href="#llevar">Delivery</a>
+      <a href="#donde">Dónde estamos</a>
+    </nav>
+    <button class="boton boton-pedido" type="button" data-abrir-pedido>
+      <svg class="icono"><use href="#i-bolsa"/></svg>
+      <span class="solo-ancho">Mi pedido</span>
+      <span class="cuenta" data-cuenta aria-hidden="true">0</span>
+      <span class="solo-lector" data-cuenta-leida>Tu pedido está vacío</span>
+    </button>
+  </header>
+
+  <main>
+    <!-- ================= La portada ================= -->
+    <section class="portada" id="inicio">
+      <canvas class="brasas" aria-hidden="true"></canvas>
+
+      <div class="portada-texto">
+        <p class="estado-local" data-estado>Todos los días, de 11:00 a 22:30</p>
+        <h1>
+          <span class="linea"><span>Pollo a la leña,</span></span>
+          <span class="linea"><span class="fuego">puro sabor.</span></span>
+        </h1>
+        <p class="bajada">En Shinahota, frente a la terminal de buses. Dorado a la leña y servido con arroz, fideo, papas fritas y nuestras salsas.</p>
+        <div class="acciones">
+          <a class="boton boton-fuego" href="#menu">Armar mi pedido <svg class="icono"><use href="#i-flecha"/></svg></a>
+          <a class="boton boton-linea" href="#donde"><svg class="icono"><use href="#i-mapa"/></svg> Cómo llegar</a>
+        </div>
+        <dl class="datos">
+          <div><dt>Todos los días</dt><dd>11:00 – 22:30</dd></div>
+          <div><dt>Delivery</dt><dd>Bs 5</dd></div>
+          <div><dt>Platos desde</dt><dd>Bs 20</dd></div>
+        </dl>
+      </div>
+
+      <div class="portada-plato">
+        <div class="plato" data-plato>
+          <svg class="anillo" viewBox="0 0 600 600" aria-hidden="true">
+            <defs><path id="circulo" d="M300,300 m-270,0 a270,270 0 1,1 540,0 a270,270 0 1,1 -540,0"/></defs>
+            <text><textPath href="#circulo" textLength="1680" lengthAdjust="spacing">POLLOS A LA LEÑA ✦ PURO SABOR ✦ SHINAHOTA ✦ POLLOS A LA LEÑA ✦ PURO SABOR ✦ SHINAHOTA ✦</textPath></text>
+          </svg>
+          <span class="plato-borde" aria-hidden="true"></span>
+          <img class="plato-foto" src="img/mesa.webp" width="684" height="684" alt="Pollo entero a la leña en la mesa, con papas fritas, fideo, arroz y salsas" fetchpriority="high">
+          <span class="sello sello-rojo"><span><small>Desde</small><b>Bs 20</b></span></span>
+          <span class="sello sello-amarillo"><span><small>Delivery</small><b>Bs 5</b></span></span>
+        </div>
+      </div>
+
+      <a class="bajar" href="#menu" aria-label="Bajar al menú"><span></span></a>
+    </section>
+
+    <!-- Las dos cintas que cruzan la página -->
+    <div class="cintas" aria-hidden="true">
+      <div class="cinta cinta-roja"><div class="cinta-pista">
+        <span>Chancho a la leña los fines de semana</span><i>✦</i><span>Delivery a Bs 5</span><i>✦</i><span>Frente a la terminal de Shinahota</span><i>✦</i><span>Pedidos por WhatsApp</span><i>✦</i>
+      </div></div>
+      <div class="cinta cinta-amarilla"><div class="cinta-pista">
+        <span>Pollo a la leña</span><i>✦</i><span>Puro sabor</span><i>✦</i><span>Todos los días de 11:00 a 22:30</span><i>✦</i><span>Para comer en familia</span><i>✦</i>
+      </div></div>
+    </div>
+
+    <!-- ================= El menú ================= -->
+    <section class="seccion menu" id="menu">
+      <div class="contenido">
+        <div class="cabecera" data-aparece>
+          <p class="ceja"><svg class="icono"><use href="#i-llama"/></svg> El menú</p>
+          <h2 class="titulo">Elige tus platos y <em>pídelos por WhatsApp</em>.</h2>
+          <p class="entrada">Suma lo que quieras, revisa tu pedido y envíalo. El local te lo confirma por WhatsApp.</p>
+        </div>
+
+        <div class="pestanas" role="tablist" aria-label="Qué quieres pedir" data-aparece>
+          <button class="pestana" role="tab" type="button" id="pestana-pollo" data-grupo="pollo" aria-selected="true" aria-controls="platos">Pollo a la leña <small>Todos los días</small></button>
+          <button class="pestana" role="tab" type="button" id="pestana-chancho" data-grupo="chancho" aria-selected="false" aria-controls="platos" tabindex="-1">Chancho a la leña <small>Fines de semana</small></button>
+        </div>
+        <p class="nota-grupo" data-nota-grupo>Con arroz, fideo, papas fritas, guarnición extra y nuestras salsas.</p>
+
+        <div class="platos" id="platos" role="tabpanel" aria-labelledby="pestana-pollo"></div>
+
+        <noscript>
+          <ul class="menu-simple">
+            <li>Económico <b>Bs 20</b></li><li>Cuarto pollo <b>Bs 32</b></li><li>Medio pollo <b>Bs 70</b></li><li>Pollo entero <b>Bs 140</b></li>
+            <li>Salchipollo <b>Bs 25</b></li><li>Salchihuevo <b>Bs 28</b></li><li>Salchicono <b>Bs 20</b></li><li>Guarnición extra <b>Bs 5</b></li>
+            <li>Chancho económico (fines de semana) <b>Bs 50</b></li><li>Chancho familiar (fines de semana) <b>Bs 70</b></li>
+          </ul>
+          <p>Pedidos al WhatsApp 72254464.</p>
+        </noscript>
+      </div>
+    </section>
+
+    <!-- ================= La frase que se enciende al bajar ================= -->
+    <section class="seccion frase" aria-label="Chicken Lindo">
+      <img class="frase-plato" src="img/pollo-portada.webp" width="575" height="575" alt="" loading="lazy" decoding="async" data-gira>
+      <div class="contenido">
+        <p class="frase-texto" data-frase>Venga a disfrutar en familia los riquísimos <b>pollos a la leña</b> y, los fines de semana, el <b>chancho a la leña</b>.</p>
+      </div>
+    </section>
+
+    <!-- ================= Para llevar y delivery ================= -->
+    <section class="seccion llevar" id="llevar">
+      <div class="contenido dos-columnas">
+        <figure class="marco" data-aparece>
+          <img src="img/para-llevar-480.webp" srcset="img/para-llevar-480.webp 480w, img/para-llevar.webp 900w" sizes="(max-width: 900px) 92vw, 520px" width="900" height="675" alt="Pedidos de Chicken Lindo listos para llevar" loading="lazy" decoding="async">
+        </figure>
+        <div>
+          <p class="ceja" data-aparece><svg class="icono"><use href="#i-moto"/></svg> Para llevar y delivery</p>
+          <h2 class="titulo" data-aparece>Te lo llevamos por <em>Bs 5</em>.</h2>
+          <ul class="lista" data-aparece>
+            <li>Haz tu pedido y tu reserva con anticipación.</li>
+            <li>Pide por WhatsApp al <b>72254464</b>.</li>
+            <li>El local te confirma el total y si llega a tu zona.</li>
+          </ul>
+          <div class="acciones" data-aparece>
+            <button class="boton boton-fuego" type="button" data-abrir-pedido>Ver mi pedido <svg class="icono"><use href="#i-flecha"/></svg></button>
+            <a class="boton boton-whatsapp" href="https://wa.me/59172254464" target="_blank" rel="noopener"><svg class="icono"><use href="#i-whatsapp"/></svg> Escribir por WhatsApp</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Dónde estamos ================= -->
+    <section class="seccion donde" id="donde">
+      <div class="contenido dos-columnas">
+        <div>
+          <p class="ceja" data-aparece><svg class="icono"><use href="#i-mapa"/></svg> Dónde estamos</p>
+          <h2 class="titulo" data-aparece>Frente a la terminal de <em>Shinahota</em>.</h2>
+          <p class="estado-local" data-estado data-aparece>Todos los días, de 11:00 a 22:30</p>
+          <dl class="horario" data-aparece>
+            <div><dt><svg class="icono"><use href="#i-reloj"/></svg> Lunes a domingo</dt><dd>11:00 – 22:30</dd></div>
+            <div><dt><svg class="icono"><use href="#i-mapa"/></svg> Dirección</dt><dd>Frente a la terminal de buses</dd></div>
+            <div><dt><svg class="icono"><use href="#i-whatsapp"/></svg> Pedidos</dt><dd>72254464</dd></div>
+          </dl>
+          <div class="acciones" data-aparece>
+            <a class="boton boton-fuego" href="https://www.google.com/maps/place/Chicken+Lindo.+Pollos+ala+Brasa+y+Broaster/@-16.9937426,-65.2388669,17z/data=!4m6!3m5!1s0x93e44f2e5e5d53c1:0x32cd66aed0323e84!8m2!3d-16.9938!4d-65.2388136!16s%2Fg%2F11v19ql5r9" target="_blank" rel="noopener"><svg class="icono"><use href="#i-mapa"/></svg> Abrir en Google Maps</a>
+          </div>
+          <ul class="redes" data-aparece aria-label="Redes sociales">
+            <li><a href="https://www.tiktok.com/@chicken.lindo.shi" target="_blank" rel="noopener"><svg class="icono"><use href="#i-tiktok"/></svg> TikTok</a></li>
+            <li><a href="https://www.facebook.com/profile.php?id=61593439823115" target="_blank" rel="noopener"><svg class="icono"><use href="#i-facebook"/></svg> Facebook</a></li>
+            <li><a href="https://wa.me/59172254464" target="_blank" rel="noopener"><svg class="icono"><use href="#i-whatsapp"/></svg> WhatsApp</a></li>
+          </ul>
+        </div>
+        <figure class="local" data-aparece>
+          <img src="img/local-640.webp" srcset="img/local-640.webp 640w, img/local.webp 1122w" sizes="(max-width: 900px) 92vw, 600px" width="1122" height="560" alt="El frente de Chicken Lindo en Shinahota, de noche, con su letrero «Pollos a la leña»" loading="lazy" decoding="async" data-acerca>
+          <figcaption><svg class="icono"><use href="#i-mapa"/></svg> Shinahota · Cochabamba</figcaption>
+        </figure>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pie">
+    <div class="contenido pie-caja">
+      <img src="img/logo-360.webp" width="360" height="256" alt="Chicken Lindo a la leña" loading="lazy" decoding="async">
+      <p>Pollos a la leña · Shinahota, Cochabamba, Bolivia</p>
+      <nav aria-label="Enlaces del pie">
+        <a href="#menu">Menú</a>
+        <a href="#llevar">Delivery</a>
+        <a href="#donde">Dónde estamos</a>
+        <button class="enlace" type="button" data-movimiento aria-pressed="false">Pausar animaciones</button>
+      </nav>
+      <p class="letra-chica">© 2026 Chicken Lindo. Los precios y los platos del día los confirma el local.</p>
+    </div>
+  </footer>
+
+  <!-- El pedido en camino: se ve cuando hay algo en el pedido -->
+  <button class="flotante" type="button" data-abrir-pedido data-flotante>
+    <svg class="icono"><use href="#i-bolsa"/></svg>
+    <span data-flotante-texto>Ver mi pedido</span>
+  </button>
+
+  <!-- ================= Tu pedido ================= -->
+  <dialog class="pedido" id="pedido" aria-labelledby="pedido-titulo">
+    <div class="pedido-cabeza">
+      <h2 id="pedido-titulo">Tu pedido</h2>
+      <button class="redondo" type="button" data-cerrar-pedido aria-label="Cerrar tu pedido"><svg class="icono"><use href="#i-cerrar"/></svg></button>
+    </div>
+
+    <div class="pedido-cuerpo">
+      <div class="vacio" data-vacio>
+        <svg class="icono"><use href="#i-bolsa"/></svg>
+        <p><b>Todavía no agregaste nada.</b><br>Elige tus platos en el menú y aparecen aquí.</p>
+        <button class="boton boton-linea" type="button" data-cerrar-pedido data-ir-al-menu>Ver el menú</button>
+      </div>
+      <ul class="lineas" data-lineas></ul>
+
+      <div data-opciones hidden>
+        <fieldset class="entrega">
+          <legend>¿Cómo lo quieres?</legend>
+          <label class="opcion"><input type="radio" name="entrega" value="local" checked><span>Recojo en el local</span></label>
+          <label class="opcion"><input type="radio" name="entrega" value="delivery"><span>Delivery · Bs 5</span></label>
+        </fieldset>
+        <label class="campo" data-campo-lugar hidden>
+          <span>¿A dónde lo llevamos?</span>
+          <input type="text" name="lugar" maxlength="120" placeholder="Barrio, calle o una referencia" autocomplete="street-address">
+        </label>
+        <label class="campo">
+          <span>Tu nombre <small>(opcional)</small></span>
+          <input type="text" name="nombre" maxlength="60" autocomplete="given-name">
+        </label>
+      </div>
+    </div>
+
+    <div class="pedido-pie" data-pie hidden>
+      <dl class="cuentas">
+        <div><dt>Subtotal</dt><dd data-subtotal>Bs 0</dd></div>
+        <div data-fila-delivery hidden><dt>Delivery</dt><dd>Bs 5</dd></div>
+        <div class="total"><dt>Total</dt><dd data-total aria-live="polite">Bs 0</dd></div>
+      </dl>
+      <a class="boton boton-whatsapp boton-ancho" data-enviar target="_blank" rel="noopener"><svg class="icono"><use href="#i-whatsapp"/></svg> Enviar pedido por WhatsApp</a>
+      <p class="letra-chica">Se abre WhatsApp con tu pedido ya escrito: solo tienes que enviarlo. El local te confirma el total y la hora.</p>
+      <button class="enlace" type="button" data-vaciar>Vaciar el pedido</button>
+    </div>
+  </dialog>
+</body>
+</html>
